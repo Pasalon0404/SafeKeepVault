@@ -15,7 +15,7 @@
  *      /etc/safekeep-chromium, and build.sh passes the overrides through.
  * Needs bash. Run: node test-os-lockdown.mjs
  */
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -350,6 +350,40 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
     /var pp_config = \{\n    wordCount: 6,/.test(app) && /id="pp-wc-6" style="flex: 1; background: var\(--skb-primary\)/.test(app) && /id="pp-wc-4" style="flex: 1; background: var\(--skb-bg-input\);"/.test(app));
   ck('Auto-Lock also checks the real time (a timer pauses while a computer sleeps)',
     /function _checkAutoLockDeadline\(\) \{/.test(app) && /setInterval\(_checkAutoLockDeadline, 5000\)/.test(app));
+}
+
+// ---- 12. Faster startup: zstd system image, 1 s boot menu, startup timing ----
+{
+  const build = read('build.sh'), quick = read('quick-update.sh');
+  const grub = readFileSync(join(OS, 'grub.cfg'), 'utf8');
+  ck('build.sh and quick-update.sh make the system image with zstd, never xz',
+    /mksquashfs "\$CHROOT_DIR" "\$STAGING_DIR\/casper\/filesystem\.squashfs" -comp zstd -Xcompression-level 19\n/.test(build)
+    && /mksquashfs "\$CHROOT_DIR" "\$STAGING_DIR\/casper\/filesystem\.squashfs" -comp zstd -Xcompression-level 19 -noappend/.test(quick)
+    && !/-comp xz/.test(build + quick));
+  ck('the build stops if the kernel can\'t read zstd squashfs',
+    /grep -q '\^CONFIG_SQUASHFS_ZSTD=y'/.test(build) && build.indexOf('CONFIG_SQUASHFS_ZSTD') < build.indexOf('mksquashfs "$CHROOT_DIR"'));
+  ck('the boot menu waits 1 second', /^set timeout=1$/m.test(grub) && !/^set timeout=3$/m.test(grub));
+  const boot = read('safekeep-boot.sh');
+  const fns = boot.match(/\nSK_TIMING="\/tmp\/safekeep-timing\.txt"\n[\s\S]*?\nsk_mark "safekeep-boot started"\n/);
+  ck('startup times are marked: script start, unlock prompt, unlocked, Chromium',
+    !!fns && /sk_mark "unlock prompt about to show"/.test(boot) && /sk_mark "vault unlocked"/.test(boot) && /sk_mark "Chromium starting"\n    sk_timing_report &/.test(boot));
+  if (fns) {
+    const dir = mkdtempSync(join(tmpdir(), 'sktiming-'));
+    const code = fns[0].replaceAll('/tmp/safekeep-timing', dir + '/timing').replace('/tmp/safekeep-startup-times.txt', dir + '/out.txt').replace('    sleep 20\n', '');
+    const run = () => spawnSync('bash', ['-c', code + `\nTRANSFER_MOUNT="${dir}/transfer" sk_timing_report`], { encoding: 'utf8' });
+    mkdirSync(join(dir, 'transfer'));
+    let r = run();
+    ck('  the report is written to the boot log and nothing goes to the Transfer Drive by default',
+      r.status === 0 && /SafeKeep startup times/.test(r.stdout) && /safekeep-boot started +[0-9.]+ s/.test(r.stdout) && readdirSync(join(dir, 'transfer')).length === 0, r.stderr);
+    rmSync(join(dir, 'timing.done'), { force: true });
+    mkdirSync(join(dir, 'transfer', 'SafeKeep-Timing'));
+    r = run();
+    const copied = readdirSync(join(dir, 'transfer', 'SafeKeep-Timing'));
+    ck('  with a SafeKeep-Timing folder on the Transfer Drive, a copy goes there', copied.length === 1 && /^startup-\d{8}-\d{6}\.txt$/.test(copied[0]), copied.join(','));
+    r = run();
+    ck('  once per boot', readdirSync(join(dir, 'transfer', 'SafeKeep-Timing')).length === 1);
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);

@@ -592,7 +592,14 @@ echo "Phase 4: Compressing the filesystem..."
 mkdir -p "$STAGING_DIR/casper"
 
 # Compress the entire chroot into a squashfs
-mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp xz
+# zstd, not xz: casper reads the OS from this file while it starts, and
+# zstd unpacks several times faster than xz, for a somewhat larger file
+# (level 19 keeps it close). The kernel must read zstd squashfs, which
+# Ubuntu's does; checked here so a different kernel can't make an image
+# that won't start.
+grep -q '^CONFIG_SQUASHFS_ZSTD=y' "$(ls "$CHROOT_DIR"/boot/config-* | sort -V | tail -1)" \
+    || { echo "ERROR: the image's kernel can't read zstd squashfs (CONFIG_SQUASHFS_ZSTD)." >&2; exit 1; }
+mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp zstd -Xcompression-level 19
 
 # Extract kernel and initramfs
 cp "$(ls "$CHROOT_DIR"/boot/vmlinuz-* | sort -V | tail -1)" "$STAGING_DIR/casper/vmlinuz"

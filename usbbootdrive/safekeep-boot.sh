@@ -47,6 +47,72 @@ echo "PID=$$  DISPLAY=${DISPLAY:-unset}  USER=$(whoami)"
 echo "========================================"
 echo ""
 
+# ----------------------------------------------------------------------------
+# STARTUP TIMING — how long each stage of starting SafeKeep takes.
+# sk_mark notes the seconds since the kernel started (/proc/uptime) at a
+# step; sk_timing_report (run once per boot, after Chromium starts) adds
+# systemd's own timings, the squashfs compression and the boot flash
+# drive's USB speed, and writes it all to this log. If the Transfer Drive
+# has a folder named "SafeKeep-Timing" (made by the user on another
+# computer), a copy goes there too, to read on a Mac or PC. Nothing in it
+# is secret: times, service names, the drive's USB speed and model.
+# Times count from the kernel's start, so the firmware and GRUB's menu
+# aren't included: a stopwatch from choosing the flash drive to the unlock
+# prompt, minus the "unlock prompt about to show" time, gives those.
+# ----------------------------------------------------------------------------
+SK_TIMING="/tmp/safekeep-timing.txt"
+sk_mark() {
+    printf '%-34s %8s s\n' "$1" "$(cut -d' ' -f1 /proc/uptime 2>/dev/null)" >> "$SK_TIMING" 2>/dev/null || true
+}
+sk_timing_report() {
+    [ -e /tmp/safekeep-timing.done ] && return 0
+    : > /tmp/safekeep-timing.done
+    sleep 20
+    local media sq comp disk d speed product out
+    media=$(sed -n 's/.*live-media-path=\([^ ]*\).*/\1/p' /proc/cmdline)
+    sq="/cdrom/${media:-casper}/filesystem.squashfs"
+    case "$(od -An -tu2 -j20 -N2 "$sq" 2>/dev/null | tr -d ' ')" in
+        1) comp=gzip ;; 2) comp=lzma ;; 3) comp=lzo ;; 4) comp=xz ;; 5) comp=lz4 ;; 6) comp=zstd ;; *) comp=unknown ;;
+    esac
+    disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /cdrom 2>/dev/null)" 2>/dev/null | head -1)
+    d=$(readlink -f "/sys/block/$disk/device" 2>/dev/null)
+    while [ -n "$d" ] && [ "$d" != / ]; do
+        if [ -f "$d/speed" ]; then
+            speed="$(cat "$d/speed") Mbit/s"
+            product="$(cat "$d/manufacturer" 2>/dev/null) $(cat "$d/product" 2>/dev/null)"
+            break
+        fi
+        d=$(dirname "$d")
+    done
+    out="/tmp/safekeep-startup-times.txt"
+    {
+        echo "SafeKeep startup times, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "Build: $(grep -ao 'v[0-9]*\.[0-9]* · build [0-9]* · [0-9a-f]*' /opt/safekeep/boot.html 2>/dev/null | head -1)"
+        echo "System image: $sq ($comp)"
+        echo "Boot flash drive: ${product:-unknown}, connected at ${speed:-unknown speed}"
+        echo "  (480 = USB 2, 5000 = USB 3 / 3.1 Gen 1 / 3.2 Gen 1, 10000 = USB 3.1 Gen 2 / 3.2 Gen 2)"
+        echo ""
+        echo "Seconds since the kernel started:"
+        cat "$SK_TIMING" 2>/dev/null
+        echo ""
+        echo "== systemd-analyze =="
+        systemd-analyze --no-pager 2>&1 | head -5
+        echo ""
+        echo "== slowest startup units (systemd-analyze blame) =="
+        systemd-analyze blame --no-pager 2>&1 | grep -v ' dev-' | head -25
+        echo ""
+        echo "== what safekeep-session waited for (critical-chain) =="
+        systemd-analyze critical-chain --no-pager safekeep-session.service 2>&1 | head -30
+    } > "$out" 2>&1
+    echo "---- startup times ----"
+    cat "$out"
+    echo "-----------------------"
+    if [ -n "${TRANSFER_MOUNT:-}" ] && [ -d "$TRANSFER_MOUNT/SafeKeep-Timing" ] && [ ! -L "$TRANSFER_MOUNT/SafeKeep-Timing" ]; then
+        cp "$out" "$TRANSFER_MOUNT/SafeKeep-Timing/startup-$(date -u +%Y%m%d-%H%M%S).txt" 2>/dev/null && sync
+    fi
+}
+sk_mark "safekeep-boot started"
+
 # ------------------------------------------------------------------
 # tty1 LOGO — "SAFEKEEP / VAULT" in ANSI Shadow blocks, two-tone
 # ------------------------------------------------------------------
@@ -3341,6 +3407,8 @@ RESTORE_COPY_PY
     echo "[BOOT] Chromium profile: $CHROMIUM_PROFILE_DIR"
 
     CHROMIUM_START_EPOCH=$(date +%s)
+    sk_mark "Chromium starting"
+    sk_timing_report &
     # Binary is `ungoogled-chromium` from the xtradeb/apps PPA. The
     # package name is unique to that PPA — Canonical's official repos
     # don't ship a competing package — so there is no apt-pin needed
@@ -4008,6 +4076,7 @@ else
         sudo umount "$DATA_MOUNT" 2>/dev/null || true
 
         # Run unlock-vault and capture its exit code
+        [ "$UNLOCK_ATTEMPT" = 1 ] && sk_mark "unlock prompt about to show"
         UNLOCK_EXIT=0
         unlock-vault || UNLOCK_EXIT=$?
 
@@ -4015,6 +4084,7 @@ else
             # Success — verify the mount landed at our hardcoded path
             if mountpoint -q "$VAULT_MOUNT" 2>/dev/null; then
                 echo "Vault unlocked successfully."
+                sk_mark "vault unlocked"
                 break
             else
                 echo "Warning: unlock-vault exited 0 but vault not at $VAULT_MOUNT"

@@ -196,7 +196,7 @@ echo ""
 echo "[2/3] Compressing the OS (a few minutes)..."
 mkdir -p "$STAGING_DIR/casper"
 rm -f "$STAGING_DIR/casper/filesystem.squashfs"
-mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp xz -noappend
+mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp zstd -Xcompression-level 19 -noappend   # zstd: see build.sh
 cp "$(ls "$CHROOT_DIR"/boot/vmlinuz-* | sort -V | tail -1)"    "$STAGING_DIR/casper/vmlinuz"
 cp "$(ls "$CHROOT_DIR"/boot/initrd.img-* | sort -V | tail -1)" "$STAGING_DIR/casper/initrd"
 printf "%s" "$(du -sx --block-size=1 "$CHROOT_DIR" | cut -f1)" > "$STAGING_DIR/casper/filesystem.size"
