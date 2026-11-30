@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Nov 27, 2026).**
+> **Start with the "Current state" section below (updated Nov 30, 2026).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,46 @@
 
 ---
 
-## Current state (Nov 27, 2026) — v1.69
+## Current state (Nov 30, 2026) — v1.70
+
+**v1.70** (Nov 30, `v1.70 · build 614 · 64710c1`) — Ubuntu's security
+updates in the image, and a faster start (#138, #139). Image
+`59780d5c…1fa9`, app `c41d5946…3cc2`. Full `build.sh --release 1.70` on
+the ZBook. Release notes in `release-notes/v1.70.md`.
+
+- **Ubuntu updates** (found Nov 30 while measuring the start): `debootstrap
+  noble` sets up only the April 2024 packages, and the build never added
+  `noble-updates`/`noble-security`, so every image up to v1.69 had kernel
+  `6.8.0-31` and no package fixes. `chroot-setup.sh` now writes the three
+  sources and runs `full-upgrade` before installing; `build.sh` stops if
+  `apt-get -s dist-upgrade` lists any Ubuntu update. Kernel `6.8.0-151`.
+  Builds now differ from week to week (versions in
+  `casper/filesystem.manifest`). Tested on the MacBook Pro: keyboard,
+  trackpad, camera, brightness via Device Options, unlock/Lock, shutdown,
+  Transfer Drive, YubiKey, Coldcard.
+- **Faster start**, measured with the new `SafeKeep-Timing` report
+  (`sk_mark`/`sk_timing_report` in `safekeep-boot.sh`), MacBook Pro +
+  Sabrent USB 3 drive, from Enter in GRUB to the unlock prompt: xz 33 s →
+  zstd 25 s → about 18–25 s with the rest. From the kernel's start the
+  prompt is at ~11 s: kernel + initramfs 4.9 s, services 2.7 s (were 6.2),
+  X + openbox + boot script ~3.5 s. Before the kernel, GRUB reads
+  vmlinuz (15 MB) + initrd (30 MB) through the Mac's firmware at about
+  3.5 MB/s. Changes: squashfs `-comp zstd -Xcompression-level 19`
+  (kernel's `CONFIG_SQUASHFS_ZSTD` checked), `set timeout=1` (fresh
+  flashes only), `systemd-update-done` at build time (no `ldconfig` at
+  boot), splash redraw from a udev `drm` rule instead of
+  `systemd-udev-settle`, initramfs hook `zz-safekeep-trim`.
+  **Watch the OS slot size:** the update file is 1,484 MB with zstd
+  (1,260 MB with xz); a slot holds up to ~1,712 MB
+  (`OS_SIZE_MB=3584`, `build.sh` checks).
+- **Next ideas, not done:** `rsyslog` (~1 s on the critical chain, nothing
+  reads its files); timing marks inside the session start (X + openbox
+  ~3.5 s); what fills the 30 MB initramfs; the Mac's brightness keys
+  (never worked; Device Options does). An external USB keyboard doesn't
+  work in GRUB's menu on the MacBook Pro (firmware; Ubuntu's signed GRUB
+  has no USB keyboard driver).
+
+## v1.69 (Nov 27, 2026)
 
 **v1.69** (Nov 27, `v1.69 · build 607 · 91e3dfe`) — the security audit
 fixes, a Transfer Drive that fills larger flash drives, the Saved Wallets
