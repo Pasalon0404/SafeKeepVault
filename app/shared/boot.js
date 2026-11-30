@@ -2693,6 +2693,41 @@ const SafeKeepOS = (() => {
     }
   }
 
+  /**
+   * What changed in the vault since the last backup made on this stick, as
+   * written by safekeep-backup-state.py (compared at unlock and every 10 s):
+   *   { tracked: true, changed: bool,
+   *     items: { codex: { added, edited, removed } | { other: true }
+   *                     | { notInBackup: true }, ... } }
+   * or { tracked: false } before the first backup that records it, or null
+   * when unknown (no file yet, Temporary Session, website).
+   */
+  let _backupChangesDemo = null;
+  async function loadBackupChanges() {
+    if (!isBootDrive()) return _backupChangesDemo;
+    if (_ccTemporarySession()) return null;
+    try {
+      const resp = await fetch(`file://${VAULT_ROOT}/.backup-changes.json`, { cache: 'no-store' });
+      if (!resp.ok) return null;
+      const d = await resp.json();
+      if (!d || typeof d !== 'object' || typeof d.tracked !== 'boolean') return null;
+      if (!d.tracked) return { tracked: false, changed: false, items: {} };
+      const KEYS = ['codex', 'cipher', 'twofa', 'settings', 'documents', 'seed'];
+      const num = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : 0);
+      const items = {};
+      for (const k of KEYS) {
+        const v = d.items && d.items[k];
+        if (!v || typeof v !== 'object') continue;
+        if (v.notInBackup === true) items[k] = { notInBackup: true };
+        else if (v.other === true) items[k] = { other: true };
+        else items[k] = { added: num(v.added), edited: num(v.edited), removed: num(v.removed) };
+      }
+      return { tracked: true, changed: Object.keys(items).length > 0, items };
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function loadSavedWallets() {
     if (!isBootDrive()) return _savedWalletsMem.slice();
     if (_ccTemporarySession()) return [];
@@ -3792,6 +3827,7 @@ const SafeKeepOS = (() => {
     // Saved wallets (Output Descriptor tool → PSBT Signer)
     loadSavedWallets,
     loadLastBackup,
+    loadBackupChanges,
     loadReceiveIndex,
     saveReceiveIndex,
     saveSavedWallets,

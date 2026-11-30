@@ -431,5 +431,20 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
   }
 }
 
+// ---- 14. Changes since the last backup (safekeep-backup-state.py) ----
+{
+  const r = spawnSync('python3', [join(OS, 'tests', 'test-backup-state.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  ck('safekeep-backup-state.py passes its tests', r.status === 0, (r.stdout || '').split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ') + (r.stderr || ''));
+  const boot = read('safekeep-boot.sh'), build = read('build.sh'), quick = read('quick-update.sh');
+  ck('compared at unlock and every 10 s while the vault is open, never in a Temporary Session',
+    /if \[ "\$EPHEMERAL_MODE" != "1" \] && \[ -f "\$BACKUP_STATE_HELPER" \]; then\n\s+python3 -I "\$BACKUP_STATE_HELPER" compare "\$VAULT_MOUNT"[^\n]*\n\s+\(\n\s+while mountpoint -q "\$VAULT_MOUNT" 2>\/dev\/null; do\n\s+sleep 10\n/.test(boot));
+  ck('a fingerprint is recorded right after each successful backup, of the items it included',
+    /\['python3', '-I', helper, 'snapshot', vault\] \+ included/.test(boot) && boot.indexOf("'snapshot', vault] + included") > boot.indexOf("os.replace(rec_path + '.tmp', rec_path)"));
+  ck('installed by both builds',
+    /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(build)
+    && /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(quick)
+    && /safekeep-backup-state\.py grow-transfer\.sh/.test(build));
+}
+
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

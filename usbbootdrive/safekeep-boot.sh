@@ -861,6 +861,21 @@ launch_browser() {
         python3 -I "$DOCUMENTS_HELPER" index "$VAULT_MOUNT/documents"
     fi
 
+    # --- What changed since the last backup, for the Dashboard's Health
+    # card. Compared now and every 10 seconds while the vault is open; the
+    # helper rewrites .backup-changes.json only when the answer changes.
+    # Its record (.last-backup-state.json) is written after each backup.
+    BACKUP_STATE_HELPER="/usr/local/lib/safekeep/safekeep-backup-state.py"
+    if [ "$EPHEMERAL_MODE" != "1" ] && [ -f "$BACKUP_STATE_HELPER" ]; then
+        python3 -I "$BACKUP_STATE_HELPER" compare "$VAULT_MOUNT" >/dev/null 2>&1 || true
+        (
+            while mountpoint -q "$VAULT_MOUNT" 2>/dev/null; do
+                sleep 10
+                python3 -I "$BACKUP_STATE_HELPER" compare "$VAULT_MOUNT" >/dev/null 2>&1 || true
+            done
+        ) &
+    fi
+
     # --- Generate Passphrase Index for boot-time cipher loading ---
     # Same approach: pre-generate a JSON index of all passphrase files
     # so SafeKeepOS can populate _passphraseStore at boot time.
@@ -1381,6 +1396,14 @@ if action == 'create':
         with open(rec_path + '.tmp', 'w') as f:
             json.dump(rec, f)
         os.replace(rec_path + '.tmp', rec_path)
+        # And a fingerprint of what was backed up, so the dashboard can
+        # tell what changed since (safekeep-backup-state.py).
+        helper = '/usr/local/lib/safekeep/safekeep-backup-state.py'
+        if os.path.isfile(helper):
+            subprocess.run(['python3', '-I', helper, 'snapshot', vault] + included,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
+            subprocess.run(['python3', '-I', helper, 'compare', vault],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
     except Exception as e:
         print('last-backup record not written: ' + str(e), file=sys.stderr)
     print('RELIQUARY_FILE=' + name)
