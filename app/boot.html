@@ -10210,6 +10210,15 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                 <div class="skb-card" style="margin-bottom: 1rem;">
                     <h3 style="margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Select Items to Export</h3>
 
+                    <!-- Select all: every item but the Master Seed, which keeps its own "Type Yes" confirmation. -->
+                    <label class="rlq-check-item" id="rlq-item-all" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; cursor: pointer; border-bottom: 1px solid var(--skb-border);">
+                        <input type="checkbox" id="rlq-chk-all" onchange="rlq_onSelectAll()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Select all</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);" id="rlq-all-hint">Every item below except the Master Seed, which you confirm on its own</div>
+                        </div>
+                    </label>
+
                     <!-- Codex -->
                     <!-- Task #26: All four labels carry .skb-checkbox-group
                          (defined in shared/design-system.css) so the
@@ -38797,7 +38806,44 @@ var _rlqLastManifest = null;   // manifest from inspectReliquary
  * rlq_export() below when building the selections array.
  */
 function rlq_onCheck() {
-    /* visual warning styling removed — uniform unboxed look */
+    rlq_syncSelectAll();
+}
+
+// The items "Select all" covers: everything but the Master Seed, whose
+// "Type Yes" confirmation (rlq_onSeedClick) stays its own step.
+var RLQ_ALL_ITEMS = ['codex', 'documents', 'settings', 'cipher', 'twofa'];
+
+/** "Select all" checked: tick every item; unchecked: clear them all, the seed too. */
+function rlq_onSelectAll() {
+    var all = document.getElementById('rlq-chk-all');
+    var on = !!(all && all.checked);
+    RLQ_ALL_ITEMS.forEach(function (k) {
+        var c = document.getElementById('rlq-chk-' + k);
+        if (c) c.checked = on;
+    });
+    if (!on) {
+        var seed = document.getElementById('rlq-chk-seed');
+        if (seed) seed.checked = false;
+        _rlqSeedConfirmed = false;
+        var modal = document.getElementById('rlq-seed-modal');
+        if (modal) modal.style.display = 'none';
+    }
+    rlq_syncSelectAll();
+}
+
+/** Keep "Select all" in step: checked when all are, a dash when some are. */
+function rlq_syncSelectAll() {
+    var all = document.getElementById('rlq-chk-all');
+    if (!all) return;
+    var n = 0, total = 0;
+    RLQ_ALL_ITEMS.forEach(function (k) {
+        var c = document.getElementById('rlq-chk-' + k);
+        if (!c) return;
+        total++;
+        if (c.checked) n++;
+    });
+    all.checked = total > 0 && n === total;
+    all.indeterminate = n > 0 && n < total;
 }
 
 /**
@@ -38807,7 +38853,7 @@ function rlq_onCheck() {
  * .7z backup (see rlq_export() selections assembly).
  */
 function rlq_onCipherCheck() {
-    /* visual warning styling removed — uniform unboxed look */
+    rlq_syncSelectAll();
 }
 
 /**
@@ -39908,6 +39954,7 @@ function rlq_init() {
     document.getElementById('rlq-chk-cipher').checked = false;
     var twofaChk = document.getElementById('rlq-chk-twofa');
     if (twofaChk) twofaChk.checked = false;
+    rlq_syncSelectAll();
     var seedChk = document.getElementById('rlq-chk-seed');
     // Bug-fix (Task #40): the seed checkbox MUST NOT carry `disabled`.
     // macOS/WebKit + Chromium both render disabled checkboxes by stripping
@@ -39929,6 +39976,10 @@ function rlq_init() {
     if (_rlqSeedItem) _rlqSeedItem.style.display = _rlqSeedKept ? 'flex' : 'none';
     var _rlqSeedNote = document.getElementById('rlq-seed-not-kept');
     if (_rlqSeedNote) _rlqSeedNote.style.display = _rlqSeedKept ? 'none' : 'block';
+    var _rlqAllHint = document.getElementById('rlq-all-hint');
+    if (_rlqAllHint) _rlqAllHint.textContent = _rlqSeedKept
+        ? 'Every item below except the Master Seed, which you confirm on its own'
+        : 'Every item below';
     // Reset visual styling
     ['rlq-item-cipher', 'rlq-item-seed'].forEach(function(id) {
         var el = document.getElementById(id);

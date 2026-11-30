@@ -15,6 +15,7 @@
  *   5. A bad or hostile file can't break the card or inject markup.
  *   6. The version line mentions updating only when a newer update file
  *      is on the Transfer Drive.
+ *   7. The backup screen's Select all.
  *
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-backup-changes.mjs
@@ -122,6 +123,40 @@ v = await versionLine(['SafeKeep-Update-v2.0.tar']);
 ck('a newer major version counts', v && /Update ready on the Transfer Drive: v2\.0/.test(v.text), v && v.text);
 const opened = await page.evaluate(() => { window.dashv2_openUpdate(); const d = document.querySelector('details.dash-settings'); return !!(d && d.open); });
 ck('Update opens Device Options', opened);
+
+console.log('7. Backup screen: Select all');
+const sel = await page.evaluate(() => {
+    const ITEMS = ['codex', 'documents', 'settings', 'cipher', 'twofa'];
+    const get = (k) => document.getElementById('rlq-chk-' + k);
+    const all = document.getElementById('rlq-chk-all');
+    const state = () => ({ items: ITEMS.map((k) => get(k).checked), seed: get('seed').checked, all: all.checked, dash: all.indeterminate });
+    rlq_init();
+    const out = { start: state() };
+    all.click();
+    out.allOn = state();
+    get('documents').click();
+    out.oneOff = state();
+    get('documents').click();
+    out.backOn = state();
+    // The seed keeps its own "Type Yes" step; unchecking Select all clears it too.
+    get('seed').closest('label').click();
+    out.seedModal = document.getElementById('rlq-seed-modal').style.display;
+    document.getElementById('rlq-seed-confirm-input').value = 'Yes';
+    rlq_confirmSeed();
+    out.seedOn = state();
+    all.click();
+    out.allOff = state();
+    out.seedConfirmedAfter = _rlqSeedConfirmed;
+    get('codex').click();
+    out.oneOn = state();
+    return out;
+});
+ck('starts with nothing selected', sel.start.items.every((x) => !x) && !sel.start.all && !sel.start.dash);
+ck('Select all ticks every item but the Master Seed', sel.allOn.items.every(Boolean) && !sel.allOn.seed && sel.allOn.all && !sel.allOn.dash, JSON.stringify(sel.allOn));
+ck('unticking one item turns Select all into a dash; ticking it again, back to checked', !sel.oneOff.all && sel.oneOff.dash && sel.backOn.all && !sel.backOn.dash);
+ck('the Master Seed still asks for "Yes" on its own', sel.seedModal === 'block' && sel.seedOn.seed);
+ck('unticking Select all clears everything, the confirmed seed too', sel.allOff.items.every((x) => !x) && !sel.allOff.seed && !sel.allOff.all && sel.seedConfirmedAfter === false, JSON.stringify(sel.allOff));
+ck('one item ticked by hand: a dash', sel.oneOn.dash && !sel.oneOn.all);
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
