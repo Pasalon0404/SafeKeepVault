@@ -67,6 +67,24 @@ apt-get install -y software-properties-common curl gnupg
 # beyond the Ubuntu archive itself. Safe to keep as-is.
 add-apt-repository -y universe
 
+# Ubuntu's security fixes and updates. debootstrap sets up only the
+# release's original packages (Ubuntu 24.04 as of April 2024), so until
+# Nov 2026 the image never got a fix: kernel 6.8.0-31, the April 2024
+# OpenSSL, 7-Zip, cryptsetup and so on. Every package now comes at its
+# latest 24.04 version, including the kernel (signed by Canonical as
+# before, so Secure Boot is unchanged). The versions are listed in
+# casper/filesystem.manifest; build.sh checks nothing is left to update.
+. /etc/os-release
+cat > /etc/apt/sources.list << APTSRC_EOF
+deb http://archive.ubuntu.com/ubuntu ${VERSION_CODENAME} main universe
+deb http://archive.ubuntu.com/ubuntu ${VERSION_CODENAME}-updates main universe
+deb http://security.ubuntu.com/ubuntu ${VERSION_CODENAME}-security main universe
+APTSRC_EOF
+rm -f /etc/apt/sources.list.d/ubuntu.sources
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold full-upgrade
+echo "Ubuntu sources: ${VERSION_CODENAME}, -updates and -security; base packages upgraded."
+
 # ============================================================================
 # xtradeb/apps PPA — direct-write bootstrap (replaces add-apt-repository)
 # ============================================================================
@@ -1316,29 +1334,29 @@ systemctl enable safekeep-splash.service
 # (i915, amdgpu, ...) loads, the kernel hands the console over to it and
 # re-renders what is already on screen; the logo's block and box characters
 # don't survive that (they turn into "?"), while anything written afterwards
-# is fine. The driver is loaded from udev's coldplug, so waiting for
-# systemd-udev-settle means the takeover is over. Then clear tty1 and draw
-# the same splash again, before the X session takes the screen.
+# is fine. A udev rule starts this unit when a graphics card appears; it
+# waits a second for the console takeover, then clears tty1 and draws the
+# splash again. Nothing waits for it. (It used to wait for
+# systemd-udev-settle, which held up the whole start by about 2 seconds.)
 cat > /etc/systemd/system/safekeep-splash-redraw.service << 'SVCEOF'
 [Unit]
 Description=SafeKeep Vault Boot Splash (redraw after the graphics driver takes over)
 DefaultDependencies=no
-Wants=systemd-udev-settle.service
-After=systemd-udev-settle.service safekeep-splash.service
-Before=safekeep-session.service
+After=safekeep-splash.service
 
 [Service]
 Type=oneshot
 StandardOutput=tty
 TTYPath=/dev/tty1
+ExecStartPre=/bin/sleep 1
 ExecStartPre=/usr/bin/clear
 ExecStart=/bin/cat /etc/safekeep-splash.txt
-
-[Install]
-WantedBy=multi-user.target
 SVCEOF
-
-systemctl enable safekeep-splash-redraw.service
+cat > /etc/udev/rules.d/71-safekeep-splash-redraw.rules << 'UDEVEOF'
+# Redraw the boot splash when a graphics card appears (safekeep-splash-redraw.service).
+ACTION=="add", SUBSYSTEM=="drm", KERNEL=="card[0-9]*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="safekeep-splash-redraw.service"
+UDEVEOF
+systemctl disable safekeep-splash-redraw.service 2>/dev/null || true
 
 # --- Step 3.5: Enable the kiosk session unit ---
 # safekeep-session.service is the permanent replacement for the old

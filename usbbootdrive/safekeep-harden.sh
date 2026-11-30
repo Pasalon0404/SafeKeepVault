@@ -1578,6 +1578,66 @@ esac
 exit 0
 NOSWAP_EOF
 chmod 755 /etc/initramfs-tools/scripts/casper-bottom/13swap
+
+# A smaller initramfs. GRUB reads it through the computer's firmware, which
+# is slow from a flash drive (about 3.5 MB/s on a MacBook Pro), so every MB
+# costs time at each start. MODULES=most copies in things SafeKeep's start
+# can never use; this hook (run after initramfs-tools' and casper's own)
+# takes them out:
+#   - network filesystems and their RPC layer (NFS, SMB, Ceph, 9p, AFS):
+#     also network code, which SafeKeep removes everywhere else;
+#   - filesystems the OS partition isn't (XFS, Btrfs, F2FS, JFS, ...);
+#   - server disk controllers (SCSI HBAs, Fibre Channel, iSCSI) and
+#     InfiniBand; the SCSI core, disk/CD drivers and the virtual-machine
+#     ones (virtio, VMware, Hyper-V) stay;
+#   - firmware files, all of which are for those drivers or network
+#     cards, except the Renesas USB 3 controller's; the CPU microcode (a
+#     separate early part of the initramfs) stays;
+#   - dhcpcd, which casper uses only to start from the network.
+# build.sh checks that the USB, disk, squashfs and overlay drivers needed
+# to start are still there.
+cat > /etc/initramfs-tools/hooks/zz-safekeep-trim << 'TRIM_EOF'
+#!/bin/sh
+PREREQ=""
+case $1 in
+prereqs)
+    echo "$PREREQ"
+    exit 0
+    ;;
+esac
+# shellcheck disable=SC2154  # DESTDIR and version come from mkinitramfs
+for k in "$DESTDIR"/usr/lib/modules/*/kernel "$DESTDIR"/lib/modules/*/kernel; do
+    [ -d "$k" ] || continue
+    for d in fs/nfs fs/nfs_common fs/nfsd fs/lockd fs/smb fs/cifs fs/ceph fs/9p fs/afs \
+             fs/coda fs/orangefs fs/xfs fs/btrfs fs/f2fs fs/jfs fs/nilfs2 fs/ocfs2 fs/gfs2 \
+             fs/reiserfs fs/ntfs3 fs/hfs fs/hfsplus fs/bcachefs fs/erofs fs/zonefs \
+             net/sunrpc net/ceph net/9p net/rxrpc \
+             drivers/infiniband drivers/target drivers/scsi/fcoe drivers/scsi/libfc; do
+        rm -rf "${k:?}/$d"
+    done
+    if [ -d "$k/drivers/scsi" ]; then
+        find "$k/drivers/scsi" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+        find "$k/drivers/scsi" -maxdepth 1 -type f -name '*.ko*' | while read -r f; do
+            case "$(basename "$f")" in
+                sd_mod.ko*|sr_mod.ko*|sg.ko*|scsi_mod.ko*|scsi_common.ko*|virtio_scsi.ko*|\
+                vmw_pvscsi.ko*|hv_storvsc.ko*|scsi_transport_fc.ko*|scsi_transport_spi.ko*|\
+                scsi_transport_sas.ko*|ses.ko*|ch.ko*|st.ko*) ;;
+                *) rm -f "$f" ;;
+            esac
+        done
+    fi
+done
+for fw in "$DESTDIR"/usr/lib/firmware "$DESTDIR"/lib/firmware; do
+    [ -d "$fw" ] || continue
+    find "$fw" -mindepth 1 \( -type f -o -type l \) ! -name 'renesas_usb_fw*' -delete
+    find "$fw" -mindepth 1 -type d -empty -delete
+done
+rm -f "$DESTDIR"/usr/sbin/dhcpcd "$DESTDIR"/sbin/dhcpcd
+rm -rf "$DESTDIR"/usr/lib/dhcpcd "$DESTDIR"/etc/dhcpcd.conf
+exit 0
+TRIM_EOF
+chmod 755 /etc/initramfs-tools/hooks/zz-safekeep-trim
+echo "  Initramfs: SafeKeep's trim hook installed (no network filesystems, server disk drivers or their firmware)"
 systemctl mask swap.target 2>/dev/null || true
 echo "  Swap: casper's startup swap script replaced by one that does nothing; swap.target masked"
 
