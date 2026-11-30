@@ -444,6 +444,19 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
     /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(build)
     && /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(quick)
     && /safekeep-backup-state\.py grow-transfer\.sh/.test(build));
+  const uf = boot.match(/<<'UPDATE_FILES_PY' \|\| true\n([\s\S]*?)\nUPDATE_FILES_PY\n/);
+  ck('the update-file list for the Dashboard is written to RAM (signals), not the Transfer Drive', !!uf && /"\$\{TRANSFER_MOUNT:-\}" \/tmp\/safekeep-signals\/update-files\.json <<'UPDATE_FILES_PY'/.test(boot));
+  if (uf) {
+    const d = mkdtempSync(join(tmpdir(), 'skupd-'));
+    for (const n of ['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar', 'notes.tar', 'SafeKeep-Update-v1.73.tar.part', 'Safekeep_backup_2026-11-19.7z']) writeFileSync(join(d, n), 'x');
+    mkdirSync(join(d, 'SafeKeep-Update-v9.9.tar'));
+    const out = join(d, 'list.json');
+    const r = spawnSync('python3', ['-I', '-', d, out], { input: uf[1], encoding: 'utf8' });
+    const got = r.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) : null;
+    ck('  it lists only update-file names the updater would take (not folders or other files)',
+      JSON.stringify(got) === JSON.stringify(['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar']), JSON.stringify(got) + r.stderr);
+    rmSync(d, { recursive: true, force: true });
+  }
 }
 
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);

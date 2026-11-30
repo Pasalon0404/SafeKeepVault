@@ -13,6 +13,8 @@
  *      note that the next backup starts tracking.
  *   4. No changes file at all: the card as before.
  *   5. A bad or hostile file can't break the card or inject markup.
+ *   6. The version line mentions updating only when a newer update file
+ *      is on the Transfer Drive.
  *
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-backup-changes.mjs
@@ -97,6 +99,29 @@ ck('unreadable: ignored', h.parsed === null && /Last backup 11 days ago/.test(h.
 h = await health({ tracked: true, changed: true, items: { codex: { added: '<img src=x onerror=alert(1)>', edited: -3, removed: 2.5 }, '<b>x</b>': { notInBackup: true } } });
 ck('odd numbers and unknown items are dropped; no markup gets in',
     !/<img|onerror|<b>x<\/b>/.test(h.html) && /^Changes since your last backup/.test(h.text) && /Something changed|notes/.test(h.text), h.text);
+
+console.log('6. The version line, and update files on the Transfer Drive');
+async function versionLine(files, ver = 'v1.70 · build 616 · cad09c2 · 2026-11-30') {
+    return page.evaluate(async ({ files, ver }) => {
+        const el = document.getElementById('dash-version');
+        if (el) el.textContent = ver;
+        window.SafeKeepOS.listUpdateFiles = async () => files;
+        await window.dashv2_renderHealth();
+        const row = [...document.querySelectorAll('#dashv2-health-list > *')].find((r) => /SafeKeep v|Update ready/.test(r.textContent));
+        return row ? { text: row.textContent.replace(/\s+/g, ' ').trim(), warn: !!row.querySelector('.dashv2-dot--warn'), button: !!row.querySelector('button') } : null;
+    }, { files, ver });
+}
+let v = await versionLine([]);
+ck('no update file: just the version, nothing about updating', v && !v.warn && !v.button && /SafeKeep v1\.70 · build 616/.test(v.text) && !/Update/.test(v.text), v && v.text);
+v = await versionLine(['SafeKeep-Update-v1.70.tar', 'SafeKeep-Update-v1.69.tar']);
+ck('the same or an older version on the drive: nothing about updating', v && !v.warn && !/Update/.test(v.text), v && v.text);
+v = await versionLine(['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar', 'SafeKeep-Update-v1.69.tar']);
+ck('a newer one: "Update ready on the Transfer Drive", the newest version, and an Update button',
+    v && v.warn && v.button && /Update ready on the Transfer Drive: v1\.72/.test(v.text) && /This is SafeKeep v1\.70 · build 616/.test(v.text), v && v.text);
+v = await versionLine(['SafeKeep-Update-v2.0.tar']);
+ck('a newer major version counts', v && /Update ready on the Transfer Drive: v2\.0/.test(v.text), v && v.text);
+const opened = await page.evaluate(() => { window.dashv2_openUpdate(); const d = document.querySelector('details.dash-settings'); return !!(d && d.open); });
+ck('Update opens Device Options', opened);
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();

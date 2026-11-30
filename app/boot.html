@@ -13509,6 +13509,13 @@ function _dashv2HealthItem(kind, title, detail, action) {
         '<div><b>' + _psbtEscape(title) + '</b>' + (detail ? '<span>' + _psbtEscape(detail) + '</span>' : '') + '</div>' +
         (action || '<span></span>') + '</div>';
 }
+// Open Device Options at Update SafeKeep.
+function dashv2_openUpdate() {
+    var d = document.querySelector('details.dash-settings');
+    if (d && !d.open) d.open = true;
+    var sec = document.getElementById('settings-update-section');
+    if (sec) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
 // "2 new notes, 1 edited document, 2FA codes changed" from the items of
 // SafeKeepOS.loadBackupChanges().
 function _dashv2BackupChanges(items) {
@@ -13597,7 +13604,25 @@ async function dashv2_renderHealth() {
         : _dashv2HealthItem('warn', 'Transfer Drive not mounted', 'Open the Transfer Hub to mount it', '<button type="button" class="skb-btn dashv2-health-btn" onclick="showState(\'state-archive\')">Open</button>');
     // 3. Version
     var ver = _dashv2Text('dash-version');
-    html += _dashv2HealthItem('ok', /^v\d/.test(ver) ? 'SafeKeep ' + ver.split(' \u00b7 ').slice(0, 2).join(' \u00b7 ') : 'SafeKeep (' + ver + ')', 'Updates: Device Options \u2192 Update SafeKeep', '');
+    // An update file on the Transfer Drive newer than this SafeKeep (by the
+    // version in its name; the updater checks the file itself).
+    var newer = null;
+    try {
+        var cur = /^v(\d+)\.(\d+)/.exec(ver);
+        var tempSession = typeof _isEphemeralBoot === 'function' && _isEphemeralBoot();   // updates need the vault
+        var files = !tempSession && window.SafeKeepOS && typeof window.SafeKeepOS.listUpdateFiles === 'function' ? await window.SafeKeepOS.listUpdateFiles() : [];
+        (files || []).forEach(function (n) {
+            var m = /^SafeKeep-Update-v(\d+)\.(\d+)/.exec(n);
+            if (!m || !cur) return;
+            var v = [+m[1], +m[2]];
+            if ((v[0] > +cur[1] || (v[0] === +cur[1] && v[1] > +cur[2])) && (!newer || v[0] > newer[0] || (v[0] === newer[0] && v[1] > newer[1]))) newer = v;
+        });
+    } catch (_) { newer = null; }
+    var verTitle = /^v\d/.test(ver) ? 'SafeKeep ' + ver.split(' \u00b7 ').slice(0, 2).join(' \u00b7 ') : 'SafeKeep (' + ver + ')';
+    html += newer
+        ? _dashv2HealthItem('warn', 'Update ready on the Transfer Drive: v' + newer[0] + '.' + newer[1], 'This is ' + verTitle + '. Install it from Device Options \u2192 Update SafeKeep.',
+            '<button type="button" class="skb-btn dashv2-health-btn" onclick="dashv2_openUpdate()">Update</button>')
+        : _dashv2HealthItem('ok', verTitle, '', '');
     list.innerHTML = html;
 }
 function dashv2_render() {

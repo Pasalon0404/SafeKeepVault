@@ -774,6 +774,28 @@ launch_browser() {
         echo "Backups index: $(cat "$BACKUPS_INDEX" | tr -d '\n')"
     fi
 
+    # Update files on the Transfer Drive (names only), for the Dashboard's
+    # Health card, which says an update is ready when one is newer than
+    # this SafeKeep. Written to the signal folder (RAM), not the Transfer
+    # Drive. Only names that the updater itself would take; the updater
+    # still checks each file's signature before anything is installed.
+    mkdir -p /tmp/safekeep-signals
+    python3 -I - "${TRANSFER_MOUNT:-}" /tmp/safekeep-signals/update-files.json <<'UPDATE_FILES_PY' || true
+import json, os, re, sys
+d, out = sys.argv[1], sys.argv[2]
+NAME = re.compile(r'^SafeKeep-Update-[A-Za-z0-9._-]{1,80}( \(\d{1,3}\))?\.tar$')
+names = []
+if d and os.path.isdir(d):
+    try:
+        names = sorted(n for n in os.listdir(d) if NAME.match(n)
+                       and os.path.isfile(os.path.join(d, n)) and not os.path.islink(os.path.join(d, n)))[:20]
+    except OSError:
+        names = []
+with open(out + '.tmp', 'w') as f:
+    json.dump(names, f)
+os.replace(out + '.tmp', out)
+UPDATE_FILES_PY
+
     # --- Rescue orphaned .meta.json sidecars from seeds/ ---
     # If a previous session had the race condition where the File Router
     # moved a .html to codex/ but the .meta.json arrived in seeds/ after,

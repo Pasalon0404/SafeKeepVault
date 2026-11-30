@@ -2694,6 +2694,25 @@ const SafeKeepOS = (() => {
   }
 
   /**
+   * Names of the update files on the Transfer Drive at startup
+   * (SafeKeep-Update-….tar), listed by safekeep-boot.sh in
+   * /tmp/safekeep-signals/update-files.json. Names only: the updater checks
+   * a file's signature when asked to install it. [] when none or unknown.
+   */
+  async function listUpdateFiles() {
+    if (!isBootDrive()) return [];
+    try {
+      const r = await fetch('file:///tmp/safekeep-signals/update-files.json', { cache: 'no-store' });
+      if (!r.ok) return [];
+      const d = await r.json();
+      const NAME = /^SafeKeep-Update-[A-Za-z0-9._-]{1,80}( \(\d{1,3}\))?\.tar$/;
+      return Array.isArray(d) ? d.filter((n) => typeof n === 'string' && NAME.test(n)).slice(0, 20) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /**
    * What changed in the vault since the last backup made on this stick, as
    * written by safekeep-backup-state.py (compared at unlock and every 10 s):
    *   { tracked: true, changed: bool,
@@ -3828,6 +3847,7 @@ const SafeKeepOS = (() => {
     loadSavedWallets,
     loadLastBackup,
     loadBackupChanges,
+    listUpdateFiles,
     loadReceiveIndex,
     saveReceiveIndex,
     saveSavedWallets,
