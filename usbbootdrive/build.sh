@@ -500,6 +500,16 @@ chroot_step chroot "$CHROOT_DIR" /usr/bin/env SAFEKEEP_DEV_SHELL="$SAFEKEEP_DEV_
     UC_PIN_TAG="${UC_PIN_TAG:-}" UC_EXPECTED_SHA256="${UC_EXPECTED_SHA256:-}" UC_ALLOW_UNPINNED="${UC_ALLOW_UNPINNED:-}" \
     /bin/bash -c "/chroot-setup.sh"
 
+# Ubuntu's security fixes must be in: the -security source is set, and
+# no Ubuntu package has a newer version waiting (apt-get -s only simulates;
+# only Ubuntu's own updates count, not the pinned Chromium's source).
+grep -q -- '-security main universe' "$CHROOT_DIR/etc/apt/sources.list" \
+    || { echo "ERROR: the image has no Ubuntu security source." >&2; exit 1; }
+SK_PENDING=$(chroot "$CHROOT_DIR" apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep -c '^Inst .*(.* Ubuntu:' || true)
+[ "$SK_PENDING" = 0 ] \
+    || { echo "ERROR: $SK_PENDING package(s) in the image have Ubuntu updates not installed." >&2; exit 1; }
+echo "Checked: every Ubuntu package is at its latest version; kernel $(ls "$CHROOT_DIR"/lib/modules | sort -V | tail -1)."
+
 # Run OS hardening inside the chroot.
 # This bakes module blacklists (/etc/modprobe.d/), udev rules, polkit/dconf
 # lockdowns, and systemd service masks into the filesystem BEFORE it's
@@ -541,6 +551,20 @@ if [ -z "$SK_SWAP" ] || ! grep -q "SafeKeep: replaces casper's 13swap" "$SK_SWAP
     exit 1
 fi
 rm -rf "$SK_UNPACK"
+# The trim hook (safekeep-harden.sh) ran, and left what starting needs.
+if printf '%s\n' "$INITRD_LIST" | grep -Eq '/kernel/(fs/nfs|fs/smb|fs/xfs|fs/btrfs|net/sunrpc|drivers/infiniband)/|/(usr/)?sbin/dhcpcd$|/firmware/cxgb4/'; then
+    echo "ERROR: the initramfs wasn't trimmed (safekeep-harden.sh's zz-safekeep-trim hook)." >&2
+    exit 1
+fi
+SK_KVER=$(basename "$INITRD_IN_CHROOT" | sed 's/^initrd\.img-//')
+for SK_NEED in usb-storage uas sd_mod xhci-pci xhci-hcd ehci-pci ehci-hcd squashfs overlay ext4 loop; do
+    printf '%s\n' "$INITRD_LIST" | grep -q "/${SK_NEED}\.ko" && continue
+    grep -q "/${SK_NEED}\.ko\$" "$CHROOT_DIR/lib/modules/$SK_KVER/modules.builtin" 2>/dev/null && continue
+    grep -q "/$(echo "$SK_NEED" | tr - _)\.ko\$" "$CHROOT_DIR/lib/modules/$SK_KVER/modules.builtin" 2>/dev/null && continue
+    echo "ERROR: the initramfs lacks $SK_NEED, which starting from a USB flash drive needs." >&2
+    exit 1
+done
+echo "Initramfs: $(du -h "$CHROOT_DIR/$INITRD_IN_CHROOT" | cut -f1) (kernel $SK_KVER)."
 [ -x "$CHROOT_DIR/usr/sbin/nft" ] || { echo "ERROR: nftables (the firewall) isn't installed." >&2; exit 1; }
 grep -q 'type filter hook output priority 0; policy drop;' "$CHROOT_DIR/etc/nftables.conf" 2>/dev/null \
     || { echo "ERROR: /etc/nftables.conf isn't SafeKeep's drop-everything ruleset." >&2; exit 1; }
@@ -597,6 +621,12 @@ mkdir -p "$STAGING_DIR/casper"
 # (level 19 keeps it close). The kernel must read zstd squashfs, which
 # Ubuntu's does; checked here so a different kernel can't make an image
 # that won't start.
+# Do at build time what systemd would otherwise do at every start: the
+# library index (ldconfig.service), the hardware database and the journal
+# catalog. Each is skipped at boot when /etc/.updated and /var/.updated are
+# newer than /usr (ConditionNeedsUpdate), which systemd-update-done writes.
+chroot "$CHROOT_DIR" /bin/sh -c 'ldconfig && (systemd-hwdb update || true) && (journalctl --update-catalog || true) && /usr/lib/systemd/systemd-update-done' \
+    || { echo "ERROR: couldn't prepare the library index for the image." >&2; exit 1; }
 grep -q '^CONFIG_SQUASHFS_ZSTD=y' "$(ls "$CHROOT_DIR"/boot/config-* | sort -V | tail -1)" \
     || { echo "ERROR: the image's kernel can't read zstd squashfs (CONFIG_SQUASHFS_ZSTD)." >&2; exit 1; }
 mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp zstd -Xcompression-level 19

@@ -196,6 +196,12 @@ echo ""
 echo "[2/3] Compressing the OS (a few minutes)..."
 mkdir -p "$STAGING_DIR/casper"
 rm -f "$STAGING_DIR/casper/filesystem.squashfs"
+# Do at build time what systemd would otherwise do at every start: the
+# library index (ldconfig.service), the hardware database and the journal
+# catalog. Each is skipped at boot when /etc/.updated and /var/.updated are
+# newer than /usr (ConditionNeedsUpdate), which systemd-update-done writes.
+chroot "$CHROOT_DIR" /bin/sh -c 'ldconfig && (systemd-hwdb update || true) && (journalctl --update-catalog || true) && /usr/lib/systemd/systemd-update-done' \
+    || { echo "ERROR: couldn't prepare the library index for the image." >&2; exit 1; }
 mksquashfs "$CHROOT_DIR" "$STAGING_DIR/casper/filesystem.squashfs" -comp zstd -Xcompression-level 19 -noappend   # zstd: see build.sh
 cp "$(ls "$CHROOT_DIR"/boot/vmlinuz-* | sort -V | tail -1)"    "$STAGING_DIR/casper/vmlinuz"
 cp "$(ls "$CHROOT_DIR"/boot/initrd.img-* | sort -V | tail -1)" "$STAGING_DIR/casper/initrd"

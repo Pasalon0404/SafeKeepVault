@@ -62,7 +62,10 @@ const between = (s, a, b) => { const i = s.indexOf(a); if (i < 0) throw new Erro
   ck('casper.service masked (no eject of the stick at shutdown)', /^systemctl mask casper\.service\b/m.test(setup));
   ck('console-setup + setvtrgb masked (boot logo keeps its font and colours)', /^systemctl mask console-setup\.service setvtrgb\.service\b/m.test(setup));
   ck('console-setup udev rule masked (no font reload under the boot logo)', /^ln -sf \/dev\/null \/etc\/udev\/rules\.d\/90-console-setup\.rules$/m.test(setup));
-  ck('splash redrawn after udev settles (graphics driver takeover)', /After=systemd-udev-settle\.service safekeep-splash\.service[\s\S]*ExecStart=\/bin\/cat \/etc\/safekeep-splash\.txt[\s\S]*systemctl enable safekeep-splash-redraw\.service/.test(setup));
+  ck('splash redrawn when a graphics card appears, without holding up the start (no udev-settle)',
+    /ACTION=="add", SUBSYSTEM=="drm", KERNEL=="card\[0-9\]\*", TAG\+="systemd", ENV\{SYSTEMD_WANTS\}\+="safekeep-splash-redraw\.service"/.test(setup)
+    && /ExecStartPre=\/bin\/sleep 1\nExecStartPre=\/usr\/bin\/clear\nExecStart=\/bin\/cat \/etc\/safekeep-splash\.txt/.test(setup)
+    && !/udev-settle\.service\n/.test(setup.split('safekeep-splash-redraw.service << ')[1].split('SVCEOF')[0]));
   ck('boot logo colours reset bold (22) so colour 3 is not bright yellow', !/\\033\[3[37]m/.test(setup) && !/\\033\[3[37]m/.test(read('safekeep-boot.sh')));
   const build = read('build.sh');
   ck('build.sh passes SAFEKEEP_DEV_SHELL into the chroot', /\/usr\/bin\/env SAFEKEEP_DEV_SHELL="\$SAFEKEEP_DEV_SHELL" [^;]{0,240}\/bin\/bash -c "\/chroot-setup.sh"/.test(build));
@@ -383,6 +386,48 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
     r = run();
     ck('  once per boot', readdirSync(join(dir, 'transfer', 'SafeKeep-Timing')).length === 1);
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// ---- 13. Ubuntu's security updates; a smaller, quicker start ----
+{
+  const setup = read('chroot-setup.sh'), build = read('build.sh'), quick = read('quick-update.sh');
+  ck('the image uses Ubuntu\'s -updates and -security sources and upgrades before installing',
+    /deb http:\/\/archive\.ubuntu\.com\/ubuntu \$\{VERSION_CODENAME\}-updates main universe/.test(setup)
+    && /deb http:\/\/security\.ubuntu\.com\/ubuntu \$\{VERSION_CODENAME\}-security main universe/.test(setup)
+    && setup.indexOf('full-upgrade') < setup.indexOf('linux-image-generic'));
+  ck('the build stops if an Ubuntu update is left uninstalled',
+    /grep -c '\^Inst \.\*\(\.\* Ubuntu:'/.test(build) && /\[ "\$SK_PENDING" = 0 \]/.test(build)
+    && build.indexOf('SK_PENDING') > build.indexOf('/bin/bash -c "/chroot-setup.sh"'));
+  const fix = /ldconfig && \(systemd-hwdb update \|\| true\) && \(journalctl --update-catalog \|\| true\) && \/usr\/lib\/systemd\/systemd-update-done/;
+  ck('the library index is built into the image (no ldconfig at each start), in both builds',
+    fix.test(build) && fix.test(quick) && build.search(fix) < build.indexOf('mksquashfs "$CHROOT_DIR"') && quick.search(fix) < quick.indexOf('mksquashfs "$CHROOT_DIR"'));
+  ck('the build checks the initramfs was trimmed and still has what starting needs',
+    /wasn't trimmed/.test(build) && /for SK_NEED in usb-storage uas sd_mod xhci-pci xhci-hcd ehci-pci ehci-hcd squashfs overlay ext4 loop; do/.test(build));
+  const hook = harden.match(/cat > \/etc\/initramfs-tools\/hooks\/zz-safekeep-trim << 'TRIM_EOF'\n([\s\S]*?)\nTRIM_EOF\n/);
+  ck('the initramfs trim hook is installed before the rebuild', !!hook && harden.indexOf('TRIM_EOF') < harden.indexOf('update-initramfs -u -k all'));
+  if (hook) {
+    const d = mkdtempSync(join(tmpdir(), 'sktrim-'));
+    const K = join(d, 'usr/lib/modules/6.8.0-90-generic/kernel');
+    const files = ['fs/nfs/nfsv4.ko.zst', 'fs/smb/client/cifs.ko.zst', 'fs/xfs/xfs.ko.zst', 'fs/btrfs/btrfs.ko.zst', 'net/sunrpc/sunrpc.ko.zst',
+      'drivers/scsi/qla2xxx/qla2xxx.ko.zst', 'drivers/scsi/lpfc/lpfc.ko.zst', 'drivers/scsi/hpsa.ko.zst', 'drivers/infiniband/core/ib_core.ko.zst',
+      'drivers/scsi/sd_mod.ko.zst', 'drivers/scsi/sr_mod.ko.zst', 'drivers/scsi/virtio_scsi.ko.zst', 'drivers/scsi/vmw_pvscsi.ko.zst',
+      'drivers/usb/storage/usb-storage.ko.zst', 'drivers/usb/storage/uas.ko.zst', 'fs/overlayfs/overlay.ko.zst', 'fs/isofs/isofs.ko.zst', 'drivers/md/dm-mod.ko.zst'];
+    for (const f of files) { mkdirSync(dirname(join(K, f)), { recursive: true }); writeFileSync(join(K, f), 'x'); }
+    for (const f of ['usr/lib/firmware/cxgb4/t6fw.bin.zst', 'usr/lib/firmware/ctfw-3.2.5.1.bin.zst', 'usr/lib/firmware/renesas_usb_fw.mem', 'usr/sbin/dhcpcd', 'kernel/x86/microcode/GenuineIntel.bin', 'usr/bin/udevadm']) {
+      mkdirSync(dirname(join(d, f)), { recursive: true }); writeFileSync(join(d, f), 'x');
+    }
+    const r = spawnSync('sh', ['-c', hook[1]], { env: { ...process.env, DESTDIR: d, version: '6.8.0-90-generic' }, encoding: 'utf8' });
+    const has = (f) => existsSync(join(d, f));
+    const gone = ['fs/nfs', 'fs/smb', 'fs/xfs', 'fs/btrfs', 'net/sunrpc', 'drivers/scsi/qla2xxx', 'drivers/scsi/lpfc', 'drivers/scsi/hpsa.ko.zst', 'drivers/infiniband'].filter((f) => has(join('usr/lib/modules/6.8.0-90-generic/kernel', f)));
+    ck('  it removes network filesystems, other filesystems, server disk drivers and InfiniBand', r.status === 0 && gone.length === 0, gone.join(', ') + r.stderr);
+    const kept = ['drivers/scsi/sd_mod.ko.zst', 'drivers/scsi/sr_mod.ko.zst', 'drivers/scsi/virtio_scsi.ko.zst', 'drivers/scsi/vmw_pvscsi.ko.zst', 'drivers/usb/storage/usb-storage.ko.zst',
+      'drivers/usb/storage/uas.ko.zst', 'fs/overlayfs/overlay.ko.zst', 'fs/isofs/isofs.ko.zst', 'drivers/md/dm-mod.ko.zst'].filter((f) => !has(join('usr/lib/modules/6.8.0-90-generic/kernel', f)));
+    ck('  it keeps the USB, disk, VM disk and overlay drivers', kept.length === 0, 'missing: ' + kept.join(', '));
+    ck('  firmware goes except the Renesas USB 3 controller\'s; the CPU microcode and udevadm stay; dhcpcd goes',
+      !has('usr/lib/firmware/cxgb4') && !has('usr/lib/firmware/ctfw-3.2.5.1.bin.zst') && has('usr/lib/firmware/renesas_usb_fw.mem')
+      && has('kernel/x86/microcode/GenuineIntel.bin') && has('usr/bin/udevadm') && !has('usr/sbin/dhcpcd'));
+    rmSync(d, { recursive: true, force: true });
   }
 }
 
