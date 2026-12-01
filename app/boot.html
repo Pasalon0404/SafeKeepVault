@@ -30,7 +30,7 @@
       window._skbVaultDeviceSettings = null;
       if (window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true') {
         try {
-          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint'];
+          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet'];
           var _skbDsXhr = new XMLHttpRequest();
           _skbDsXhr.open('GET', 'file:///media/.safekeep-vault/settings/device-settings.json', false);
           _skbDsXhr.send(null);
@@ -8115,10 +8115,24 @@
                 <div class="psbt-card" id="psbt-cosign-card" style="display: none;"></div>
 
                 <div class="psbt-card">
+                    <!-- Your wallet: picks the QR format that wallet reads (_PSBT_WALLETS).
+                         Remembered in Device Options' saved settings (safekeepPsbtWallet). -->
+                    <div id="psbt-wallet-row" style="margin-bottom: 0.9rem;">
+                        <div style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-bottom: 0.4rem;">Which wallet will you scan this with?</div>
+                        <div role="radiogroup" aria-label="Your wallet" style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="sparrow" role="radio" aria-checked="false" onclick="psbtSetWallet('sparrow')">Sparrow</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="specter" role="radio" aria-checked="false" onclick="psbtSetWallet('specter')">Specter</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="bluewallet" role="radio" aria-checked="false" onclick="psbtSetWallet('bluewallet')">BlueWallet</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="nunchuk" role="radio" aria-checked="false" onclick="psbtSetWallet('nunchuk')">Nunchuk</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="electrum" role="radio" aria-checked="false" onclick="psbtSetWallet('electrum')">Electrum</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="other" role="radio" aria-checked="false" onclick="psbtSetWallet('other')">Another wallet</button>
+                        </div>
+                        <div id="psbt-wallet-steps" style="font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.5rem; line-height: 1.5;"></div>
+                    </div>
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
                         <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <label for="psbt-qr-format" style="font-size: 0.8125rem; color: var(--skb-text-muted); white-space: nowrap;">Format:</label>
+                            <label for="psbt-qr-format" style="font-size: 0.8125rem; color: var(--skb-text-muted); white-space: nowrap;">Format (set by your wallet):</label>
                             <select id="psbt-qr-format" onchange="psbtQrFormatChange(this.value)"
                                 style="font-size: 0.8125rem; padding: 0.25rem 0.5rem; border-radius: var(--skb-radius-sm);
                                        background: var(--skb-bg-inset, #0a0a0a); color: var(--skb-text);
@@ -20419,7 +20433,7 @@ function _psbtOnQrScanned(text, binaryData) {
     if (psbtBytes) {
         _psbtScanProcessing = true;
         psbtStopCameraScan();
-        _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt');
+        _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt', 'qr');
     }
     // If decode fails, just ignore — scanner keeps running for next frame
 }
@@ -20463,7 +20477,7 @@ function _psbtHandleUrFrame(text) {
                 const ur = _psbtUrDecoder.resultUR();
                 const psbtBytes = new Uint8Array(ur.decodeCBOR());
                 psbtStopCameraScan();
-                _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt');
+                _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt', 'ur');
             } else {
                 psbtShowStatus('UR decoding failed. Try again.', 'error');
                 _psbtUrDecoder = new (window.URDecoder)();
@@ -20570,7 +20584,7 @@ async function _psbtHandleBbqrFrame(text) {
 
             console.log(`[PSBT] BBQr complete: ${totalParts} parts, encoding=${encoding}, ${psbtBytes.length} bytes`);
             psbtStopCameraScan();
-            _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt');
+            _psbtIngestComplete(psbtBytes, 'scanned-psbt.psbt', 'bbqr');
         }
     } catch (e) {
         console.error('[PSBT] BBQr frame error:', e);
@@ -20850,7 +20864,7 @@ function psbtHandleFileSelect(event) {
         // trips on ASCII input with the cryptic
         // "Reader(magic):bytes: cannot find terminator." error.
         bytes = _psbtNormalizeIngestBytes(bytes);
-        _psbtIngestComplete(bytes, file.name);
+        _psbtIngestComplete(bytes, file.name, 'file');
     };
     reader.readAsArrayBuffer(file);
     // Reset so the same file can be re-selected
@@ -21463,7 +21477,7 @@ let _psbtDietAcknowledged = false;
 // "hijack detected" false positive across rapid sequential tests).
 let _psbtIngestGeneration = 0;
 
-let _psbtIngestVia = '';   // 'courier' when the unsigned PSBT arrived as a Courier file
+let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file' or ''
 
 async function _psbtIngestComplete(psbtBytes, filename, via) {
     _psbtIngestVia = via || '';
@@ -27168,7 +27182,7 @@ async function psbtCosignAnotherSeed() {
     if (card) { card.style.display = 'none'; card.textContent = ''; }
     _psbtSignedBytes = null;
     _psbtRawTxHex = null;
-    await _psbtIngestComplete(bytes, name);
+    await _psbtIngestComplete(bytes, name, 'file');
     psbtSetKeySource('temp');
     psbtShowStatus('Half-signed transaction loaded. Enter the next co-signer\'s seed under Temporary Seed, then sign.', 'info');
 }
@@ -28960,20 +28974,88 @@ const _PSBT_UR_AUTO_BYTES = 1200;
 let _psbtQrFormatUserChosen = false;   // the user picked a format in the dropdown
 let _psbtQrAutoUr = false;             // UR was picked automatically (shown in the hint)
 
-/** Start on Base64, or UR when the PSBT is too large for one clean QR — unless the user chose. */
+// Which QR format each wallet reads, checked against each wallet's own code
+// (Dec 2026): Sparrow, Specter Desktop, BlueWallet and Nunchuk all read
+// animated UR (ur:crypto-psbt) of any size; it is also the easiest to scan,
+// since every frame is small. Electrum reads only one static QR code (a
+// finalized transaction's hex, or a PSBT), so a large transaction goes as a
+// file. Specter's own "p1of3" parts are read by Specter only, and Nunchuk
+// reads a single QR only as hex, not Base64.
+var _PSBT_WALLETS = {
+    sparrow:    { name: 'Sparrow',    steps: 'In Sparrow, open the transaction and click <b>Scan QR</b> under Signatures, then hold this screen up to the computer\u2019s camera.' },
+    specter:    { name: 'Specter',    steps: 'In Specter, open the transaction and choose to scan the signed transaction, then hold this screen up to the camera.' },
+    bluewallet: { name: 'BlueWallet', steps: 'In BlueWallet, on the transaction waiting for a signature, tap to scan, then point the phone at this screen until every frame is read.' },
+    nunchuk:    { name: 'Nunchuk',    steps: 'In Nunchuk, open the pending transaction, choose to import the signature by QR, then point the phone at this screen until every frame is read.' },
+    electrum:   { name: 'Electrum',   steps: 'In Electrum, choose <b>Tools \u2192 Load transaction \u2192 From QR code</b> and hold this screen up to the camera.' },
+    other:      { name: 'another wallet', steps: 'Most wallets read UR (ur:crypto-psbt). If yours doesn\u2019t, try the other formats in the Format list.' }
+};
+var _PSBT_WALLET_KEY = 'safekeepPsbtWallet';
+function _psbtWallet() {
+    try { var w = localStorage.getItem(_PSBT_WALLET_KEY); return _PSBT_WALLETS[w] ? w : ''; } catch (_) { return ''; }
+}
+
+/** The format for this transaction: what the chosen wallet reads, or, with no wallet chosen, the way the PSBT arrived. */
+function _psbtFormatFor(wallet) {
+    const n = _psbtSignedBytes ? _psbtSignedBytes.length : 0;
+    if (_psbtIngestVia === 'courier' && (!wallet || wallet === 'other')) return 'courier-file';
+    if (wallet === 'electrum') {
+        // One static QR or nothing: a finalized transaction's hex first
+        // (Electrum can broadcast it straight away), then the PSBT in Base64.
+        if (_psbtRawTxHex && _psbtRawTxHex.length <= PSBT_QR_ANIM_THRESHOLD) return 'electrum-hex';
+        if (n && Math.ceil(n / 3) * 4 <= PSBT_QR_ANIM_THRESHOLD && n <= _PSBT_UR_AUTO_BYTES) return 'standard';
+        return 'courier-file';
+    }
+    if (wallet) return 'ur';
+    // No wallet chosen yet: answer the way the PSBT came. One small static
+    // QR came from a wallet that reads one back; anything else gets UR.
+    if (_psbtIngestVia === 'qr' && n && n <= _PSBT_UR_AUTO_BYTES) return 'standard';
+    return 'ur';
+}
+
+/** Show the wallet buttons and steps for the chosen wallet. */
+function _psbtRenderWalletRow() {
+    var w = _psbtWallet();
+    document.querySelectorAll('.psbt-wallet-btn').forEach(function (b) {
+        var on = b.getAttribute('data-wallet') === w;
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.classList.toggle('skb-btn--primary', on);
+    });
+    var steps = document.getElementById('psbt-wallet-steps');
+    if (!steps) return;
+    if (!w) { steps.textContent = 'Pick it once: SafeKeep then shows the QR code in the format that wallet reads, and remembers your choice.'; return; }
+    var extra = '';
+    if (w === 'electrum' && _psbtQrFormat === 'courier-file') {
+        extra = ' This transaction is too large for one QR code, and Electrum reads only one: it\u2019s shown as a file instead. Receive it with the Courier on the computer, or save it to the Transfer Drive, then open it in Electrum (File \u2192 Load transaction).';
+    }
+    steps.innerHTML = _PSBT_WALLETS[w].steps + _psbtEscape(extra);
+}
+
+/** The user picked their wallet: remember it, and show that wallet's format. */
+function psbtSetWallet(w) {
+    if (!_PSBT_WALLETS[w]) return;
+    try { localStorage.setItem(_PSBT_WALLET_KEY, w); } catch (_) {}
+    _psbtQrFormatUserChosen = false;
+    _psbtApplyAutoQrFormat();
+    _psbtRenderWalletRow();
+    _psbtStopQrAnimation();
+    _psbtRenderQr();
+}
+
+/** The format follows the wallet (or how the PSBT arrived), unless the user picked one in the Format list. */
 function _psbtApplyAutoQrFormat() {
+    _psbtRenderWalletRow();
     if (_psbtQrFormatUserChosen) return;
     const big = !!(_psbtSignedBytes && _psbtSignedBytes.length > _PSBT_UR_AUTO_BYTES);
-    // A PSBT that arrived as a Courier file goes back the same way.
-    const fmt = _psbtIngestVia === 'courier' ? 'courier-file' : (big ? 'ur' : 'standard');
-    _psbtQrAutoUr = big && fmt === 'ur';
+    const fmt = _psbtFormatFor(_psbtWallet());
+    _psbtQrAutoUr = big && fmt === 'ur' && !_psbtWallet();
     const formatSelect = document.getElementById('psbt-qr-format');
-    if (_psbtQrFormat === fmt && (!formatSelect || formatSelect.value === fmt)) return;
+    if (_psbtQrFormat === fmt && (!formatSelect || formatSelect.value === fmt)) { _psbtRenderWalletRow(); return; }
     _psbtQrFormat = fmt;
     if (formatSelect) formatSelect.value = fmt;
     if (typeof _psbtReconfigureDensitySlider === 'function') {
         try { _psbtReconfigureDensitySlider(fmt); } catch (_) {}
     }
+    _psbtRenderWalletRow();
 }
 
 function psbtQrFormatChange(fmt) {
@@ -29220,7 +29302,7 @@ async function _psbtRenderQr() {
             return;
         }
         titleEl.textContent = 'Signed PSBT — UR (ur:crypto-psbt)';
-        hintEl.textContent  = 'Animated BC-UR. Compatible with BlueWallet, Sparrow, Specter, Keystone, etc.' +
+        hintEl.textContent  = 'Animated UR. Read by Sparrow, Specter, BlueWallet, Nunchuk and Keystone.' +
             (_psbtQrAutoUr ? ' Chosen automatically: this transaction is too large to scan reliably as one Base64 QR.' : '');
         try {
             // 1. CBOR-wrap the raw PSBT bytes. The input scanner pulls
@@ -29349,6 +29431,14 @@ async function _psbtRenderQr() {
             return;
         }
         var electrumHexPayload = _psbtRawTxHex.toUpperCase();
+        if (electrumHexPayload.length > PSBT_QR_ANIM_THRESHOLD) {
+            _psbtSetPlaybackControlsAnimated(false);
+            titleEl.textContent = 'Raw Transaction — Raw Hex Type 2 (Electrum)';
+            hintEl.textContent = 'Too large for one QR code, and Electrum reads only one. Choose File (Courier), or save the PSBT to the Transfer Drive.';
+            counterEl.textContent = electrumHexPayload.length.toLocaleString() + ' hex chars: too large for one QR code';
+            try { canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); } catch (_) {}
+            return;
+        }
         titleEl.textContent = 'Raw Transaction — Raw Hex Type 2 (Electrum)';
         hintEl.textContent  = "Scan with Electrum's camera to broadcast. Raw hex (alphanumeric mode).";
         // Route through the shared painter: below threshold → single
@@ -29401,6 +29491,13 @@ async function _psbtRenderQr() {
             return;
         }
         titleEl.textContent = 'Signed PSBT — Raw Hex Type 1 (Nunchuk)';
+        if (hexPayload.length > PSBT_QR_ANIM_THRESHOLD) {
+            _psbtSetPlaybackControlsAnimated(false);
+            hintEl.textContent = 'Too large for one QR code, and Nunchuk reads hex only as one. Choose UR (ur:crypto-psbt): Nunchuk reads it at any size.';
+            counterEl.textContent = hexPayload.length.toLocaleString() + ' hex chars: too large for one QR code';
+            try { canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); } catch (_) {}
+            return;
+        }
         hintEl.textContent  = "Scan with Nunchuk's camera to broadcast. Raw hex (alphanumeric mode).";
         // Route through the shared painter so large multisig PSBTs —
         // which routinely exceed single-frame capacity in hex form —
@@ -39182,7 +39279,8 @@ var _RLQ_APP_SETTINGS_KEYS = [
     'safekeepIdleTimers',    // Idle Timers: { displaySleepMinutes, autoLockMinutes, autoOffMinutes } (task #198)
     'safekeepSeedQrSize',    // Draw my SeedQR light box: remembered Size in % ("104.3")
     'safekeepBrightness',    // Screen Brightness: software dimming % ("70"), set again at start
-    'safekeepSeedQrPrint'    // SeedQR printing: { size, fingerprint, cutBox, boxMargin } last printed with
+    'safekeepSeedQrPrint',   // SeedQR printing: { size, fingerprint, cutBox, boxMargin } last printed with
+    'safekeepPsbtWallet'     // PSBT Signer: the wallet the signed PSBT is scanned with ("sparrow", ...)
 ];
 
 /**
