@@ -7960,6 +7960,10 @@
                         </button>
                     </div>
 
+                    <!-- A second flash drive carrying transactions (SIGNING_DRIVE_DESIGN.md).
+                         Filled by psbtFlashRefresh() from SafeKeepOS.getFlashDrive(). -->
+                    <div id="psbt-flash-in" style="display: none; margin-top: 1rem;"></div>
+
                     <!-- Camera scanner (hidden until activated) -->
                     <div class="psbt-scanner-wrap" id="psbt-camera-wrap">
                         <div id="psbt-camera-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden;"></div>
@@ -8128,6 +8132,14 @@
                             <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="other" role="radio" aria-checked="false" onclick="psbtSetWallet('other')">Another wallet</button>
                         </div>
                         <div id="psbt-wallet-steps" style="font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.5rem; line-height: 1.5;"></div>
+                    </div>
+                    <!-- Or back by flash drive: shown whenever one is plugged in, whatever way the PSBT came in. -->
+                    <div id="psbt-flash-out" style="display: none; margin-bottom: 0.9rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);">
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" class="skb-btn skb-btn--primary" id="psbt-flash-save-btn" onclick="psbtSaveToFlash()">Save to the flash drive</button>
+                            <span id="psbt-flash-out-hint" style="font-size: 0.8125rem; color: var(--skb-text-muted);"></span>
+                        </div>
+                        <div id="psbt-flash-out-status" role="status" aria-live="polite" style="font-size: 0.8125rem; margin-top: 0.5rem; line-height: 1.5; display: none;"></div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
                         <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
@@ -21477,10 +21489,11 @@ let _psbtDietAcknowledged = false;
 // "hijack detected" false positive across rapid sequential tests).
 let _psbtIngestGeneration = 0;
 
-let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file' or ''
+let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file', 'flash' or ''
 
 async function _psbtIngestComplete(psbtBytes, filename, via) {
     _psbtIngestVia = via || '';
+    if (via !== 'flash') { try { _psbtFlashSaved = null; _psbtFlashOutStatus('', ''); } catch (_) {} }
     // ------------------------------------------------------------------
     // HARD STATE RESET — first line of the function.
     // ------------------------------------------------------------------
@@ -29030,6 +29043,149 @@ function _psbtRenderWalletRow() {
     steps.innerHTML = _PSBT_WALLETS[w].steps + _psbtEscape(extra);
 }
 
+// ---- The flash drive (SIGNING_DRIVE_DESIGN.md) ----
+// Any FAT32/exFAT flash drive plugged in while SafeKeep runs: pick a
+// transaction on it here, and/or save the signed one back to it. The two
+// directions are independent of each other and of QR codes.
+var _psbtFlash = { present: false, files: [] };
+var _psbtFlashBusy = false;
+var _psbtFlashSaved = null;   // { name } after a save this session, until the next PSBT
+
+function _psbtFlashAvailable() {
+    return window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true'
+        && !!(window.SafeKeepOS && typeof window.SafeKeepOS.getFlashDrive === 'function');
+}
+function _psbtFlashSize(n) { return n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' bytes'; }
+
+function _psbtRenderFlashIn() {
+    var el = document.getElementById('psbt-flash-in');
+    if (!el) return;
+    if (!_psbtFlashAvailable()) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    var f = _psbtFlash;
+    if (!f.present) {
+        el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">Or plug in a flash drive with the transaction saved on it (a .psbt file from your wallet).' +
+            (f.error ? ' ' + _psbtEscape(f.error) : '') + '</div>';
+        return;
+    }
+    var html = '<div class="psbt-card-title" style="margin-bottom: 0.4rem;">Transactions on the flash drive' +
+        (f.label ? ' <span style="font-weight: 400; color: var(--skb-text-muted);">(' + _psbtEscape(f.label) + ')</span>' : '') + '</div>';
+    if (!f.files.length) {
+        html += '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">No transactions at the top of this flash drive. In your wallet, save the transaction there as a .psbt file.</div>';
+    } else {
+        html += '<div style="display: flex; flex-direction: column; gap: 0.35rem;">';
+        f.files.forEach(function (file, i) {
+            var when = new Date(file.mtime * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            html += '<button type="button" class="skb-btn psbt-flash-file" style="text-align: left; display: flex; justify-content: space-between; gap: 1rem;" ' +
+                (_psbtFlashBusy ? 'disabled ' : '') + 'onclick="psbtOpenFromFlash(' + i + ')"><span>' + _psbtEscape(file.name) + '</span>' +
+                '<span style="color: var(--skb-text-muted); font-size: 0.8125rem;">' + _psbtFlashSize(file.size) + ' \u00b7 ' + _psbtEscape(when) + '</span></button>';
+        });
+        html += '</div>';
+    }
+    if (f.others > 0) html += '<div style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Another flash drive is plugged in too; SafeKeep uses one at a time.</div>';
+    el.innerHTML = html;
+}
+
+function _psbtFlashOutStatus(text, kind) {
+    var st = document.getElementById('psbt-flash-out-status');
+    if (!st) return;
+    st.style.display = text ? 'block' : 'none';
+    st.textContent = text || '';
+    st.style.color = kind === 'ok' ? 'var(--skb-success, #4caf50)' : kind === 'error' ? 'var(--skb-danger)' : 'var(--skb-text)';
+}
+
+function _psbtFlashOutName() {
+    var fromFile = _psbtIngestVia === 'flash' || _psbtIngestVia === 'file' || _psbtIngestVia === 'courier';
+    return fromFile ? (_psbtLoadedFilename || '') : '';
+}
+
+function _psbtRenderFlashOut() {
+    var box = document.getElementById('psbt-flash-out');
+    if (!box) return;
+    var show = _psbtFlashAvailable() && !!_psbtSignedBytes && (_psbtFlash.present || !!_psbtFlashSaved || _psbtFlashBusy);
+    box.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    var btn = document.getElementById('psbt-flash-save-btn');
+    if (btn) { btn.disabled = _psbtFlashBusy || !_psbtFlash.present; btn.style.display = _psbtFlash.present || _psbtFlashBusy ? '' : 'none'; }
+    var hint = document.getElementById('psbt-flash-out-hint');
+    if (hint) {
+        var stem = (_psbtStripExt(_psbtFlashOutName()) || 'transaction').replace(/-signed(-\d+)?$/, '');
+        hint.textContent = _psbtFlash.present
+            ? 'Saves ' + stem + '-signed.psbt on the flash drive, then ejects it. Or use the QR code below.'
+            : '';
+    }
+}
+
+/** Read the flash drive's list (from the OS) and redraw both flash drive areas. */
+async function psbtFlashRefresh() {
+    if (!_psbtFlashAvailable()) return;
+    try {
+        var d = await window.SafeKeepOS.getFlashDrive();
+        _psbtFlash = d && d.present ? d : { present: false, files: [], error: d && d.error };
+    } catch (_) { _psbtFlash = { present: false, files: [] }; }
+    _psbtRenderFlashIn();
+    _psbtRenderFlashOut();
+}
+
+/** Pick a transaction file on the flash drive: read it into memory and load it like a scanned one. */
+async function psbtOpenFromFlash(i) {
+    var file = _psbtFlash.files && _psbtFlash.files[i];
+    if (!file || _psbtFlashBusy) return;
+    _psbtFlashBusy = true;
+    _psbtRenderFlashIn();
+    psbtShowStatus('Reading ' + file.name + ' from the flash drive\u2026', 'info');
+    try {
+        var r = await window.SafeKeepOS.readFromFlashDrive(file.name);
+        if (!r.ok) { psbtShowStatus(r.error, 'error'); return; }
+        var bytes = r.bytes;
+        var magic = bytes.length > 5 && bytes[0] === 0x70 && bytes[1] === 0x73 && bytes[2] === 0x62 && bytes[3] === 0x74 && bytes[4] === 0xff;
+        if (!magic) {
+            // .txn / .txt files hold the PSBT as Base64 or hex text.
+            bytes = _psbtDecodeStaticQr(new TextDecoder().decode(bytes).trim());
+            if (!bytes) { psbtShowStatus(file.name + ' doesn\u2019t hold a transaction SafeKeep can read.', 'error'); return; }
+        }
+        _psbtFlashSaved = null;
+        _psbtFlashOutStatus('', '');
+        await _psbtIngestComplete(bytes, file.name, 'flash');
+        psbtShowStatus('Read ' + file.name + ' from the flash drive. You can unplug it now, or leave it in to save the signed transaction back to it.', 'info');
+    } catch (e) {
+        psbtShowStatus('Reading from the flash drive failed: ' + e.message, 'error');
+    } finally {
+        _psbtFlashBusy = false;
+        _psbtRenderFlashIn();
+    }
+}
+
+/** Save the signed PSBT to the flash drive (a new NAME-signed.psbt), which is then ejected. */
+async function psbtSaveToFlash() {
+    if (_psbtFlashBusy || !_psbtSignedBytes) return;
+    _psbtFlashBusy = true;
+    _psbtRenderFlashOut();
+    _psbtFlashOutStatus('Saving to the flash drive \u2014 don\u2019t unplug it\u2026', '');
+    try {
+        var r = await window.SafeKeepOS.saveToFlashDrive(_psbtFlashOutName(), _psbtSignedBytes);
+        if (r.ok) {
+            _psbtFlashSaved = { name: r.name };
+            _psbtFlashOutStatus('Saved as ' + r.name + '. ' + (r.ejected ? 'You can unplug the flash drive.' : 'Wait a moment before unplugging the flash drive.') +
+                ' In your wallet, open that file to broadcast the transaction.', 'ok');
+        } else {
+            _psbtFlashOutStatus(r.error + ' The transaction is still signed here: save again, or use the QR code.', 'error');
+        }
+    } catch (e) {
+        _psbtFlashOutStatus('Saving didn\u2019t finish: ' + e.message, 'error');
+    } finally {
+        _psbtFlashBusy = false;
+        await psbtFlashRefresh();
+    }
+}
+
+// While the PSBT Signer is on screen, follow the flash drive every 2 s.
+setInterval(function () {
+    var st = document.getElementById('state-psbt-signer');
+    if (!st || st.offsetParent === null || document.hidden || _psbtFlashBusy) return;
+    psbtFlashRefresh();
+}, 2000);
+
 /** The user picked their wallet: remember it, and show that wallet's format. */
 function psbtSetWallet(w) {
     if (!_PSBT_WALLETS[w]) return;
@@ -29044,6 +29200,7 @@ function psbtSetWallet(w) {
 /** The format follows the wallet (or how the PSBT arrived), unless the user picked one in the Format list. */
 function _psbtApplyAutoQrFormat() {
     _psbtRenderWalletRow();
+    try { _psbtRenderFlashOut(); } catch (_) {}
     if (_psbtQrFormatUserChosen) return;
     const big = !!(_psbtSignedBytes && _psbtSignedBytes.length > _PSBT_UR_AUTO_BYTES);
     const fmt = _psbtFormatFor(_psbtWallet());

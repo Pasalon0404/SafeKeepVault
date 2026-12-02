@@ -73,6 +73,7 @@ jobs:
             [ "$f" = test-documents.mjs ] && continue
             [ "$f" = test-backup-changes.mjs ] && continue
             [ "$f" = test-psbt-wallet-format.mjs ] && continue
+            [ "$f" = test-psbt-flash-drive.mjs ] && continue
             echo "::group::$f"
             node "$f"
             echo "::endgroup::"
@@ -104,6 +105,9 @@ jobs:
 
       - name: Test the PSBT Signer's wallet choice in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-wallet-format.mjs
+
+      - name: Test the PSBT Signer's flash drive in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-flash-drive.mjs
 
       - name: Check the version stamp
         run: |

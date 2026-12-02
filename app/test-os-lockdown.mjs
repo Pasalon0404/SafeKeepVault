@@ -443,7 +443,7 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
   ck('installed by both builds',
     /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(build)
     && /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(quick)
-    && /safekeep-backup-state\.py grow-transfer\.sh/.test(build));
+    && /for f in [^\n]*safekeep-backup-state\.py[^\n]*; do/.test(build));
   const uf = boot.match(/<<'UPDATE_FILES_PY' \|\| true\n([\s\S]*?)\nUPDATE_FILES_PY\n/);
   ck('the update-file list for the Dashboard is written to RAM (signals), not the Transfer Drive', !!uf && /"\$\{TRANSFER_MOUNT:-\}" \/tmp\/safekeep-signals\/update-files\.json <<'UPDATE_FILES_PY'/.test(boot));
   if (uf) {
@@ -457,6 +457,32 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
       JSON.stringify(got) === JSON.stringify(['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar']), JSON.stringify(got) + r.stderr);
     rmSync(d, { recursive: true, force: true });
   }
+}
+
+// ---- 15. A second flash drive for transactions (SIGNING_DRIVE_DESIGN.md) ----
+{
+  const r = spawnSync('python3', [join(OS, 'tests', 'test-flash-drive.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  ck('safekeep-flash-drive.py passes its tests', r.status === 0, (r.stdout || '').split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ') + (r.stderr || ''));
+  const helper = read('safekeep-flash-drive.py'), boot = read('safekeep-boot.sh'), build = read('build.sh'), quick = read('quick-update.sh');
+  ck('mounted read-only, nothing on it can run', /opts = 'ro,nosuid,nodev,noexec,noatime,uid=0,gid=0,umask=077'/.test(helper) && /\['mount', '-t', fstype, '-o', opts, dev, MNT\]/.test(helper));
+  ck('only FAT32 and exFAT; never a SafeKeep or LUKS drive; USB disks only',
+    /FS_OK = \('vfat', 'exfat'\)/.test(helper) && /SAFEKEEP_LABELS = \('safekeep-os', 'safekeep-data', 'SK-EFI'\)/.test(helper)
+    && /d\.get\('fstype'\) == 'crypto_LUKS'/.test(helper) && /disk\.get\('tran'\) != 'usb'/.test(helper));
+  ck('read-write only while saving, then read-only again',
+    /\['mount', '-o', 'remount,rw', MNT\]/.test(helper) && /finally:\n\s+if not FAKE_DIR:\n\s+run\(\['mount', '-o', 'remount,ro', MNT\]\)/.test(helper)
+    && (helper.match(/remount,rw/g) || []).length === 1);
+  ck('saving creates a new file only (O_EXCL), syncs and reads it back', /os\.O_CREAT \| os\.O_EXCL/.test(helper) && /os\.fsync\(f\.fileno\(\)\)/.test(helper) && /if back != data:/.test(helper));
+  ck('the watcher runs only in a normal boot, while the vault is open, and unmounts when it stops',
+    /if \[ "\$EPHEMERAL_MODE" != "1" \] && \[ -f "\$FLASH_HELPER" \]; then/.test(boot) && /while mountpoint -q "\$VAULT_MOUNT" 2>\/dev\/null; do\n\s+# The computer's disks now/.test(boot)
+    && /umount -l \/run\/safekeep-flash 2>\/dev\/null \|\| true/.test(boot));
+  ck('installed by both builds',
+    /install -m 755 safekeep-flash-drive\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-flash-drive\.py"/.test(build)
+    && /install -m 755 safekeep-flash-drive\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-flash-drive\.py"/.test(quick)
+    && /safekeep-flash-drive\.py grow-transfer\.sh/.test(build));
+  const app = readFileSync(join(HERE, 'shared', 'boot.js'), 'utf8');
+  ck('FLASH_ files are requests: never restored, never routed as passphrases, allowed as app requests',
+    /REQUEST = re\.compile\(r'\^\(WIPE_\|RELIQUARY_\|RESTORE_\|POWER_ACTION\|DISPLAY_SLEEP\|BRIGHTNESS_\|PRINT_\|FLASH_\|/.test(boot)
+    && /COLDCARD_\*\|TREZOR_\*\|FLASH_\*\|/.test(boot) && /'FLASH_REQUEST', 'FLASH_ACK',/.test(app));
 }
 
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);

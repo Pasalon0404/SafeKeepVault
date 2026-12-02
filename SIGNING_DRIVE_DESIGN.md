@@ -1,7 +1,14 @@
 # Design note: carrying transactions on a second flash drive
 
-Status: **proposed** (Dec 2, 2026). Nothing built yet. Choices for the
-owner are under "Decisions".
+Status: **built** (Dec 2, 2026), on the branch; not yet tested on a real
+flash drive. `usbbootdrive/safekeep-flash-drive.py` (root helper, tests in
+`usbbootdrive/tests/test-flash-drive.py`), the Flash Drive Watcher in
+`safekeep-boot.sh`, and the PSBT Signer's screens (`test-psbt-flash-drive.mjs`).
+Built as designed, except: no udev rule (the watcher looks at the computer's
+disks every 2 s, and again for 10 s after a change); eject is unmount plus
+the kernel's `device/delete`, not udisks. Approved The owner took every
+proposal under "Decisions", and chose to call it simply "flash drive" in
+the app.
 
 ## The idea
 
@@ -13,8 +20,8 @@ plugged into the SafeKeep computer while SafeKeep runs**, that carries
 transaction files between SafeKeep and the wallet. Coldcard does the same
 with its microSD card.
 
-Working name in the app: **Signing Drive** (any flash drive used this way;
-see "Decisions").
+In the app it's simply **the flash drive** ("Transactions on the flash
+drive", "Save to the flash drive"). This note says "Signing Drive" for it.
 
 ## Why not take the SafeKeep flash drive itself out
 
@@ -61,7 +68,16 @@ back (a large transaction that's slow to scan into Sparrow).
    - **Save to the flash drive**, shown whenever a Signing Drive is
      plugged in (whatever way the transaction came in). SafeKeep writes the
      signed file next to the original, checks it reads back identically,
-     and ejects the drive. The screen says when it's safe to unplug.
+     and ejects the drive by itself. The screen says "don't unplug" for
+     the second or two this takes, then "You can unplug the flash drive".
+
+**No Eject button** (owner, Dec 2). The drive can be pulled out at any
+moment except during a save: while listing and after picking a file it's
+mounted read-only and the file is already in memory, so nothing is waiting
+to be written. SafeKeep notices it's gone, unmounts it and clears the list.
+Pulled out mid-save, the signed file on the drive may be damaged: SafeKeep
+says the save didn't finish, and the transaction is still signed in
+SafeKeep, to save again or show as a QR code.
 5. On the Mac, open the signed file in Sparrow (File → Open Transaction →
    From File; to confirm) and broadcast.
 
