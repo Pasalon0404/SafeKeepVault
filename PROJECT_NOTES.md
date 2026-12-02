@@ -1251,6 +1251,19 @@ Chromium reads images or files, or a bug that affects SafeKeep).
 
 ### Open items / next steps
 
+**Planned (owner, Dec 2): rename "Encrypted Notes" to "Private Notes"** in
+an upcoming release (the owner said "the next next rev"). "Encrypted" is
+already in "Encrypted Backup", and everything in the vault is encrypted,
+so the word adds nothing. Scope: every place users read it: the app
+(`app/boot.html`, about 14 "Encrypted Notes" plus lowercase/singular uses
+such as "encrypted note"; `app/shared/*.js`), the backup item list
+("Encrypted Notes" → "Private Notes"), the Dashboard and Documents texts,
+README, the website (via the website session's prompt) and that release's
+notes. Leave internal names alone (`codex`, `codex/` folder, the backup key
+`codex`, file names), so backups and restores are unchanged. Old release
+notes and design notes keep the old name as history.
+
+
 **Released in v1.69 (#133); see `TRANSFER_DRIVE_DESIGN.md`:** on flash drives larger than 8 GB,
 grow the Transfer Drive to fill the drive at first setup, while it's
 still empty (exFAT can't be resized in place, so it's re-created; skip
