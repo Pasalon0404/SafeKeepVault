@@ -431,5 +431,33 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
   }
 }
 
+// ---- 14. Changes since the last backup (safekeep-backup-state.py) ----
+{
+  const r = spawnSync('python3', [join(OS, 'tests', 'test-backup-state.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  ck('safekeep-backup-state.py passes its tests', r.status === 0, (r.stdout || '').split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ') + (r.stderr || ''));
+  const boot = read('safekeep-boot.sh'), build = read('build.sh'), quick = read('quick-update.sh');
+  ck('compared at unlock and every 10 s while the vault is open, never in a Temporary Session',
+    /if \[ "\$EPHEMERAL_MODE" != "1" \] && \[ -f "\$BACKUP_STATE_HELPER" \]; then\n\s+python3 -I "\$BACKUP_STATE_HELPER" compare "\$VAULT_MOUNT"[^\n]*\n\s+\(\n\s+while mountpoint -q "\$VAULT_MOUNT" 2>\/dev\/null; do\n\s+sleep 10\n/.test(boot));
+  ck('a fingerprint is recorded right after each successful backup, of the items it included',
+    /\['python3', '-I', helper, 'snapshot', vault\] \+ included/.test(boot) && boot.indexOf("'snapshot', vault] + included") > boot.indexOf("os.replace(rec_path + '.tmp', rec_path)"));
+  ck('installed by both builds',
+    /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(build)
+    && /install -m 755 safekeep-backup-state\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-backup-state\.py"/.test(quick)
+    && /safekeep-backup-state\.py grow-transfer\.sh/.test(build));
+  const uf = boot.match(/<<'UPDATE_FILES_PY' \|\| true\n([\s\S]*?)\nUPDATE_FILES_PY\n/);
+  ck('the update-file list for the Dashboard is written to RAM (signals), not the Transfer Drive', !!uf && /"\$\{TRANSFER_MOUNT:-\}" \/tmp\/safekeep-signals\/update-files\.json <<'UPDATE_FILES_PY'/.test(boot));
+  if (uf) {
+    const d = mkdtempSync(join(tmpdir(), 'skupd-'));
+    for (const n of ['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar', 'notes.tar', 'SafeKeep-Update-v1.73.tar.part', 'Safekeep_backup_2026-11-19.7z']) writeFileSync(join(d, n), 'x');
+    mkdirSync(join(d, 'SafeKeep-Update-v9.9.tar'));
+    const out = join(d, 'list.json');
+    const r = spawnSync('python3', ['-I', '-', d, out], { input: uf[1], encoding: 'utf8' });
+    const got = r.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) : null;
+    ck('  it lists only update-file names the updater would take (not folders or other files)',
+      JSON.stringify(got) === JSON.stringify(['SafeKeep-Update-v1.71.tar', 'SafeKeep-Update-v1.72 (1).tar']), JSON.stringify(got) + r.stderr);
+    rmSync(d, { recursive: true, force: true });
+  }
+}
+
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -774,6 +774,28 @@ launch_browser() {
         echo "Backups index: $(cat "$BACKUPS_INDEX" | tr -d '\n')"
     fi
 
+    # Update files on the Transfer Drive (names only), for the Dashboard's
+    # Health card, which says an update is ready when one is newer than
+    # this SafeKeep. Written to the signal folder (RAM), not the Transfer
+    # Drive. Only names that the updater itself would take; the updater
+    # still checks each file's signature before anything is installed.
+    mkdir -p /tmp/safekeep-signals
+    python3 -I - "${TRANSFER_MOUNT:-}" /tmp/safekeep-signals/update-files.json <<'UPDATE_FILES_PY' || true
+import json, os, re, sys
+d, out = sys.argv[1], sys.argv[2]
+NAME = re.compile(r'^SafeKeep-Update-[A-Za-z0-9._-]{1,80}( \(\d{1,3}\))?\.tar$')
+names = []
+if d and os.path.isdir(d):
+    try:
+        names = sorted(n for n in os.listdir(d) if NAME.match(n)
+                       and os.path.isfile(os.path.join(d, n)) and not os.path.islink(os.path.join(d, n)))[:20]
+    except OSError:
+        names = []
+with open(out + '.tmp', 'w') as f:
+    json.dump(names, f)
+os.replace(out + '.tmp', out)
+UPDATE_FILES_PY
+
     # --- Rescue orphaned .meta.json sidecars from seeds/ ---
     # If a previous session had the race condition where the File Router
     # moved a .html to codex/ but the .meta.json arrived in seeds/ after,
@@ -859,6 +881,21 @@ launch_browser() {
         python3 -I "$DOCUMENTS_HELPER" route "$SEED_DIR" "$VAULT_MOUNT/documents"
         python3 -I "$DOCUMENTS_HELPER" cleanup "$SEED_DIR"
         python3 -I "$DOCUMENTS_HELPER" index "$VAULT_MOUNT/documents"
+    fi
+
+    # --- What changed since the last backup, for the Dashboard's Health
+    # card. Compared now and every 10 seconds while the vault is open; the
+    # helper rewrites .backup-changes.json only when the answer changes.
+    # Its record (.last-backup-state.json) is written after each backup.
+    BACKUP_STATE_HELPER="/usr/local/lib/safekeep/safekeep-backup-state.py"
+    if [ "$EPHEMERAL_MODE" != "1" ] && [ -f "$BACKUP_STATE_HELPER" ]; then
+        python3 -I "$BACKUP_STATE_HELPER" compare "$VAULT_MOUNT" >/dev/null 2>&1 || true
+        (
+            while mountpoint -q "$VAULT_MOUNT" 2>/dev/null; do
+                sleep 10
+                python3 -I "$BACKUP_STATE_HELPER" compare "$VAULT_MOUNT" >/dev/null 2>&1 || true
+            done
+        ) &
     fi
 
     # --- Generate Passphrase Index for boot-time cipher loading ---
@@ -1381,6 +1418,14 @@ if action == 'create':
         with open(rec_path + '.tmp', 'w') as f:
             json.dump(rec, f)
         os.replace(rec_path + '.tmp', rec_path)
+        # And a fingerprint of what was backed up, so the dashboard can
+        # tell what changed since (safekeep-backup-state.py).
+        helper = '/usr/local/lib/safekeep/safekeep-backup-state.py'
+        if os.path.isfile(helper):
+            subprocess.run(['python3', '-I', helper, 'snapshot', vault] + included,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
+            subprocess.run(['python3', '-I', helper, 'compare', vault],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
     except Exception as e:
         print('last-backup record not written: ' + str(e), file=sys.stderr)
     print('RELIQUARY_FILE=' + name)
@@ -1577,7 +1622,7 @@ RELIQUARY_PY
                     mkdir -p "$VAULT_MOUNT/settings" && chmod 700 "$VAULT_MOUNT/settings"
                     if python3 -I - "${DS_FILES[0]}" "$DEVICE_SETTINGS_SAVED.tmp" "$DATA_MOUNT/auto-off-minutes.tmp" <<'DSPYEOF'
 import json, sys
-ALLOWED = ('safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint')
+ALLOWED = ('safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet')
 src, dst, auto_off_dst = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(src, 'rb') as f:
     raw = f.read(8193)
