@@ -57,6 +57,10 @@ console.log('1. No flash drive');
 let r = await flashIn();
 ck('a one-line hint to plug one in', r.shown && /Or plug in a flash drive/.test(r.text) && r.buttons === 0, r.text);
 
+await page.evaluate(() => { window.__flash.state = { present: false, unusable: 'apfs' }; });
+r = await flashIn();
+ck('a drive SafeKeep can\'t read: says it\'s APFS and how to format it', /formatted as APFS/.test(r.text) && /ExFAT and MS-DOS \(FAT\)/.test(r.text) && /Disk Utility/.test(r.text), r.text);
+
 console.log('2. A flash drive with transactions');
 await page.evaluate(() => { window.__flash.state = { present: true, label: 'MYDRIVE', fs: 'exfat', others: 1, files: [
     { name: 'send-to-mom.psbt', size: 1840, mtime: 1764600000 },

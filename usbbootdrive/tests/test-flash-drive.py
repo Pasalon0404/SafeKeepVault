@@ -165,6 +165,23 @@ ck('NTFS is not (only FAT32 and exFAT)', pick([NTFS]) == [])
 ck('a drive with a LUKS partition is not', pick([LUKS]) == [])
 ck('the computer\'s own disks are not (USB only)', pick([SATA]) == [])
 ck('two plain drives: both found, the first used', [c[0] for c in pick([STICK, BARE])] == ['/dev/sdb1', '/dev/sdd'])
+MAC = {'name': 'sdg', 'path': '/dev/sdg', 'type': 'disk', 'tran': 'usb', 'children': [
+    {'name': 'sdg1', 'path': '/dev/sdg1', 'type': 'part', 'fstype': 'vfat', 'label': 'EFI', 'parttype': 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b', 'size': 209715200, 'mountpoints': [None]},
+    {'name': 'sdg2', 'path': '/dev/sdg2', 'type': 'part', 'fstype': 'exfat', 'label': 'Sneaker', 'parttype': 'ebd0a0a2-b9e5-4433-87c0-68b6b72699c7', 'size': 31000000000, 'mountpoints': [None]}]}
+ck('a Mac-formatted ExFAT drive: its exFAT partition, never the hidden EFI one', pick([MAC]) == [['/dev/sdg2', 'exfat', 'Sneaker']], pick([MAC]))
+APFS = {'name': 'sdh', 'path': '/dev/sdh', 'type': 'disk', 'tran': 'usb', 'children': [
+    {'name': 'sdh1', 'path': '/dev/sdh1', 'type': 'part', 'fstype': 'vfat', 'label': 'EFI', 'parttype': 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b', 'size': 209715200, 'mountpoints': [None]},
+    {'name': 'sdh2', 'path': '/dev/sdh2', 'type': 'part', 'fstype': 'apfs', 'label': None, 'size': 31000000000, 'mountpoints': [None]}]}
+ck('an APFS drive is not used (not even its EFI partition)', pick([APFS]) == [], pick([APFS]))
+def report(tree):
+    p = os.path.join(root, 'lsblk.json')
+    with open(p, 'w') as f:
+        json.dump({'blockdevices': tree}, f)
+    env = dict(os.environ, SAFEKEEP_FLASH_LSBLK=p)
+    code = 'import importlib.util,sys,json;s=importlib.util.spec_from_file_location("h",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);r={};m.candidates(report=r);print(json.dumps(r))'
+    return json.loads(subprocess.run([sys.executable, '-I', '-c', code, HELPER], capture_output=True, text=True, env=env).stdout)
+ck('and the reason is reported: apfs', report([SAFEKEEP, APFS]) == {'unusable': 'apfs'}, report([SAFEKEEP, APFS]))
+ck('nothing reported for the SafeKeep drive itself', report([SAFEKEEP]) == {})
 
 print('6. Unplugged')
 shutil.rmtree(DRIVE)

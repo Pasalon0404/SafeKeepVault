@@ -29064,6 +29064,12 @@ function _psbtRenderFlashIn() {
     el.style.display = 'block';
     var f = _psbtFlash;
     if (!f.present) {
+        if (f.unusable) {
+            var KIND = { apfs: 'APFS', hfsplus: 'Mac OS Extended', ntfs: 'NTFS', ext4: 'Linux (ext4)', ext3: 'Linux (ext3)', btrfs: 'Btrfs', unformatted: 'nothing SafeKeep recognizes' };
+            el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-warning, #f7931a);">A flash drive is plugged in, but SafeKeep can\u2019t read it: it\u2019s formatted as ' +
+                _psbtEscape(KIND[f.unusable] || f.unusable) + '. SafeKeep reads ExFAT and MS-DOS (FAT) drives. On a Mac, Disk Utility can format it that way (formatting erases the drive).</div>';
+            return;
+        }
         el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">Or plug in a flash drive with the transaction saved on it (a .psbt file from your wallet).' +
             (f.error ? ' ' + _psbtEscape(f.error) : '') + '</div>';
         return;
@@ -29121,7 +29127,7 @@ async function psbtFlashRefresh() {
     if (!_psbtFlashAvailable()) return;
     try {
         var d = await window.SafeKeepOS.getFlashDrive();
-        _psbtFlash = d && d.present ? d : { present: false, files: [], error: d && d.error };
+        _psbtFlash = d && d.present ? d : { present: false, files: [], error: d && d.error, unusable: d && d.unusable };
     } catch (_) { _psbtFlash = { present: false, files: [] }; }
     _psbtRenderFlashIn();
     _psbtRenderFlashOut();

@@ -2711,7 +2711,10 @@ const SafeKeepOS = (() => {
       const r = await fetch(FLASH_STATE_URL, { cache: 'no-store' });
       if (!r.ok) return { present: false };
       const d = await r.json();
-      if (!d || d.present !== true) return { present: false, error: d && typeof d.error === 'string' ? d.error.slice(0, 200) : '' };
+      if (!d || d.present !== true) {
+        return { present: false, error: d && typeof d.error === 'string' ? d.error.slice(0, 200) : '',
+                 unusable: d && typeof d.unusable === 'string' && /^[a-z0-9_]{1,20}$/.test(d.unusable) ? d.unusable : '' };
+      }
       const files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f.name === 'string' && f.name.length <= 120
         && Number.isInteger(f.size) && Number.isInteger(f.mtime)).slice(0, 50) : [];
       return { present: true, label: typeof d.label === 'string' ? d.label.slice(0, 40) : '', fs: d.fs === 'exfat' ? 'exfat' : 'vfat',

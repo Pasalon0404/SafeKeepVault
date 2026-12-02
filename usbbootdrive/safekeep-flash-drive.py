@@ -81,7 +81,7 @@ def lsblk():
     if LSBLK_FILE:
         with open(LSBLK_FILE) as f:
             return json.load(f)
-    r = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,TYPE,TRAN,FSTYPE,LABEL,MOUNTPOINTS,SIZE'])
+    r = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,TYPE,TRAN,FSTYPE,LABEL,PARTTYPE,MOUNTPOINTS,SIZE'])
     return json.loads(r.stdout) if r.returncode == 0 else {'blockdevices': []}
 
 
@@ -96,8 +96,18 @@ def _mounts(dev):
     return [x for x in m if x]
 
 
-def candidates(tree=None):
-    """[(device path, fstype, label)] of usable flash drives, in order."""
+ESP_TYPE = 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'   # EFI system partition
+
+
+def _is_esp(d):
+    """The small hidden EFI partition a Mac (or a PC) puts first on a GPT disk."""
+    return (str(d.get('parttype') or '').lower() == ESP_TYPE
+            or (d.get('label') or '').upper() == 'EFI' and int(d.get('size') or 0) < 1024 ** 3)
+
+
+def candidates(tree=None, report=None):
+    """[(device path, fstype, label)] of usable flash drives, in order.
+    With a report dict, also notes a USB drive that can't be used and why."""
     out = []
     for disk in (tree or lsblk()).get('blockdevices', []):
         if disk.get('type') != 'disk' or disk.get('tran') != 'usb':
@@ -108,9 +118,15 @@ def candidates(tree=None):
                or any(m == '/cdrom' or m.startswith('/media/.safekeep') or m == '/' for m in _mounts(d))
                for d in everything):
             continue
-        fs = [d for d in (_parts(disk) or [disk]) if d.get('fstype') in FS_OK]
+        # The file system to use: FAT32 or exFAT, never the EFI partition; with
+        # several, the largest (a Mac's "ExFAT" drive is EFI + one big exFAT).
+        fs = [d for d in (_parts(disk) or [disk]) if d.get('fstype') in FS_OK and not _is_esp(d)]
+        fs.sort(key=lambda d: -int(d.get('size') or 0))
         if fs:
             out.append((fs[0].get('path'), fs[0].get('fstype'), fs[0].get('label') or ''))
+        elif report is not None and 'unusable' not in report:
+            kinds = [d.get('fstype') for d in (_parts(disk) or [disk]) if d.get('fstype') and not _is_esp(d)]
+            report['unusable'] = (kinds[0] if kinds else 'unformatted')[:20]
     return out
 
 
@@ -180,13 +196,16 @@ def list_files():
 # ---- Commands ------------------------------------------------------------
 
 def scan(state_path):
-    found = [('fake', 'vfat', 'FAKE')] if FAKE_DIR and os.path.isdir(FAKE_DIR) else ([] if FAKE_DIR else candidates())
+    report = {}
+    found = [('fake', 'vfat', 'FAKE')] if FAKE_DIR and os.path.isdir(FAKE_DIR) else ([] if FAKE_DIR else candidates(report=report))
     src = mounted_source()
     if src and src not in [c[0] for c in found]:
         unmount(lazy=True)          # its drive was unplugged
         src = ''
     if not found:
-        write_json(state_path, {'present': False})
+        # A USB drive is in but can't be used: say what it is, so the app
+        # can explain (e.g. formatted as APFS or Mac OS Extended).
+        write_json(state_path, {'present': False, 'unusable': report['unusable']} if report.get('unusable') else {'present': False})
         return
     dev, fstype, label = found[0]
     if src != dev:
