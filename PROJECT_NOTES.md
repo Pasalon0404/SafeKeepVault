@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Nov 30, 2026).**
+> **Start with the "Current state" section below (updated Dec 1, 2026).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,49 @@
 
 ---
 
-## Current state (Nov 30, 2026) — v1.70
+## Current state (Dec 1, 2026) — v1.71
+
+**v1.71** (Dec 1, `v1.71 · build 622 · 0be90b3`) — the PSBT Signer's
+wallet choice, the Dashboard's backup and update lines, and Select all in
+Encrypted Backup (#140, #141). Image `81e63e7c…d353`, app `405ded1a…7609`.
+Full `build.sh --release 1.71` on the ZBook. Release notes in
+`release-notes/v1.71.md`. The first tag push silently didn't happen (the
+tag existed only on the Mac); `gh run watch` then showed v1.70's old run.
+Check `gh run list … -L 1` shows the new tag before watching.
+
+- **PSBT Signer, "Which wallet will you scan this with?"** (owner hit it
+  signing real transactions with Sparrow: the default one Base64 QR wasn't
+  read until UR was picked by hand). Checked in each wallet's own code
+  (Dec 1): Sparrow, Specter Desktop (`qr-scanner.html`: pMofN, UR
+  crypto-psbt, plain), BlueWallet (`blue_modules/ur/index.ts`: crypto-psbt,
+  bytes, BBQr; shows URv2) and Nunchuk (libnunchuk `nunchukutils.cpp`:
+  BC-UR2 crypto-psbt, BBQr, or one hex QR, not Base64) all read UR at any
+  size; Electrum (RELEASE-NOTES) has no animated QR. `_PSBT_WALLETS`,
+  `_psbtFormatFor()`; Electrum: finalized hex in one QR, else Base64 in
+  one, else a Courier file. No wallet chosen: mirror `_psbtIngestVia`
+  ('ur', 'bbqr', 'qr', 'courier', 'file'). Saved as the Device Options key
+  `safekeepPsbtWallet` (in `_RLQ_APP_SETTINGS_KEYS`, the `<head>` loader's
+  `_skbDsKeys` and the Settings Watcher's `ALLOWED`). Hex formats never
+  split into pNofM. Specter/BlueWallet/Nunchuk steps use general wording
+  (their exact button names unconfirmed). Test: `test-psbt-wallet-format.mjs`.
+- **Changes since the last backup**: `safekeep-backup-state.py`
+  (`snapshot` after each backup into `.last-backup-state.json`: path,
+  size, mtime_ns, SHA-256 per file; `compare` at unlock and every 10 s into
+  `.backup-changes.json`); both in the vault's top folder, never backed up
+  or restored. Notes/documents counted by the name before the first dot;
+  seeds/ is only master-seed.json; the seed isn't flagged "not in backup".
+  Tests: `usbbootdrive/tests/test-backup-state.py`, `test-backup-changes.mjs`.
+- **Version line**: shows "Update ready on the Transfer Drive: vX.Y" only
+  for a newer `SafeKeep-Update-vX.Y.tar` (names listed at startup in
+  `/tmp/safekeep-signals/update-files.json`). The updater already deletes
+  the .tar it installed.
+- **Select all** in Encrypted Backup: all items but the Master Seed (its
+  "Type Yes" stays).
+- **To do:** the workflow's pinned actions (checkout, setup-node,
+  setup-python, attest-build-provenance) target Node.js 20, which GitHub
+  now forces onto Node 24 with a warning; update them to current releases.
+
+## v1.70 (Nov 30, 2026)
 
 **v1.70** (Nov 30, `v1.70 · build 614 · 64710c1`) — Ubuntu's security
 updates in the image, and a faster start (#138, #139). Image
