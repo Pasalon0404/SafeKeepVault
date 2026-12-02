@@ -2699,14 +2699,15 @@ const SafeKeepOS = (() => {
   // Flash Drive Watcher lists its transactions in
   // /tmp/safekeep-signals/flash-drive.json; reading a file or saving a
   // signed one goes as FLASH_REQUEST.json (data only) → FLASH_RESULT.json,
-  // acknowledged with FLASH_ACK.json, like the Coldcard. Normal boots only.
+  // acknowledged with FLASH_ACK.json, like the Coldcard. Also in a
+  // Temporary Session: it never touches the vault.
   const FLASH_STATE_URL = 'file:///tmp/safekeep-signals/flash-drive.json';
   const FLASH_RESULT_URL = 'file:///tmp/safekeep-signals/FLASH_RESULT.json';
   let _flashInFlight = false;
 
   /** { present, label, fs, files: [{ name, size, mtime }], others } or { present: false }. */
   async function getFlashDrive() {
-    if (!isBootDrive() || _ccTemporarySession()) return { present: false };
+    if (!isBootDrive()) return { present: false };
     try {
       const r = await fetch(FLASH_STATE_URL, { cache: 'no-store' });
       if (!r.ok) return { present: false };
@@ -2725,7 +2726,7 @@ const SafeKeepOS = (() => {
   }
 
   async function _flashRequest(payload, maxWaitMs) {
-    if (!isBootDrive() || _ccTemporarySession()) return { ok: false, error: 'The flash drive works only when SafeKeep runs from its own flash drive, with the vault unlocked.' };
+    if (!isBootDrive()) return { ok: false, error: 'The flash drive works only when SafeKeep runs from its own flash drive.' };
     if (_flashInFlight) return { ok: false, error: 'The flash drive is busy. Try again in a moment.' };
     _flashInFlight = true;
     const requestId = _ccRequestId();

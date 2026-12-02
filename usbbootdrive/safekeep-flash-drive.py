@@ -6,8 +6,8 @@ safekeep-flash-drive — carry transactions on a second flash drive.
     safekeep-flash-drive.py request REQUEST.json RESULT.json
 
 SIGNING_DRIVE_DESIGN.md. Run as root by safekeep-boot.sh's Flash Drive
-Watcher, in a normal boot with the vault unlocked (never in a Temporary
-Session).
+Watcher, in a normal boot with the vault unlocked or in a Temporary Session
+(it never touches the vault).
 
 scan     Find the flash drive (see "Which drive" below), mount it read-only
          at MNT if it isn't, and write STATE.json for the app:

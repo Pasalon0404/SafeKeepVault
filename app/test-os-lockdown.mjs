@@ -472,8 +472,9 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
     /\['mount', '-o', 'remount,rw', MNT\]/.test(helper) && /finally:\n\s+if not FAKE_DIR:\n\s+run\(\['mount', '-o', 'remount,ro', MNT\]\)/.test(helper)
     && (helper.match(/remount,rw/g) || []).length === 1);
   ck('saving creates a new file only (O_EXCL), syncs and reads it back', /os\.O_CREAT \| os\.O_EXCL/.test(helper) && /os\.fsync\(f\.fileno\(\)\)/.test(helper) && /if back != data:/.test(helper));
-  ck('the watcher runs only in a normal boot, while the vault is open, and unmounts when it stops',
-    /if \[ "\$EPHEMERAL_MODE" != "1" \] && \[ -f "\$FLASH_HELPER" \]; then/.test(boot) && /while mountpoint -q "\$VAULT_MOUNT" 2>\/dev\/null; do\n\s+# The computer's disks now/.test(boot)
+  ck('the watcher runs while the vault is open, or for a whole Temporary Session, and unmounts when it stops',
+    /if \[ -f "\$FLASH_HELPER" \]; then\n\s+mkdir -p \/tmp\/safekeep-signals/.test(boot)
+    && /while \[ "\$EPHEMERAL_MODE" = "1" \] \|\| mountpoint -q "\$VAULT_MOUNT" 2>\/dev\/null; do\n\s+# The computer's disks now/.test(boot)
     && /umount -l \/run\/safekeep-flash 2>\/dev\/null \|\| true/.test(boot));
   ck('installed by both builds',
     /install -m 755 safekeep-flash-drive\.py "\$CHROOT_DIR\/usr\/local\/lib\/safekeep\/safekeep-flash-drive\.py"/.test(build)

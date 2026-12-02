@@ -27041,7 +27041,7 @@ async function _psbtUpdateCosignCard() {
     if (st.complete) {
         if (!_psbtCosignMessage || _psbtCosignMessage.kind !== 'success') {
             card.appendChild(_psbtEl('div', { class: 'psbt-alert success' },
-                'All required signatures are present. Scan the QR code below with Sparrow (or your coordinator) — it will check the signatures and broadcast.'));
+                'All required signatures are present. ' + (_psbtFlash && _psbtFlash.present ? 'Save it to the flash drive, or scan the QR code below with your wallet' : 'Scan the QR code below with Sparrow (or your coordinator)') + ' — it will check the signatures and broadcast.'));
         }
         return;
     }
@@ -27163,7 +27163,7 @@ async function psbtCosignColdcard() {
             _psbtSignedBytes = r.psbtBytes;
             _psbtRawTxHex = null;
             _psbtCosignMessage = { kind: 'success', text: after.complete
-                ? 'The Coldcard signed. All required signatures are present — scan the QR code below with Sparrow to broadcast.'
+                ? 'The Coldcard signed. All required signatures are present — ' + _psbtTakeItBack()
                 : 'The Coldcard signed. More signatures are still needed.' };
             const statusEl = document.getElementById('psbt-export-status');
             if (statusEl && after.complete) {
@@ -28802,7 +28802,7 @@ async function psbtCosignTrezor() {
             _psbtRawTxHex = null;
             const ppNote = r.passphraseXfp ? ' (its passphrase wallet ' + r.passphraseXfp + ')' : '';
             _psbtCosignMessage = { kind: 'success', text: after.complete
-                ? 'The Trezor signed' + ppNote + '. All required signatures are present — scan the QR code below with Sparrow to broadcast.'
+                ? 'The Trezor signed' + ppNote + '. All required signatures are present — ' + _psbtTakeItBack()
                 : 'The Trezor signed' + ppNote + '. More signatures are still needed.' };
             _psbtTzPpReset();   // forget the passphrase once it has signed
             const statusEl = document.getElementById('psbt-export-status');
@@ -29052,8 +29052,15 @@ var _psbtFlashBusy = false;
 var _psbtFlashSaved = null;   // { name } after a save this session, until the next PSBT
 
 function _psbtFlashAvailable() {
-    return window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true'
+    // Normal boots and Temporary Sessions alike (the flash drive never touches the vault).
+    return window.location.protocol === 'file:'
         && !!(window.SafeKeepOS && typeof window.SafeKeepOS.getFlashDrive === 'function');
+}
+// After the last signature: where to take it, by QR code and, with a flash drive in, by file.
+function _psbtTakeItBack() {
+    return _psbtFlash && _psbtFlash.present
+        ? 'scan the QR code below with your wallet, or save it to the flash drive, to broadcast.'
+        : 'scan the QR code below with Sparrow to broadcast.';
 }
 function _psbtFlashSize(n) { return n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' bytes'; }
 

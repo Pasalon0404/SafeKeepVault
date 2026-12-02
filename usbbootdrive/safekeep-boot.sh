@@ -1608,20 +1608,22 @@ RELIQUARY_PY
     # Signer; an unplugged drive is unmounted. The app asks for a file, or
     # to save a signed one, with FLASH_REQUEST.json (data only: an action,
     # a file name, the signed PSBT); the answer is FLASH_RESULT.json in the
-    # signal folder, acknowledged with FLASH_ACK.json. Normal boots with the
-    # vault unlocked only.
+    # signal folder, acknowledged with FLASH_ACK.json. It never touches the
+    # vault, so it also runs in a Temporary Session (requests then arrive in
+    # the RAM signal folder, Chromium's download folder there). It stops
+    # when the vault is locked (normal boot) or the session ends.
     FLASH_HELPER="/usr/local/lib/safekeep/safekeep-flash-drive.py"
     FLASH_STATE="/tmp/safekeep-signals/flash-drive.json"
     FLASH_REQUEST="$CHROMIUM_DOWNLOAD_DIR/FLASH_REQUEST.json"
     FLASH_RESULT="/tmp/safekeep-signals/FLASH_RESULT.json"
     rm -f "$CHROMIUM_DOWNLOAD_DIR"/FLASH_REQUEST*.json "$CHROMIUM_DOWNLOAD_DIR"/FLASH_ACK*.json "$FLASH_RESULT" 2>/dev/null
-    if [ "$EPHEMERAL_MODE" != "1" ] && [ -f "$FLASH_HELPER" ]; then
+    if [ -f "$FLASH_HELPER" ]; then
         mkdir -p /tmp/safekeep-signals
         echo '{"present": false}' > "$FLASH_STATE"
         (
             FLASH_SEEN=""
             FLASH_SETTLE=0
-            while mountpoint -q "$VAULT_MOUNT" 2>/dev/null; do
+            while [ "$EPHEMERAL_MODE" = "1" ] || mountpoint -q "$VAULT_MOUNT" 2>/dev/null; do
                 # The computer's disks now; a change means a drive came or
                 # went. A new drive's file system can take a few seconds to
                 # be recognized, so look again for 10 s after a change, and

@@ -108,8 +108,8 @@ A flash drive is something the user plugs in, so it's treated as hostile:
 - **Pretending to be a network adapter:** no network drivers exist.
 - **A crafted file system:** mounted only by SafeKeep's own root helper
   (no automounter), FAT32/exFAT only, **read-only** while reading, with
-  `nosuid,nodev,noexec`, and never while the vault is locked or in a
-  Temporary Session. The kernel's file-system code has Ubuntu's security
+  `nosuid,nodev,noexec`, and never while the vault is locked (in a
+  Temporary Session: for the whole session; see the end). The kernel's file-system code has Ubuntu's security
   fixes since v1.70.
 - **Files:** only regular files (no links) in the drive's top folder,
   named `*.psbt` or `*.txn` (decision below), each at most 4 MB; at most
@@ -185,3 +185,12 @@ A flash drive is something the user plugs in, so it's treated as hostile:
 - On real hardware: a FAT32 and an exFAT flash drive made on the Mac,
   Sparrow → drive → SafeKeep → drive → Sparrow, and drive in / QR back;
   unplugging at each step; a second SafeKeep drive plugged in is ignored.
+
+## Temporary Sessions (owner, Dec 3)
+
+First built for normal boots only, a cautious choice with no technical
+need: the flash drive never touches the vault. Now it also works in a
+Temporary Session, where signing with a seed kept only in memory is just
+where an easy way to carry the transaction helps. The watcher runs for the
+whole session; its requests come through the RAM signal folder (Chromium's
+download folder there), as the Coldcard's do.

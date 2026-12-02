@@ -16,6 +16,7 @@
  *      transaction-signed.psbt; the result says when to unplug; a failure
  *      says the transaction is still signed.
  *   5. Mixing directions: the QR code is still there with a drive in.
+ *   6. It works in a Temporary Session too.
  *
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-psbt-flash-drive.mjs
@@ -129,6 +130,21 @@ r = await page.evaluate(async () => {
     return { fmt: _psbtQrFormat, qrCard: !!document.getElementById('psbt-qr-canvas'), flashOut: document.getElementById('psbt-flash-out').style.display !== 'none' };
 });
 ck('came on the flash drive: the QR code for the wallet is still offered, next to the save button', r.fmt === 'ur' && r.qrCard && r.flashOut, JSON.stringify(r));
+
+console.log('6. A Temporary Session');
+const temp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+temp.on('pageerror', (e) => pageErrors.push(e.message));
+await temp.goto(app.href + '#ephemeral=true');
+await temp.waitForFunction(() => typeof window.psbtFlashRefresh === 'function' && window.SafeKeepOS, null, { timeout: 30000 });
+r = await temp.evaluate(async () => {
+    window.SafeKeepOS.getFlashDrive = async () => ({ present: true, label: 'SNEAKER', fs: 'exfat', others: 0, files: [{ name: 'tx.psbt', size: 900, mtime: 1764600000 }] });
+    showState('state-psbt-signer');
+    await psbtFlashRefresh();
+    const el = document.getElementById('psbt-flash-in');
+    return { shown: el.style.display !== 'none', text: el.textContent.replace(/\s+/g, ' ').trim() };
+});
+ck('the flash drive works in a Temporary Session too', r.shown && /Transactions on the flash drive \(SNEAKER\)/.test(r.text) && /tx\.psbt/.test(r.text), r.text);
+await temp.close();
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
