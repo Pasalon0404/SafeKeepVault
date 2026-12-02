@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 1, 2026).**
+> **Start with the "Current state" section below (updated Dec 2, 2026).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -47,9 +47,14 @@ Check `gh run list … -L 1` shows the new tag before watching.
   the .tar it installed.
 - **Select all** in Encrypted Backup: all items but the Master Seed (its
   "Type Yes" stays).
-- **To do:** the workflow's pinned actions (checkout, setup-node,
-  setup-python, attest-build-provenance) target Node.js 20, which GitHub
-  now forces onto Node 24 with a warning; update them to current releases.
+- **Workflows on Node.js 24** (#143, Dec 2): the v1.71 run warned that
+  its pinned actions target the retired Node.js 20. Now checkout v7.0.1,
+  setup-node v7.2.0 (`package-manager-cache: false`), setup-python v7.1.0,
+  attest-build-provenance v4.2.2, still pinned by commit hash; each
+  version's `action.yml` checked for `node24` and the inputs used.
+  `test-release.mjs` checks the pins and that no Node 20 version returns.
+  Not yet run for real: the next release's run should show no Node.js 20
+  notice (if a step fails, nothing is published).
 
 ## v1.70 (Nov 30, 2026)
 
