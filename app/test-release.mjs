@@ -122,6 +122,14 @@ else {
     ck('OTS client installed with --require-hashes', run.includes('--require-hashes -r "$GITHUB_WORKSPACE/.github/ots-requirements.txt"'));
     ck('stamps boot.html', run.includes('ots stamp "$GITHUB_WORKSPACE/release/boot.html"'));
     ck('OTS failure does not block the release', job.steps.find((s) => s.name === 'OpenTimestamps proof')?.['continue-on-error'] === true);
+    {
+        const wf = ['release.yml', 'ots-upgrade.yml'].map((f) => readFileSync(new URL('../.github/workflows/' + f, import.meta.url), 'utf8')).join('\n');
+        const uses = wf.match(/uses: \S+/g) || [];
+        ck('every action is pinned to a full commit hash', uses.length >= 6 && uses.every((u) => /@[0-9a-f]{40}$/.test(u)), uses.join(' | '));
+        const node20 = ['11bd71901bbe5b1630ceea73d27597364c9af683', '49933ea5288caeca8642d1e84afbd3f7d6820020', 'a26af69be951a213d495a4c3e4e4022e16d87065', 'e8998f949152b193b063cb0ec769d69d929409be'];
+        ck('no action version made for Node.js 20 (GitHub retired it)', !node20.some((h) => wf.includes(h)));
+        ck('no dependency cache in the release (installs from the lockfile)', /package-manager-cache: false/.test(wf));
+    }
     ck('publishes with --verify-tag', run.includes('gh release create "$TAG" "${files[@]}"') && run.includes('--verify-tag'));
     const { uses, ok } = usesPinned(rel);
     ck(`every action pinned to a commit SHA (${uses.length})`, ok, uses.join(', '));
