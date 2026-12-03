@@ -26681,6 +26681,21 @@ function _psbtWipeTempSeed() {
 
 // ---- EXPORT ----
 
+/** Scroll the PSBT Signer back to its top (the step bar, status and co-signing card). */
+function _psbtScrollToTop() {
+    const top = document.getElementById('state-psbt-signer');
+    if (!top) return;
+    // The Signer is a panel that scrolls by itself (overflow: auto, one
+    // screen high). Scroll it, and anything around it that scrolled, back to
+    // the top. (Not scrollIntoView: on this panel it scrolls the panel's own
+    // contents instead.)
+    for (let el = top; el; el = el.parentElement) {
+        if (el.scrollTop > 0) {
+            try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { el.scrollTop = 0; }
+        }
+    }
+}
+
 function _psbtShowExport(sigsAdded, isFinalized) {
     document.getElementById('psbt-phase-review').style.display = 'none';
     document.getElementById('psbt-phase-export').style.display = 'block';
@@ -26732,6 +26747,9 @@ function _psbtShowExport(sigsAdded, isFinalized) {
 
     // Multisig co-signing card (Coldcard / another seed)
     _psbtUpdateCosignCard();
+    // Back to the top: the signature count and the next signer's buttons
+    // (Coldcard, Trezor, Seed Vault seeds) are there, above the QR code.
+    _psbtScrollToTop();
 }
 
 // ===========================================================================

@@ -135,6 +135,24 @@ const bad = await page.evaluate(async (o) => {
 }, { fp: FP.C });
 ck('nothing signed: still 1 of 2', bad.signed === 1, JSON.stringify(bad));
 
+console.log('5. After signing, back to the top');
+const scroll = await page.evaluate(async (half) => {
+    _psbtSignedBytes = new Uint8Array(half);
+    document.getElementById('psbt-phase-export').style.display = 'block';
+    // The Signer scrolls inside its own panel: scroll everything down, then
+    // check its first part (the title) is back in view.
+    const top = document.getElementById('state-psbt-signer');
+    const first = top.firstElementChild;
+    top.scrollTop = top.scrollHeight;                         // as after pressing Sign, far down the panel
+    await new Promise((r) => setTimeout(r, 100));
+    const before = first.getBoundingClientRect().top;
+    _psbtShowExport(1, false);
+    await new Promise((r) => setTimeout(r, 1500));           // smooth scrolling
+    return { before, after: first.getBoundingClientRect().top };
+}, HALF);
+ck('the signed screen opens scrolled to the top of the PSBT Signer (where the next signer\'s buttons are)',
+    scroll.before < -200 && Math.abs(scroll.after) < 5, JSON.stringify(scroll));
+
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
 console.log(`\ntest-psbt-seed-vault-sign: ${pass} passed, ${fail} failed`);
