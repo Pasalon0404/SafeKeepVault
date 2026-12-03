@@ -135,23 +135,33 @@ const bad = await page.evaluate(async (o) => {
 }, { fp: FP.C });
 ck('nothing signed: still 1 of 2', bad.signed === 1, JSON.stringify(bad));
 
-console.log('5. After signing, back to the top');
-const scroll = await page.evaluate(async (half) => {
-    _psbtSignedBytes = new Uint8Array(half);
-    document.getElementById('psbt-phase-export').style.display = 'block';
-    // The Signer scrolls inside its own panel: scroll everything down, then
-    // check its first part (the title) is back in view.
+console.log('5. Where the signed screen opens');
+// A fully signed copy: A's and C's signatures.
+const full = btc.Transaction.fromPSBT(new Uint8Array(HALF));
+full.signIdx(leaf(key.C, 0, 0).privateKey, 0);
+const FULL = Array.from(full.toPSBT());
+const opened = (bytes) => page.evaluate(async (bytes) => {
+    // Hide the signed screen first, so its QR code "appears" again, as after
+    // pressing Sign; then scroll the Signer's panel far down, where Sign is.
+    document.getElementById('psbt-phase-export').style.display = 'none';
+    await new Promise((r) => setTimeout(r, 100));
+    _psbtSignedBytes = new Uint8Array(bytes);
     const top = document.getElementById('state-psbt-signer');
     const first = top.firstElementChild;
-    top.scrollTop = top.scrollHeight;                         // as after pressing Sign, far down the panel
+    top.scrollTop = top.scrollHeight;
     await new Promise((r) => setTimeout(r, 100));
     const before = first.getBoundingClientRect().top;
     _psbtShowExport(1, false);
-    await new Promise((r) => setTimeout(r, 1500));           // smooth scrolling
-    return { before, after: first.getBoundingClientRect().top };
-}, HALF);
-ck('the signed screen opens scrolled to the top of the PSBT Signer (where the next signer\'s buttons are)',
-    scroll.before < -200 && Math.abs(scroll.after) < 5, JSON.stringify(scroll));
+    await new Promise((r) => setTimeout(r, 2000));   // the QR code is drawn, and any scrolling ends
+    const qr = document.getElementById('psbt-qr-canvas').getBoundingClientRect();
+    return { before, title: Math.round(first.getBoundingClientRect().top), qrTop: Math.round(qr.top), qrBottom: Math.round(qr.bottom), vh: window.innerHeight };
+}, bytes);
+let sc = await opened(HALF);
+ck('more signatures needed: at the top of the Signer (the next signer\'s buttons), and the QR code doesn\'t pull it down',
+    sc.before < -200 && Math.abs(sc.title) < 5, JSON.stringify(sc));
+sc = await opened(FULL);
+ck('fully signed: the QR code is brought into view instead, ready to scan',
+    sc.qrTop >= 0 && sc.qrBottom <= sc.vh, JSON.stringify(sc));
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();

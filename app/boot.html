@@ -16704,6 +16704,9 @@ var _skuiQrHideWatch = typeof ResizeObserver === 'function' ? new ResizeObserver
 }) : null;
 function skui_onQrDrawn(canvas) {
     if (!canvas || typeof canvas.getClientRects !== 'function') return;
+    // A screen can ask not to be pulled to its QR code (the PSBT Signer, while
+    // the next signer's buttons above it matter more).
+    if (canvas.dataset && canvas.dataset.skuiNoReveal === '1') return;
     setTimeout(function () {   // the code that drew it may show its box just after
         if (!canvas.getClientRects().length || _skuiQrShown.has(canvas)) return;
         _skuiQrShown.add(canvas);
@@ -26747,9 +26750,16 @@ function _psbtShowExport(sigsAdded, isFinalized) {
 
     // Multisig co-signing card (Coldcard / another seed)
     _psbtUpdateCosignCard();
-    // Back to the top: the signature count and the next signer's buttons
-    // (Coldcard, Trezor, Seed Vault seeds) are there, above the QR code.
-    _psbtScrollToTop();
+    // Where to look next. More signatures needed (a multisig transaction
+    // partway through): the top, with the signature count and the next
+    // signer's buttons (Coldcard, Trezor, Seed Vault seeds), and the QR code
+    // must not pull the page down to itself. Fully signed: the QR code, which
+    // the app scrolls to as for any QR code (skui_onQrDrawn).
+    const _st = _psbtSigningStatus(_psbtSignedBytes);
+    const _moreNeeded = !!(_st && !_st.complete);
+    const _qr = document.getElementById('psbt-qr-canvas');
+    if (_qr) _qr.dataset.skuiNoReveal = _moreNeeded ? '1' : '';
+    if (_moreNeeded) _psbtScrollToTop();
 }
 
 // ===========================================================================
