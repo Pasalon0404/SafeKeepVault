@@ -158,7 +158,7 @@ function ssTx({ inputs = [[0, 0]], change = [1, 3], changeKey } = {}) {
 {
   const r = audit(ssTx(), []);
   ck('no saved wallets: nothing matched, nothing changed', r.savedWallets.count === 0 && r.savedWallets.inputs.length === 0 && outCat(r, 1).category === 'verified-change' && !outCat(r, 1).savedWallet);
-  ck('no saved wallets: banner points to the Output Descriptor tool', /No saved wallets yet/.test(ctx._psbtSavedWalletBannerHtml(r)));
+  ck('no saved wallets: a quiet tip points to the Output Descriptor tool', /psbt-quiet-note/.test(ctx._psbtSavedWalletBannerHtml(r)) && /Output Descriptor/.test(ctx._psbtSavedWalletBannerHtml(r)));
 }
 {
   const r = audit(ssTx({ changeKey: att, change: [1, 0] }), [['Daily', SS]]);

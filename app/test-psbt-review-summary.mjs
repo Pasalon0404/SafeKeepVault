@@ -160,7 +160,7 @@ console.log('Summary HTML:');
   a.savedWallets = { count: 1, inputs: [{ index: 0, wallet: '<b>Daily</b>', chain: 0, child: 0 }, { index: 1, wallet: null }], unmatchedInputs: [1] };
   const s = ctx._psbtTxSummary(tx, a);
   const h = ctx._psbtSummaryHtml(s);
-  ck('shows the four totals', /Sending to 1 destination/.test(h) && /Mining fee/.test(h) && /Total leaving your wallet/.test(h) && /Coming back as change/.test(h));
+  ck('shows the four totals', /Sending to 1 destination/.test(h) && /Mining fee/.test(h) && /Total leaving your wallet/.test(h) && /Coming back to your wallet \(change, verified\)/.test(h));
   ck('total leaving in BTC and sats', /0\.00610000 BTC/.test(h) && /610,000 sats/.test(h), h);
   ck('input list with count and total', /Spending 2 inputs &middot; 0\.02000000 BTC/.test(h));
   ck('input names its saved wallet (escaped)', /Saved wallet &ldquo;&lt;b&gt;Daily&lt;\/b&gt;&rdquo; &middot; receive #0/.test(h) && !h.includes('<b>Daily'), h);

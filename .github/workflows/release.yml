@@ -75,6 +75,7 @@ jobs:
             [ "$f" = test-psbt-wallet-format.mjs ] && continue
             [ "$f" = test-psbt-flash-drive.mjs ] && continue
             [ "$f" = test-psbt-seed-vault-sign.mjs ] && continue
+            [ "$f" = test-psbt-review-layout.mjs ] && continue
             echo "::group::$f"
             node "$f"
             echo "::endgroup::"
@@ -112,6 +113,9 @@ jobs:
 
       - name: Test co-signing with a Seed Vault seed in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-seed-vault-sign.mjs
+
+      - name: Test the PSBT Signer's Review layout in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-review-layout.mjs
 
       - name: Check the version stamp
         run: |

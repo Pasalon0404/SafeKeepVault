@@ -4416,6 +4416,26 @@
       font-weight: 600;
     }
     .psbt-input-row { padding: 0.55rem 1rem; border-top: 1px solid var(--skb-border); }
+    /* Signer layout (Dec 2026): routine detail folds into one line. */
+    .psbt-quiet-note { font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    .psbt-details { border: 1px solid var(--skb-border); margin-top: 0.75rem; font-size: 0.8125rem; }
+    .psbt-details > summary, .psbt-fold > summary { cursor: pointer; padding: 0.6rem 1rem; color: var(--skb-text-muted); font-weight: 600; font-size: 0.8125rem; }
+    .psbt-details > .psbt-review-row, .psbt-details > .psbt-alert { margin-left: 1rem; margin-right: 1rem; }
+    .psbt-details[open] { padding-bottom: 0.5rem; }
+    .psbt-fold { border: 1px solid var(--skb-border); margin-top: 1rem; }
+    .psbt-fold > .psbt-fold__body { padding: 0 1rem 1rem; }
+    .psbt-verify-card__sats { font-weight: 400; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox { margin: 0.5rem 0; font-size: 0.8125rem; }
+    .psbt-verify-card__qrbox > summary { cursor: pointer; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox .psbt-verify-card__qr { margin-top: 0.5rem; }
+    .psbt-change-card--line > summary { cursor: pointer; }
+    .psbt-change-card--line > summary::after { content: '\25B8  details'; margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--skb-text-muted); font-family: inherit; }
+    .psbt-change-card--line[open] > summary::after { content: '\25BE  details'; }
+    .psbt-change-card--line > summary .tag { margin-right: 0.4rem; }
+    .psbt-key-line { font-size: 0.875rem; margin-bottom: 0.25rem; }
+    /* The Sign button and its status stay in view at the bottom of the Signer. */
+    #psbt-sign-bar { position: sticky; bottom: 0; z-index: 5; background: var(--skb-bg-primary, #0b0b0d); padding: 0.75rem 0 0.75rem; border-top: 1px solid var(--skb-border); margin-top: 0.5rem; box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35); }
+    #psbt-sign-bar .psbt-actions { margin-top: 0.5rem; }
     .psbt-input-head { display: flex; justify-content: space-between; gap: 1rem; }
     .psbt-input-idx { color: var(--skb-text-muted); }
     .psbt-input-amt { font-family: var(--skb-mono); color: var(--skb-text); }
@@ -8009,6 +8029,12 @@
                     <!-- Fingerprint match indicator -->
                     <div id="psbt-fp-match-area" style="margin-bottom: 1rem;"></div>
 
+                    <!-- Routine case (your vault seed matches): one line. Another seed,
+                         a passphrase or the Library are behind this; it opens by itself
+                         when the fingerprint doesn't match (_psbtRenderFingerprintMatch). -->
+                    <details class="psbt-fold" id="psbt-key-more">
+                    <summary>Use a different seed, or a passphrase</summary>
+                    <div class="psbt-fold__body">
                     <div class="psbt-key-toggle">
                         <button type="button" class="active" id="psbt-key-vault" onclick="psbtSetKeySource('vault')">Vault Seed</button>
                         <button type="button" id="psbt-key-temp" onclick="psbtSetKeySource('temp')">Temporary Seed</button>
@@ -8077,15 +8103,20 @@
                             A passphrase changes the master fingerprint. If the PSBT was created with a passphrase-derived wallet, you must enter it here too.
                         </div>
                     </div>
+                    </div>
+                    </details>
 
-                    <!-- Force sign override -->
-                    <div style="margin-top: 1rem;">
+                    <!-- Force sign override: rarely needed; opens by itself on a fingerprint mismatch. -->
+                    <details class="psbt-fold" id="psbt-advanced">
+                    <summary>Advanced</summary>
+                    <div class="psbt-fold__body">
                         <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8125rem; color: var(--skb-text-muted);">
                             <input type="checkbox" id="psbt-force-sign" onchange="_psbtUpdateAuditGate()" style="margin-top: 0.15rem; accent-color: var(--skb-primary);">
                             <span><strong style="color: var(--skb-text);">Force Sign by Pubkey Match</strong><br>
                             Signs by deriving each path and matching pubkeys instead of fingerprints. Use this only when your seed is correct but the fingerprints genuinely don't match &mdash; e.g. a stripped-fingerprint multisig PSBT. Not needed for ordinary wildcard PSBTs (BlueWallet) &mdash; those sign automatically.</span>
                         </label>
                     </div>
+                    </details>
                 </div>
 
                 <!-- Task #144: sign-button-adjacent status banner. The
@@ -8101,11 +8132,13 @@
                      other review-phase feedback land within the user's
                      existing field of view without altering any of the
                      30+ psbtShowStatus(...) call sites. -->
+                <div id="psbt-sign-bar">
                 <div id="psbt-sign-status" style="display: none;"></div>
 
                 <div class="psbt-actions">
                     <button type="button" class="skb-btn btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtResetToIngest()">Load Different</button>
                     <button type="button" class="skb-btn skb-btn--primary" id="psbt-sign-btn" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtDoSign()">Sign Transaction</button>
+                </div>
                 </div>
             </div>
 
@@ -20038,6 +20071,7 @@ function psbtResetToIngest() {
 
 function psbtSetKeySource(source) {
     _psbtKeySource = source;
+    if (source === 'temp') { const _more = document.getElementById('psbt-key-more'); if (_more) _more.open = true; }
     document.getElementById('psbt-key-vault').classList.toggle('active', source === 'vault');
     document.getElementById('psbt-key-temp').classList.toggle('active', source === 'temp');
     document.getElementById('psbt-vault-info').style.display = source === 'vault' ? 'block' : 'none';
@@ -21496,6 +21530,16 @@ let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' 
 
 async function _psbtIngestComplete(psbtBytes, filename, via) {
     _psbtIngestVia = via || '';
+    // A new transaction starts with the Signing Key card folded (it opens by
+    // itself if the seed doesn't match), unless another seed or a passphrase
+    // is already in use.
+    try {
+        const _pp = document.getElementById('psbt-passphrase');
+        const _keep = _psbtKeySource !== 'vault' || (_pp && _pp.value);
+        const _more = document.getElementById('psbt-key-more'), _adv = document.getElementById('psbt-advanced');
+        if (_more) _more.open = !!_keep;
+        if (_adv) _adv.open = false;
+    } catch (_) {}
     if (via !== 'flash') { try { _psbtFlashSaved = null; _psbtFlashOutStatus('', ''); } catch (_) {} }
     // ------------------------------------------------------------------
     // HARD STATE RESET — first line of the function.
@@ -23628,15 +23672,16 @@ function _psbtBtc(sats) {
 }
 
 /* "What this transaction does" card and the list of inputs being spent. */
-function _psbtSummaryHtml(s) {
+function _psbtSummaryHtml(s, feeRate) {
     const row = (label, value, cls) =>
         '<div class="psbt-sum-row' + (cls ? ' ' + cls : '') + '"><span class="psbt-sum-label">' + label + '</span><span class="psbt-sum-value">' + value + '</span></div>';
     const sats = (v) => '<span class="psbt-sum-sats">' + Number(v).toLocaleString() + ' sats</span>';
     let html = '<div class="psbt-summary">';
     html += row('Sending to ' + s.destinations + ' destination' + (s.destinations === 1 ? '' : 's'), _psbtBtc(s.sending) + sats(s.sending));
-    html += row('Mining fee', s.fee === null ? 'unknown' : _psbtBtc(s.fee) + sats(s.fee));
+    html += row('Mining fee' + (s.fee !== null && feeRate ? ' <span class="psbt-sum-hint">&middot; about ' + _psbtEscape(String(feeRate)) + ' sat/vB</span>' : ''),
+        s.fee === null ? 'unknown' : _psbtBtc(s.fee) + sats(s.fee));
     html += row('Total leaving your wallet', s.leaving === null ? 'unknown (an input amount is missing)' : _psbtBtc(s.leaving) + sats(s.leaving), 'psbt-sum-total');
-    if (s.changeBack > 0n) html += row('Coming back as change', _psbtBtc(s.changeBack) + sats(s.changeBack));
+    if (s.changeBack > 0n) html += row('&#10003; Coming back to your wallet (change, verified)', _psbtBtc(s.changeBack) + sats(s.changeBack));
     if (s.changeUnverified > 0n) html += row('Change you must check', _psbtBtc(s.changeUnverified) + sats(s.changeUnverified), 'psbt-sum-warn');
     html += '</div>';
 
@@ -23703,7 +23748,7 @@ function _psbtSavedWalletBannerHtml(auditResult) {
     }
     if (!sw.count) {
         if (_psbtHwMode) return '';   // temporary session: there is no vault to save wallets in
-        return '<div class="psbt-alert info">No saved wallets yet. Save your wallet in the <strong>Output Descriptor</strong> tool, and SafeKeep will show which of your wallets each transaction spends from and confirm that its change comes back to you.</div>';
+        return '<div class="psbt-quiet-note">Tip: save your wallet in the <strong>Output Descriptor</strong> tool, and SafeKeep will show which of your wallets each transaction spends from.</div>';
     }
     const total = sw.inputs.length;
     const counts = new Map();
@@ -23746,12 +23791,8 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     // destination verification checkbox. Once all destinations
     // are confirmed, _psbtOnVerifyToggle hides this banner to
     // reduce alert fatigue.
-    outputsHtml += `
-        <div class="psbt-trust-banner" id="psbt-trust-banner" role="alert">
-            <span class="psbt-trust-banner__body">
-                Always cross-reference every destination address before signing.
-            </span>
-        </div>`;
+    // (The "Always cross-reference every destination address" banner that
+    // used to open the review is gone: each destination's checkbox says it.)
 
     // ---- SAVED WALLETS: which of your wallets this spends from ----
     outputsHtml += _psbtSavedWalletBannerHtml(auditResult);
@@ -23761,7 +23802,7 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     if (tx) {
         try {
             summary = _psbtTxSummary(tx, auditResult);
-            outputsHtml += _psbtSummaryHtml(summary);
+            outputsHtml += _psbtSummaryHtml(summary, auditResult.feeRate);
         } catch (e) {
             console.warn('[PSBT] Summary failed:', e);
             summary = null;
@@ -23848,18 +23889,17 @@ function _psbtBuildReviewHtml(tx, auditResult) {
                                 <span class="psbt-verify-card__checksum">${checksum}</span>
                             </div>
                             <div class="psbt-verify-card__stat">
-                                <span class="psbt-verify-card__stat-label">Amount (BTC)</span>
-                                <span class="psbt-verify-card__stat-value">${btcAmt} BTC</span>
-                            </div>
-                            <div class="psbt-verify-card__stat">
-                                <span class="psbt-verify-card__stat-label">Amount (sats)</span>
-                                <span class="psbt-verify-card__stat-value">${sats} sats</span>
+                                <span class="psbt-verify-card__stat-label">Amount</span>
+                                <span class="psbt-verify-card__stat-value">${btcAmt} BTC <span class="psbt-verify-card__sats">&middot; ${sats} sats</span></span>
                             </div>
                         </div>
+                    </div>
+                    <details class="psbt-verify-card__qrbox">
+                        <summary>Show this address as a QR code</summary>
                         <div class="psbt-verify-card__qr">
                             <canvas id="${qrId}" width="160" height="160"></canvas>
                         </div>
-                    </div>
+                    </details>
                     <div class="psbt-compare">
                         <div class="psbt-compare__label">Compare with the address the recipient gave you</div>
                         <div class="psbt-compare__row">
@@ -23891,10 +23931,14 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     // CHANGE OUTPUTS — clearly labeled, no checkbox required
     // ======================================================
     const anyChange = verifiedChange.length + unverifiedChange.length;
-    if (anyChange > 0) {
+    // Verified change is routine: one line each, details on demand. Change
+    // that couldn't be verified stays fully open below, with its heading.
+    if (unverifiedChange.length > 0) {
         outputsHtml += `<div style="font-size: 0.75rem; font-weight: 800; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin: 1rem 0 0.5rem;">
             Returning to Your Vault (Change)
         </div>`;
+    } else if (anyChange > 0) {
+        outputsHtml += `<div style="margin-top: 1rem;"></div>`;
     }
 
     verifiedChange.forEach(out => {
@@ -23902,16 +23946,16 @@ function _psbtBuildReviewHtml(tx, auditResult) {
         const btcAmt = (Number(out.amount) / 1e8).toFixed(8);
         const addr = _psbtEscape(out.address || '');
         outputsHtml += `
-            <div class="psbt-change-card">
-                <div class="psbt-change-card__label">
-                    CHANGE &mdash; RETURNING TO YOUR VAULT
+            <details class="psbt-change-card psbt-change-card--line">
+                <summary class="psbt-change-card__label">
                     <span class="tag">&#10003; VERIFIED</span>
-                </div>
-                <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text);">${addr}</div>
+                    Change: ${btcAmt} BTC back to your wallet${out.savedWallet ? ` (“${_psbtEscape(out.savedWallet.name)}”)` : ''}
+                </summary>
+                <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text); margin-top: 0.4rem;">${addr}</div>
                 <div style="font-family: var(--skb-mono); font-size: 0.8125rem; font-weight: 700; color: var(--skb-text); margin-top: 0.25rem;">${sats} sats (${btcAmt} BTC)</div>
                 <div style="font-size: 0.6875rem; color: var(--skb-text-dim); margin-top: 0.2rem; font-family: var(--skb-mono);">${_psbtEscape(out.derivPath || '')}</div>
                 ${out.savedWallet ? `<div class="psbt-own-note">Saved wallet <strong>“${_psbtEscape(out.savedWallet.name)}”</strong>, ${out.savedWallet.chain === 1 ? 'change' : 'receive'} address #${out.savedWallet.child}</div>` : ''}
-            </div>`;
+            </details>`;
     });
 
     if (unverifiedChange.length > 0) {
@@ -23968,10 +24012,13 @@ function _psbtBuildReviewHtml(tx, auditResult) {
 
     // ---- FEE ----
     let feeHtml = '';
+    // Routine details (fee rate, lock time, replace-by-fee) go under one
+    // "Details" line; warnings stay outside it, and anything unusual opens it.
+    let feeRowsHtml = '';
     if (auditResult.fee !== null) {
         const feeSats = Number(auditResult.fee).toLocaleString();
         const feeBtc = (Number(auditResult.fee) / 1e8).toFixed(8);
-        feeHtml = `
+        feeRowsHtml = `
             <div class="psbt-review-row">
                 <span class="psbt-review-label">Mining Fee</span>
                 <span class="psbt-review-value primary">${feeSats} sats (${feeBtc} BTC)</span>
@@ -23996,7 +24043,14 @@ function _psbtBuildReviewHtml(tx, auditResult) {
             ? `<div class="psbt-alert error"><strong>&#9888; Fee unknown, and the PSBT doesn&rsquo;t add up:</strong> the previous transaction included for input ${mism.join(', ')} is not the one it spends. Don&rsquo;t sign: create the transaction again in your wallet.</div>`
             : `<div class="psbt-alert warning">Cannot calculate the fee: the PSBT doesn&rsquo;t include the amount of every input it spends.</div>`;
     }
-    if (summary) feeHtml += _psbtLockRowsHtml(summary);
+    if (summary) {
+        const lt = summary.lockTime;
+        const unusual = (lt.kind !== 'none' && !lt.ignored) || summary.inputs.some(x => x.relLock);
+        feeHtml += '<details class="psbt-details"' + (unusual ? ' open' : '') + '><summary>Details: fee rate, lock time, replace-by-fee</summary>' +
+            feeRowsHtml + _psbtLockRowsHtml(summary) + '</details>';
+    } else {
+        feeHtml = feeRowsHtml + feeHtml;   // no summary to show the fee in: keep it here
+    }
 
     // ---- AUDIT SUMMARY ----
     const totalOuts = auditResult.outputs.length;
@@ -24013,7 +24067,8 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     if (nHijack > 0) summaryHtml += `, <span style="color: var(--skb-danger); font-weight: 700;">${nHijack} HIJACKED</span>`;
     summaryHtml += `</div>`;
 
-    outputsHtml += summaryHtml;
+    // The counts are only worth a line when something isn't routine.
+    if (nUnverified > 0 || nHijack > 0) outputsHtml += summaryHtml;
 
     // Also return the destination list so the caller can render QR codes
     // and reset the verification gate state.
@@ -25616,6 +25671,10 @@ async function _psbtRenderFingerprintMatch() {
     });
     html += '</div>';
 
+    // Another seed / passphrase, and Force Sign, matter only without a match:
+    // then open them (never close what the person opened).
+    const _more = document.getElementById('psbt-key-more'), _adv = document.getElementById('psbt-advanced');
+    if (!hasExactMatch && !hasWildcard) { if (_more) _more.open = true; if (_adv) _adv.open = true; }
     if (hasExactMatch) {
         html += `<div class="psbt-alert success">Your seed fingerprint matches this PSBT. Ready to sign.</div>`;
     } else if (hasWildcard) {
@@ -26707,11 +26766,17 @@ function _psbtShowExport(sigsAdded, isFinalized) {
     // Status message
     const statusEl = document.getElementById('psbt-export-status');
     if (isFinalized && _psbtRawTxHex) {
-        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Added ${sigsAdded} signature(s). Raw transaction extracted — ready to broadcast directly to the Bitcoin network.</div>`;
+        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Fully signed, ready to broadcast directly to the Bitcoin network.</div>`;
     } else if (isFinalized) {
-        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Added ${sigsAdded} signature(s). Ready to broadcast from an online device.</div>`;
+        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Fully signed, ready to broadcast from an online device.</div>`;
     } else {
-        statusEl.innerHTML = `<div class="psbt-alert info"><strong>${sigsAdded} signature(s) added.</strong> This PSBT still needs more signatures before it can be broadcast. Pass it to the next signer.</div>`;
+        // sigsAdded counts one signature per input; say what it means for the
+        // person (signers, not inputs). The co-signing card below has the count.
+        const _st = _psbtSigningStatus(_psbtSignedBytes);
+        const _need = _st && !_st.single ? Math.max(0, _st.required - _st.signed) : null;
+        statusEl.innerHTML = `<div class="psbt-alert info"><strong>Your signature is added.</strong> ` +
+            (_need ? (_need === 1 ? 'One more signature is needed' : _need + ' more signatures are needed') + ' before it can be broadcast.'
+                   : 'It still needs more signatures before it can be broadcast. Pass it to the next signer.') + `</div>`;
     }
 
     // Show or hide the raw tx card
