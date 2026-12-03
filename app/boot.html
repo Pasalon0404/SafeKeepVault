@@ -19591,7 +19591,7 @@ let _psbtSpGlobalProofs = null;  // BIP-375 GLOBAL ECDH share (0x07) + DLEQ (0x0
                                  // {type, keyData, kvBytes} injected into the v2
                                  // GLOBAL map by the merge. Reset every ingest.
 let _psbtRawTxHex = null;       // Finalized raw tx hex (null if not fully signed)
-let _psbtKeySource = 'vault';    // 'vault' or 'temp'
+let _psbtKeySource = 'vault';    // 'vault', 'temp', or 'seedvault' (only while psbtCosignSeedVault signs)
 let _psbtTempSeed = null;        // Temporary mnemonic string (will be wiped)
 let _psbtCameraScanner = null;   // SKScanner instance (jsQR)
 let _psbtUrDecoder = null;       // UR decoder for animated QR
@@ -25787,6 +25787,9 @@ async function psbtDoSign() {
             const session = window.SeedSession?.get();
             if (!session || !session.mnemonic) throw new Error('No vault seed loaded. Did you create or restore a seed?');
             mnemonic = session.mnemonic;
+        } else if (_psbtKeySource === 'seedvault') {
+            if (!_psbtCosignVaultSeed || !_psbtCosignVaultSeed.mnemonic) throw new Error('No Seed Vault seed chosen.');
+            mnemonic = _psbtCosignVaultSeed.mnemonic;
         } else {
             mnemonic = document.getElementById('psbt-temp-seed-input').value.trim();
             if (!mnemonic) throw new Error('Please enter your temporary seed words.');
@@ -25795,7 +25798,9 @@ async function psbtDoSign() {
             _psbtTempSeed = mnemonic;
         }
 
-        const passphrase = document.getElementById('psbt-passphrase').value || '';
+        // A Seed Vault seed signs without a passphrase: its fingerprint, the one
+        // matched to this transaction's key, is the seed's own.
+        const passphrase = _psbtKeySource === 'seedvault' ? '' : (document.getElementById('psbt-passphrase').value || '');
 
         // Derive master key (passphrase IS included — this is critical for fingerprint match)
         let seed;
@@ -27014,6 +27019,14 @@ async function _psbtUpdateCosignCard() {
     try { pairing = (os && typeof os.coldcardGetPairing === 'function') ? await os.coldcardGetPairing() : null; } catch (_) {}
     try { tzPairing = (os && typeof os.trezorGetPairing === 'function') ? await os.trezorGetPairing() : null; } catch (_) {}
     const vaultFp = _psbtVaultFingerprint();
+    // Seed Vault seeds that are keys of this transaction (by fingerprint,
+    // without a passphrase), so they can sign without leaving this screen.
+    const svByFp = {};
+    try {
+        if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
+            (await os.loadSeedVault() || []).forEach(function (e) { if (e && e.fingerprint) svByFp[e.fingerprint.toUpperCase()] = e.name; });
+        }
+    } catch (_) {}
 
     card.textContent = '';
     card.style.display = '';
@@ -27028,6 +27041,7 @@ async function _psbtUpdateCosignCard() {
         if (pairing && c.fp === pairing.xfp) tags.push('Coldcard (paired)');
         if (tzPairing && c.fp === tzPairing.xfp) tags.push('Trezor (paired)');
         if (vaultFp && c.fp === vaultFp) tags.push('SafeKeep vault');
+        else if (svByFp[c.fp]) tags.push('Seed Vault: ' + svByFp[c.fp]);
         if (tags.length) label += '  · ' + tags.join(' · ');
         list.appendChild(_psbtEl('div', { style: 'color: ' + (c.signed ? 'var(--skb-secondary, #3fb950)' : 'var(--skb-text-muted)') + ';' },
             (c.signed ? '✓ ' : '○ ') + label));
@@ -27104,10 +27118,26 @@ async function _psbtUpdateCosignCard() {
         }, _psbtCosignBusy === 'trezor' ? 'Waiting for Trezor…'
             : (_psbtTzPp.on ? 'Sign with Trezor (passphrase wallet)' : 'Sign with Trezor (' + tzPairing.xfp + ')')));
     }
+    // One button per Seed Vault seed that still has to sign (never the seed in use).
+    st.cosigners.forEach(function (c) {
+        if (c.signed || !svByFp[c.fp] || (vaultFp && c.fp === vaultFp)) return;
+        actions.appendChild(_psbtEl('button', {
+            type: 'button', class: 'skb-btn skb-btn--primary psbt-cosign-sv-btn', 'data-fp': c.fp,
+            onclick: function () { psbtCosignSeedVault(c.fp); }
+        }, _psbtCosignBusy === 'seedvault:' + c.fp ? 'Signing\u2026' : 'Sign with ' + svByFp[c.fp] + ' (' + c.fp + ')'));
+    });
     actions.appendChild(_psbtEl('button', {
         type: 'button', class: 'skb-btn', id: 'psbt-cosign-seed-btn', onclick: psbtCosignAnotherSeed
     }, 'Sign with another seed'));
     card.appendChild(actions);
+    // As the Output Descriptor builder warns: if this vault alone holds enough
+    // of the wallet's keys to spend, the wallet is only as safe as this drive.
+    const heldHere = st.cosigners.filter(function (c) { return (vaultFp && c.fp === vaultFp) || svByFp[c.fp]; }).length;
+    if (!st.single && heldHere >= st.required && Object.keys(svByFp).length) {
+        card.appendChild(_psbtEl('div', { class: 'psbt-alert warning', id: 'psbt-cosign-custody', style: 'margin-top: 0.6rem;' },
+            'This SafeKeep vault holds ' + heldHere + ' of this wallet\u2019s ' + st.cosigners.length + ' keys, and ' + st.required +
+            ' are enough to spend. That\u2019s convenient, but the wallet is then only as safe as this flash drive: keep enough keys only somewhere else (another device, or a Coldcard) that this drive alone can\u2019t spend.'));
+    }
     if (_psbtCosignBusy) actions.querySelectorAll('button').forEach(b => { b.disabled = true; });
     if (tzBlocked) {
         const tb = document.getElementById('psbt-cosign-trezor-btn');
@@ -27179,6 +27209,67 @@ async function psbtCosignColdcard() {
         }
     } else {
         _psbtCosignMessage = { kind: 'error', text: (r && r.error) || 'The Coldcard did not sign.' };
+    }
+    await _psbtUpdateCosignCard();
+}
+
+// The seed used by psbtDoSign for one Seed Vault signature ('seedvault' key source).
+let _psbtCosignVaultSeed = null;   // { mnemonic, name, fp } while signing, else null
+
+/**
+ * Sign the half-signed transaction with a Seed Vault seed, without leaving
+ * the signed screen or changing the seed in use. The transaction is loaded
+ * again and signed by psbtDoSign, so every check runs as for any signature;
+ * the seed's words are never shown, and are dropped right after.
+ */
+async function psbtCosignSeedVault(fp) {
+    if (_psbtCosignBusy || !_psbtSignedBytes) return;
+    const os = window.SafeKeepOS;
+    let entry = null;
+    try { entry = (await os.loadSeedVault() || []).find(function (e) { return e.fingerprint.toUpperCase() === fp; }); } catch (_) {}
+    if (!entry) {
+        _psbtCosignMessage = { kind: 'error', text: 'That seed is no longer in the Seed Vault.' };
+        await _psbtUpdateCosignCard();
+        return;
+    }
+    const before = _psbtSigningStatus(_psbtSignedBytes);
+    const bytes = _psbtSignedBytes, name = _psbtLoadedFilename || 'transaction.psbt', via = _psbtIngestVia;
+    _psbtCosignBusy = 'seedvault:' + fp;
+    _psbtCosignMessage = { kind: 'info', text: 'Signing with ' + entry.name + '\u2026' };
+    await _psbtUpdateCosignCard();
+    _psbtStopQrAnimation();
+    const prevSource = _psbtKeySource;
+    let ok = false;
+    try {
+        _psbtSignedBytes = null;
+        _psbtRawTxHex = null;
+        await _psbtIngestComplete(bytes, name, via);
+        _psbtCosignVaultSeed = { mnemonic: entry.mnemonic, name: entry.name, fp: fp };
+        _psbtKeySource = 'seedvault';
+        _psbtCosignBusy = false;
+        await psbtDoSign();
+        const after = _psbtSigningStatus(_psbtSignedBytes);
+        // The last signature makes the signer finalize the transaction, which
+        // then no longer lists signatures (no status): that's success too.
+        const finalized = !after && !!_psbtSignedBytes && !!_psbtRawTxHex;
+        ok = finalized || !!(after && before && after.signed > before.signed);
+        if (finalized) {
+            const statusEl = document.getElementById('psbt-export-status');
+            if (statusEl) statusEl.insertBefore(_psbtEl('div', { class: 'psbt-alert success', id: 'psbt-sv-signed-note' },
+                entry.name + '\u2019s seed signed: all required signatures are present. ' + _psbtTakeItBack().replace(/^./, function (c) { return c.toUpperCase(); })), statusEl.firstChild);
+        } else if (ok) {
+            _psbtCosignMessage = { kind: 'success', text: entry.name + '\u2019s seed signed. ' +
+                (after.complete ? 'All required signatures are present \u2014 ' + _psbtTakeItBack() : 'More signatures are still needed.') };
+        }
+    } finally {
+        _psbtCosignVaultSeed = null;
+        entry = null;
+        _psbtKeySource = prevSource;
+        _psbtCosignBusy = false;
+    }
+    if (!ok && _psbtSignedBytes) {
+        // psbtDoSign ran but added nothing (an error there is shown on its own).
+        _psbtCosignMessage = { kind: 'error', text: 'That seed added no signature: it may not be one of this transaction\u2019s keys. Nothing else changed.' };
     }
     await _psbtUpdateCosignCard();
 }
