@@ -180,7 +180,7 @@
     <button class="btn-secondary" onclick="copyPassphrase(this)">📋 Copy Text</button>
     <button class="btn-secondary" onclick="toggleQR('qr-box', this)">📱 Show QR Code</button>
     <button class="btn-secondary btn-print" onclick="window.print()">🖨️ Print Backup</button>
-    <button class="btn-secondary" style="border-color: var(--orange); color: var(--orange);" onclick="exportToNote()">🔐 Export to Encrypted Note</button>
+    <button class="btn-secondary" style="border-color: var(--orange); color: var(--orange);" onclick="exportToNote()">🔐 Export to Private Note</button>
   </div>
 
   <div id="qr-box" class="qr-container" tabindex="0">
@@ -342,7 +342,7 @@ function exportToNote() {
     // Copy to clipboard as a fallback
     const plainText = `Passphrase:\n${window.currentPassphrase}\n\nEntropy: ${entropyText} (${strengthLabel})`;
     navigator.clipboard.writeText(plainText).then(() => {
-        alert("Data copied to clipboard!\n\nOpening Encrypted Note Tool...");
+        alert("Data copied to clipboard!\n\nOpening Private Notes...");
         window.open('secure-notes.html', '_blank');
     }).catch(err => {
         window.open('secure-notes.html', '_blank');

@@ -1,12 +1,13 @@
 # Design note: carrying transactions on a second flash drive
 
-Status: **built** (Dec 2, 2026), on the branch; not yet tested on a real
-flash drive. `usbbootdrive/safekeep-flash-drive.py` (root helper, tests in
+Status: **built** (Dec 2, 2026) and merged to `main` (#145, Dec 4);
+tested by the owner on his hardware with an exFAT flash drive made on the
+Mac, in normal boots and Temporary Sessions. `usbbootdrive/safekeep-flash-drive.py` (root helper, tests in
 `usbbootdrive/tests/test-flash-drive.py`), the Flash Drive Watcher in
 `safekeep-boot.sh`, and the PSBT Signer's screens (`test-psbt-flash-drive.mjs`).
 Built as designed, except: no udev rule (the watcher looks at the computer's
 disks every 2 s, and again for 10 s after a change); eject is unmount plus
-the kernel's `device/delete`, not udisks. Approved The owner took every
+the kernel's `device/delete`, not udisks. The owner took every
 proposal under "Decisions", and chose to call it simply "flash drive" in
 the app.
 

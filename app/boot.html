@@ -7519,7 +7519,7 @@
                                  Core trio; Passphrase Library demoted into the drawer.
                                  Advanced tools now read top-to-bottom as: Courier,
                                  Passphrase Library, Descriptor, Entropy, BIP-85, Seed
-                                 XOR, Shamir, Seed QR, Message Signer, Encrypted Notes,
+                                 XOR, Shamir, Seed QR, Message Signer, Private Notes,
                                  Encrypted Backup, Inheritance Map. (Earlier Task #94
                                  grouped advanced tools by workflow with Transfer Hub
                                  leading; that layout is superseded by this one.)
@@ -7541,11 +7541,11 @@
                                 <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
                             </button>
                             <div class="dash-tool-group-label" role="presentation">Private Data</div>
-                            <!-- 10. Encrypted Notes (formerly "The Codex"; legacy id state-securenote) -->
+                            <!-- 10. Private Notes (formerly "Encrypted Notes", before that "The Codex"; legacy id state-securenote) -->
                             <button type="button" class="dash-tool-card" onclick="showState('state-securenote')" style="text-align: left; cursor: pointer;">
                                 <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><rect width="8" height="5" x="8" y="12" rx="1"/><path d="M10 12v-2a2 2 0 1 1 4 0v2"/></svg></span>
                                 <span class="dash-tool-label">
-                                    <span class="dash-tool-name">Encrypted Notes</span>
+                                    <span class="dash-tool-name">Private Notes</span>
                                     <span class="dash-tool-subtitle">Write and store notes in the vault</span>
                                 </span>
                                 <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
@@ -10086,11 +10086,11 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
         </div>
 
         <!-- ============================================
-             STATE: ENCRYPTED NOTES (Tool 8)
+             STATE: PRIVATE NOTES (Tool 8)
              ============================================ -->
         <div id="state-securenote">
             <div class="tool-hero">
-                <h2 class="tool-hero-title">Encrypted<span>Notes</span></h2>
+                <h2 class="tool-hero-title">Private<span>Notes</span></h2>
                 <p class="tool-hero-subtitle">Vault Notes</p>
                 <p class="tool-hero-desc">Keep notes, and documents such as a letter of instruction, a will or account records, inside the encrypted vault. No secondary passwords needed — the vault's encryption protects everything.</p>
                 <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>This USB only</span></p>
@@ -10099,7 +10099,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
             <!-- Amnesia Mode Warning (hidden by default) -->
             <div id="codex-amnesia-banner" style="display: none; margin-bottom: 0.75rem; padding: 0.65rem 1rem; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: var(--skb-radius); text-align: center;">
                 <div style="font-size: 0.9rem; font-weight: 700; color: #8b5cf6;">Temporary Session Active</div>
-                <div style="font-size: 0.75rem; color: #8b5cf6; opacity: 0.8; margin-top: 0.15rem;">Encrypted Notes is running in RAM only. Notes cannot be saved to the encrypted vault. Use the editor as a temporary scratchpad.</div>
+                <div style="font-size: 0.75rem; color: #8b5cf6; opacity: 0.8; margin-top: 0.15rem;">Private Notes is running in RAM only. Notes cannot be saved to the encrypted vault. Use the editor as a temporary scratchpad.</div>
             </div>
 
             <div class="tool-tabs" id="codex-tabs">
@@ -10294,8 +10294,8 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                     <label class="rlq-check-item" id="rlq-item-codex" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
                         <input type="checkbox" id="rlq-chk-codex" value="codex" onchange="rlq_onCheck()">
                         <div>
-                            <div style="font-size: 0.85rem; font-weight: 600;">Encrypted Notes</div>
-                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Vault notes stored in Encrypted Notes</div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Private Notes</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Vault notes stored in Private Notes</div>
                         </div>
                     </label>
 
@@ -10304,7 +10304,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <input type="checkbox" id="rlq-chk-documents" value="documents" onchange="rlq_onCheck()">
                         <div>
                             <div style="font-size: 0.85rem; font-weight: 600;">Documents</div>
-                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Files kept in Encrypted Notes → Documents (can make the backup large)</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Files kept in Private Notes → Documents (can make the backup large)</div>
                         </div>
                     </label>
 
@@ -38271,7 +38271,7 @@ function xfr_cleanup() {
     xfr_stopReceive();
 }
 
-// ---- Tool 8: Encrypted Notes (notes_*) ----
+// ---- Tool 8: Private Notes (notes_*) ----
 
 // ============================================================
 // THE CODEX — Vault Notes (LUKS Sandbox Architecture)
@@ -38484,7 +38484,7 @@ function docs_switchTab(tab) {
     else docs_closeViewer();
 }
 
-/** Called when Encrypted Notes opens, and when the Documents tab is chosen. */
+/** Called when Private Notes opens, and when the Documents tab is chosen. */
 function docs_onPageOpen() {
     var reason = _docsUnavailableReason();
     var un = document.getElementById('docs-unavailable');
@@ -39075,7 +39075,7 @@ function codex_clearAll() {
     document.getElementById('codex-editor').innerHTML = '';
     var deleteBtn = document.getElementById('codex-delete-btn');
     if (deleteBtn) deleteBtn.style.display = 'none';
-    showStatus('The Encrypted Notes tool has been reset. Editor cleared.', 'info');
+    showStatus('The Private Notes tool has been reset. Editor cleared.', 'info');
 }
 
 /**
@@ -39174,7 +39174,7 @@ async function codex_print() {
     }
 
     var html =
-        '<!doctype html><html><head><meta charset="utf-8"><title>Encrypted Note - ' + _esc(title || 'Untitled') + '</title>' +
+        '<!doctype html><html><head><meta charset="utf-8"><title>Private Note - ' + _esc(title || 'Untitled') + '</title>' +
         '<style>' +
         '  * { box-sizing: border-box; }' +
         '  html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }' +
@@ -39199,7 +39199,7 @@ async function codex_print() {
         '</style></head><body>' +
         '<div class="page">' +
         '  <div class="head">' +
-        '    <h2>Encrypted Note Backup</h2>' +
+        '    <h2>Private Note Backup</h2>' +
         '    <div class="sub-hdr">SafeKeep Vault &middot; Generated ' + _esc(dateStr) + '</div>' +
         '  </div>' +
         '  <div class="box">' +
@@ -39214,7 +39214,7 @@ async function codex_print() {
         '    <div class="content">' + _esc(plaintext) + '</div>' +
         '  </div>' +
         qrBlockHtml +
-        '  <div class="ftr"><span>SafeKeep Encrypted Note Backup</span><span>' + _esc(dateStr) + '</span></div>' +
+        '  <div class="ftr"><span>SafeKeep Private Note Backup</span><span>' + _esc(dateStr) + '</span></div>' +
         '  <div class="noprint" style="margin-top:18px; text-align:center;">' +
         '    <button onclick="window.print()">Print</button> &nbsp; <button onclick="window.close()">Close</button>' +
         '  </div>' +
@@ -39690,11 +39690,11 @@ function _rlqCollectAppSettings() {
 })();
 
 /**
- * Read every saved Encrypted Note out of the in-memory _notesStore (via the
+ * Read every saved Private Note out of the in-memory _notesStore (via the
  * OS bridge's listNotes/loadNote pair) and return a plain array of full
  * note objects suitable for serialization.
  *
- * The Encrypted Notes ("Codex") tool already persists notes through the OS
+ * The Private Notes ("Codex") tool already persists notes through the OS
  * bridge (codex_save → os.saveNote at line 26118). When 'codex' is among
  * the export selections, the SafeKeepOS bridge will scrape the encrypted
  * partition's notes directory directly. We additionally assemble an
@@ -39831,7 +39831,7 @@ async function rlq_export() {
             if (!result.demo) _rlqShowSendWithCourier(result.filename);
             // Name the parts as the checkboxes do, not by their vault
             // folder names (codex, cipher, …), which mean nothing to people.
-            var partNames = { codex: 'Encrypted Notes', settings: 'Application Settings',
+            var partNames = { codex: 'Private Notes', settings: 'Application Settings',
                               cipher: 'Saved Passphrases', twofa: '2FA Backup', seed: 'Master Seed' };
             var successMsg = 'Backup created: ' + result.filename +
                              ' (' + selections.map(function (k) { return partNames[k] || k; }).join(', ') + ')' +
@@ -40379,7 +40379,7 @@ function rlq_renderCheckResult(filename, r) {
     } else {
         row('var(--skb-text-muted)', 'No Master Seed in this backup');
     }
-    if (r.codex) row('var(--skb-text)', 'Encrypted Notes: ' + esc(r.codexCount));
+    if (r.codex) row('var(--skb-text)', 'Private Notes: ' + esc(r.codexCount));
     if (r.documents) row('var(--skb-text)', 'Documents: ' + esc(r.documentsCount));
     if (r.cipher) row('var(--skb-text)', 'Saved Passphrases: ' + esc(r.cipherCount));
     if (r.settings) row('var(--skb-text)', 'Application Settings');
@@ -40492,7 +40492,7 @@ async function rlq_unlock() {
         var m = result.manifest;
         var html = '';
         var items = [
-            { key: 'codex', label: 'Encrypted Notes', count: m.codexCount },
+            { key: 'codex', label: 'Private Notes', count: m.codexCount },
             { key: 'documents', label: 'Documents', count: m.documentsCount },
             { key: 'settings', label: 'Application Settings', count: null },
             { key: 'cipher', label: 'Saved Passphrases', count: m.cipherCount },
