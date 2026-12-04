@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 2, 2026).**
+> **Start with the "Current state" section below (updated Dec 4, 2026).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,88 @@
 
 ---
 
-## Current state (Dec 1, 2026) — v1.71
+## Current state (Dec 4, 2026) — v1.71, plus #145 on `main`
+
+### On `main` since v1.71, not yet released (#145, merged Dec 4)
+
+Merge commit `0cfe9ba`. No version bump. Tested by Dave on his flash drive
+with quick updates from the branch. These need release notes when the next
+release is made.
+
+- **Carrying transactions on a second flash drive**
+  (`SIGNING_DRIVE_DESIGN.md`). Signing real transactions with Sparrow
+  showed a file is sometimes easier than QR codes. Any ordinary FAT32 or
+  exFAT USB flash drive, plugged in while SafeKeep runs, carries `.psbt` /
+  `.txn` files. In the app it's simply "the flash drive" (owner's choice):
+  "Transactions on the flash drive" in the Load step, "Save to the flash
+  drive" on the signed screen. Each direction is chosen on its own (drive
+  in, QR code back, or the reverse).
+  - Root helper `usbbootdrive/safekeep-flash-drive.py` (`scan`,
+    `request`): never a disk with a `safekeep-*`, `SK-EFI` or LUKS
+    partition; FAT32/exFAT only; skips the EFI system partition (a Mac's
+    "ExFAT, GUID" format puts one first) and takes the largest partition;
+    reports an unusable drive's file system (APFS, …) so the app can say
+    how to reformat it; mounts `ro,nosuid,nodev,noexec`, `remount,rw` only
+    while saving; writes `NAME-signed.psbt` with `O_EXCL` (`-2`, `-3` if
+    taken), reads it back, then ejects via sysfs `device/delete`.
+  - Flash Drive Watcher in `safekeep-boot.sh`: polls the disks every 2 s,
+    in normal boots and in Temporary Sessions (`while [ "$EPHEMERAL_MODE"
+    = "1" ] || mountpoint -q "$VAULT_MOUNT"`). State in
+    `/tmp/safekeep-signals/flash-drive.json`; `FLASH_REQUEST.json` →
+    `FLASH_RESULT.json`, acknowledged with `FLASH_ACK.json`. App side:
+    `SafeKeepOS.getFlashDrive`, `readFromFlashDrive`, `saveToFlashDrive`.
+  - No Eject button (owner): the drive can be pulled at any time except
+    during a save.
+  - First hardware test failed because the `usbbootdrive` rsync hadn't
+    finished and the Mac's exFAT drive had the EFI partition first; both
+    handled now.
+  - Tests: `usbbootdrive/tests/test-flash-drive.py` (38, loop devices),
+    `app/test-psbt-flash-drive.mjs` (19), `test-os-lockdown.mjs`.
+- **Co-sign with a Seed Vault seed** on the signed screen: the co-signing
+  card names a cosigner whose fingerprint is in the Seed Vault and offers
+  "Sign with NAME (FP)" (no passphrase). The seed in use doesn't change and
+  the words never appear on screen. When the vault holds enough keys to
+  spend on its own (in-use seed + Seed Vault), a "keys in one place"
+  reminder shows. When the last signature finalizes the transaction,
+  `_psbtSigningStatus` returns null, so success is judged by
+  `_psbtRawTxHex`. Test: `app/test-psbt-seed-vault-sign.mjs` (14).
+- **Scrolling after signing:** when more signatures are needed, the Signer
+  scrolls back to the top (the next signer's buttons); fully signed, the
+  QR code is brought into view. `#state-psbt-signer` scrolls itself, so
+  `_psbtScrollToTop()` sets `scrollTop` on scrolled ancestors (not
+  `scrollIntoView`). `skui_onQrDrawn` reveals each new QR code unless the
+  canvas has `data-skui-no-reveal="1"`, which `_psbtShowExport` sets when
+  more signatures are needed (Dave spotted the two fighting).
+- **A calmer Signer** (owner asked to cut the information overload).
+  Rule agreed: anything needing attention stays open, routine detail
+  folds, warnings open their own section, nothing protective is hidden
+  when it matters.
+  - Review: the fee once, in the summary with its sat/vB rate; no "always
+    cross-reference" banner; each destination's amount on one line and its
+    QR code folded; verified change one folded line; fee rate, lock time
+    and replace-by-fee under "Details" (opens by itself for an unusual
+    lock time); "Audit Summary" only when something is unverified; "Use a
+    different seed, or a passphrase" and "Advanced" (Force Sign) folded,
+    opening by themselves when the seed doesn't match; the Sign bar is
+    sticky at the bottom. About 2,800 → 1,700 px.
+  - Send back: one "Send it back to your wallet" card (wallet buttons,
+    then the QR code); format and density/speed under "QR code settings"
+    below it; "Or save it as a file: Transfer Drive" (plus "Raw
+    transaction (.txt)" when finalized) instead of the "Fallback Export"
+    card; the raw hex folded; "Save to the flash drive" stays at the top
+    of the card when a drive is in. "Your signature is added. One more
+    signature is needed…" is said once (not repeated in the co-signing
+    card).
+  - Test: `app/test-psbt-review-layout.mjs` (24; `SHOTS=dir` saves
+    screenshots).
+- **GitHub access lesson (Dec 4):** setting up another project's session
+  limited the Claude GitHub App to that one repository, and pushes here
+  failed with 403. Fix: GitHub → Settings → Applications → Installed
+  GitHub Apps → Claude → Configure → add SafeKeepVault under "Only select
+  repositories" (the other repo keeps its access).
+
+### v1.71 (Dec 1, 2026)
+
 
 **v1.71** (Dec 1, `v1.71 · build 622 · 0be90b3`) — the PSBT Signer's
 wallet choice, the Dashboard's backup and update lines, and Select all in
@@ -1263,6 +1344,12 @@ notes. Leave internal names alone (`codex`, `codex/` folder, the backup key
 `codex`, file names), so backups and restores are unchanged. Old release
 notes and design notes keep the old name as history.
 
+
+**Flash drive, still to confirm:** Sparrow's exact menu names for saving
+an unsigned transaction to a file and opening the signed one
+(`SIGNING_DRIVE_DESIGN.md` steps 1 and 5 say "to confirm"). Not yet tried
+on hardware: a FAT32 (MS-DOS) drive, a second SafeKeep drive plugged in
+as the "flash drive" (should be ignored), unplugging mid-save.
 
 **Released in v1.69 (#133); see `TRANSFER_DRIVE_DESIGN.md`:** on flash drives larger than 8 GB,
 grow the Transfer Drive to fill the drive at first setup, while it's
