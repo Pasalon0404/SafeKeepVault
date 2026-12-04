@@ -660,6 +660,7 @@ const SafeKeepOS = (() => {
     'COLDCARD_REQUEST', 'COLDCARD_ACK',   // PSBT Signer ↔ Coldcard Watcher
     'TREZOR_REQUEST', 'TREZOR_ACK',       // PSBT Signer ↔ Trezor Watcher
     'UPDATE_REQUEST', 'UPDATE_ACK',       // Device Options ↔ Update Watcher
+    'FLASH_REQUEST', 'FLASH_ACK',         // PSBT Signer ↔ Flash Drive Watcher
     'master-seed'
   ];
 
@@ -2693,6 +2694,79 @@ const SafeKeepOS = (() => {
     }
   }
 
+  // ---- The flash drive (SIGNING_DRIVE_DESIGN.md) ----
+  // A second flash drive that carries transactions. safekeep-boot.sh's
+  // Flash Drive Watcher lists its transactions in
+  // /tmp/safekeep-signals/flash-drive.json; reading a file or saving a
+  // signed one goes as FLASH_REQUEST.json (data only) → FLASH_RESULT.json,
+  // acknowledged with FLASH_ACK.json, like the Coldcard. Also in a
+  // Temporary Session: it never touches the vault.
+  const FLASH_STATE_URL = 'file:///tmp/safekeep-signals/flash-drive.json';
+  const FLASH_RESULT_URL = 'file:///tmp/safekeep-signals/FLASH_RESULT.json';
+  let _flashInFlight = false;
+
+  /** { present, label, fs, files: [{ name, size, mtime }], others } or { present: false }. */
+  async function getFlashDrive() {
+    if (!isBootDrive()) return { present: false };
+    try {
+      const r = await fetch(FLASH_STATE_URL, { cache: 'no-store' });
+      if (!r.ok) return { present: false };
+      const d = await r.json();
+      if (!d || d.present !== true) {
+        return { present: false, error: d && typeof d.error === 'string' ? d.error.slice(0, 200) : '',
+                 unusable: d && typeof d.unusable === 'string' && /^[a-z0-9_]{1,20}$/.test(d.unusable) ? d.unusable : '' };
+      }
+      const files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f.name === 'string' && f.name.length <= 120
+        && Number.isInteger(f.size) && Number.isInteger(f.mtime)).slice(0, 50) : [];
+      return { present: true, label: typeof d.label === 'string' ? d.label.slice(0, 40) : '', fs: d.fs === 'exfat' ? 'exfat' : 'vfat',
+               files, others: Number.isInteger(d.others) ? d.others : 0 };
+    } catch (e) {
+      return { present: false };
+    }
+  }
+
+  async function _flashRequest(payload, maxWaitMs) {
+    if (!isBootDrive()) return { ok: false, error: 'The flash drive works only when SafeKeep runs from its own flash drive.' };
+    if (_flashInFlight) return { ok: false, error: 'The flash drive is busy. Try again in a moment.' };
+    _flashInFlight = true;
+    const requestId = _ccRequestId();
+    try {
+      await _usbAckChain;
+      _rawBlobDownload('FLASH_REQUEST.json', JSON.stringify(Object.assign({}, payload, { request_id: requestId })));
+      const deadline = Date.now() + maxWaitMs;
+      await _sleep(600);
+      while (Date.now() < deadline) {
+        try {
+          const resp = await fetch(FLASH_RESULT_URL, { cache: 'no-store' });
+          if (resp.ok) {
+            const result = await resp.json();
+            if (result && result.request_id === requestId) {
+              _usbQueueAck('FLASH_ACK.json');
+              return result;
+            }
+          }
+        } catch (e) { /* not written yet */ }
+        await _sleep(400);
+      }
+      return { ok: false, error: 'The flash drive didn\u2019t answer. Unplug it, plug it in again and retry.' };
+    } finally {
+      _flashInFlight = false;
+    }
+  }
+
+  /** The bytes of a transaction file on the flash drive, as written there. */
+  async function readFromFlashDrive(name) {
+    const r = await _flashRequest({ action: 'read', name: String(name || '') }, 30000);
+    if (!r || !r.ok || typeof r.b64 !== 'string') return { ok: false, error: (r && r.error) || 'The file couldn\u2019t be read.' };
+    return { ok: true, name: r.name, bytes: _ccFromBase64(r.b64) };
+  }
+
+  /** Save a signed PSBT next to `name` (NAME-signed.psbt); the drive is then ejected. */
+  async function saveToFlashDrive(name, psbtBytes) {
+    const r = await _flashRequest({ action: 'write', name: String(name || ''), psbt_b64: _ccToBase64(psbtBytes) }, 60000);
+    return r && r.ok ? { ok: true, name: r.name, ejected: r.ejected !== false } : { ok: false, error: (r && r.error) || 'Saving didn\u2019t finish.' };
+  }
+
   /**
    * Names of the update files on the Transfer Drive at startup
    * (SafeKeep-Update-….tar), listed by safekeep-boot.sh in
@@ -3848,6 +3922,9 @@ const SafeKeepOS = (() => {
     loadLastBackup,
     loadBackupChanges,
     listUpdateFiles,
+    getFlashDrive,
+    readFromFlashDrive,
+    saveToFlashDrive,
     loadReceiveIndex,
     saveReceiveIndex,
     saveSavedWallets,

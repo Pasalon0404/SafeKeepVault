@@ -4416,6 +4416,29 @@
       font-weight: 600;
     }
     .psbt-input-row { padding: 0.55rem 1rem; border-top: 1px solid var(--skb-border); }
+    /* Signer layout (Dec 2026): routine detail folds into one line. */
+    .psbt-quiet-note { font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    .psbt-details { border: 1px solid var(--skb-border); margin-top: 0.75rem; font-size: 0.8125rem; }
+    .psbt-details > summary, .psbt-fold > summary { cursor: pointer; padding: 0.6rem 1rem; color: var(--skb-text-muted); font-weight: 600; font-size: 0.8125rem; }
+    .psbt-details > .psbt-review-row, .psbt-details > .psbt-alert { margin-left: 1rem; margin-right: 1rem; }
+    .psbt-details[open] { padding-bottom: 0.5rem; }
+    .psbt-fold { border: 1px solid var(--skb-border); margin-top: 1rem; }
+    .psbt-fold > .psbt-fold__body { padding: 0 1rem 1rem; }
+    .psbt-fold--tight { margin-top: 0.75rem; }
+    .psbt-file-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .psbt-file-row__label { font-size: 0.8125rem; color: var(--skb-text-muted); }
+    .psbt-verify-card__sats { font-weight: 400; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox { margin: 0.5rem 0; font-size: 0.8125rem; }
+    .psbt-verify-card__qrbox > summary { cursor: pointer; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox .psbt-verify-card__qr { margin-top: 0.5rem; }
+    .psbt-change-card--line > summary { cursor: pointer; }
+    .psbt-change-card--line > summary::after { content: '\25B8  details'; margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--skb-text-muted); font-family: inherit; }
+    .psbt-change-card--line[open] > summary::after { content: '\25BE  details'; }
+    .psbt-change-card--line > summary .tag { margin-right: 0.4rem; }
+    .psbt-key-line { font-size: 0.875rem; margin-bottom: 0.25rem; }
+    /* The Sign button and its status stay in view at the bottom of the Signer. */
+    #psbt-sign-bar { position: sticky; bottom: 0; z-index: 5; background: var(--skb-bg-primary, #0b0b0d); padding: 0.75rem 0 0.75rem; border-top: 1px solid var(--skb-border); margin-top: 0.5rem; box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35); }
+    #psbt-sign-bar .psbt-actions { margin-top: 0.5rem; }
     .psbt-input-head { display: flex; justify-content: space-between; gap: 1rem; }
     .psbt-input-idx { color: var(--skb-text-muted); }
     .psbt-input-amt { font-family: var(--skb-mono); color: var(--skb-text); }
@@ -7960,6 +7983,10 @@
                         </button>
                     </div>
 
+                    <!-- A second flash drive carrying transactions (SIGNING_DRIVE_DESIGN.md).
+                         Filled by psbtFlashRefresh() from SafeKeepOS.getFlashDrive(). -->
+                    <div id="psbt-flash-in" style="display: none; margin-top: 1rem;"></div>
+
                     <!-- Camera scanner (hidden until activated) -->
                     <div class="psbt-scanner-wrap" id="psbt-camera-wrap">
                         <div id="psbt-camera-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden;"></div>
@@ -8005,6 +8032,12 @@
                     <!-- Fingerprint match indicator -->
                     <div id="psbt-fp-match-area" style="margin-bottom: 1rem;"></div>
 
+                    <!-- Routine case (your vault seed matches): one line. Another seed,
+                         a passphrase or the Library are behind this; it opens by itself
+                         when the fingerprint doesn't match (_psbtRenderFingerprintMatch). -->
+                    <details class="psbt-fold" id="psbt-key-more">
+                    <summary>Use a different seed, or a passphrase</summary>
+                    <div class="psbt-fold__body">
                     <div class="psbt-key-toggle">
                         <button type="button" class="active" id="psbt-key-vault" onclick="psbtSetKeySource('vault')">Vault Seed</button>
                         <button type="button" id="psbt-key-temp" onclick="psbtSetKeySource('temp')">Temporary Seed</button>
@@ -8073,15 +8106,20 @@
                             A passphrase changes the master fingerprint. If the PSBT was created with a passphrase-derived wallet, you must enter it here too.
                         </div>
                     </div>
+                    </div>
+                    </details>
 
-                    <!-- Force sign override -->
-                    <div style="margin-top: 1rem;">
+                    <!-- Force sign override: rarely needed; opens by itself on a fingerprint mismatch. -->
+                    <details class="psbt-fold" id="psbt-advanced">
+                    <summary>Advanced</summary>
+                    <div class="psbt-fold__body">
                         <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8125rem; color: var(--skb-text-muted);">
                             <input type="checkbox" id="psbt-force-sign" onchange="_psbtUpdateAuditGate()" style="margin-top: 0.15rem; accent-color: var(--skb-primary);">
                             <span><strong style="color: var(--skb-text);">Force Sign by Pubkey Match</strong><br>
                             Signs by deriving each path and matching pubkeys instead of fingerprints. Use this only when your seed is correct but the fingerprints genuinely don't match &mdash; e.g. a stripped-fingerprint multisig PSBT. Not needed for ordinary wildcard PSBTs (BlueWallet) &mdash; those sign automatically.</span>
                         </label>
                     </div>
+                    </details>
                 </div>
 
                 <!-- Task #144: sign-button-adjacent status banner. The
@@ -8097,11 +8135,13 @@
                      other review-phase feedback land within the user's
                      existing field of view without altering any of the
                      30+ psbtShowStatus(...) call sites. -->
+                <div id="psbt-sign-bar">
                 <div id="psbt-sign-status" style="display: none;"></div>
 
                 <div class="psbt-actions">
                     <button type="button" class="skb-btn btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtResetToIngest()">Load Different</button>
                     <button type="button" class="skb-btn skb-btn--primary" id="psbt-sign-btn" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtDoSign()">Sign Transaction</button>
+                </div>
                 </div>
             </div>
 
@@ -8114,7 +8154,8 @@
                      "Sign with another seed" when signatures are still needed. -->
                 <div class="psbt-card" id="psbt-cosign-card" style="display: none;"></div>
 
-                <div class="psbt-card">
+                <div class="psbt-card" id="psbt-sendback-card">
+                    <div class="psbt-card-title">Send it back to your wallet</div>
                     <!-- Your wallet: picks the QR format that wallet reads (_PSBT_WALLETS).
                          Remembered in Device Options' saved settings (safekeepPsbtWallet). -->
                     <div id="psbt-wallet-row" style="margin-bottom: 0.9rem;">
@@ -8129,9 +8170,44 @@
                         </div>
                         <div id="psbt-wallet-steps" style="font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.5rem; line-height: 1.5;"></div>
                     </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
-                        <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <!-- Or back by flash drive: shown whenever one is plugged in, whatever way the PSBT came in. -->
+                    <div id="psbt-flash-out" style="display: none; margin-bottom: 0.9rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);">
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" class="skb-btn skb-btn--primary" id="psbt-flash-save-btn" onclick="psbtSaveToFlash()">Save to the flash drive</button>
+                            <span id="psbt-flash-out-hint" style="font-size: 0.8125rem; color: var(--skb-text-muted);"></span>
+                        </div>
+                        <div id="psbt-flash-out-status" role="status" aria-live="polite" style="font-size: 0.8125rem; margin-top: 0.5rem; line-height: 1.5; display: none;"></div>
+                    </div>
+                    <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
+                    <!-- Task #92: BlueWallet UR-encoding advisory. The JS renderer
+                         (_psbtRenderQr) flips .style.display to 'block' whenever the
+                         payload length crosses PSBT_QR_ANIM_THRESHOLD and an animated
+                         multi-frame QR has to be drawn. BlueWallet cannot stitch our
+                         legacy animated Base64 chunks (it rejects them with "Invalid
+                         Magic Number") so for animated multisig payloads the user's
+                         only clean path is the plaintext Transfer Drive. -->
+                    <small id="psbt-bluewallet-ur-warning" class="psbt-qr-ur-warning" role="note">
+                        Note: BlueWallet requires UR-encoding for animated multisig QRs. Please save to Transfer Drive.
+                    </small>
+                    <div class="psbt-qr-display" id="psbt-qr-display">
+                        <div class="psbt-qr-resizer" id="psbt-qr-resizer"
+                             title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
+                            <canvas id="psbt-qr-canvas"></canvas>
+                        </div>
+                        <div class="psbt-qr-frame-counter" id="psbt-qr-frame-counter"></div>
+                    </div>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.35rem 0 0.25rem;">
+                        Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
+                    </p>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim);" id="psbt-qr-hint">
+                        Point your coordinator wallet's camera at this QR code to transfer the signed PSBT.
+                    </p>
+                    <!-- QR code settings (Dec 2026): the wallet buttons above set these;
+                         they're folded away for the rare camera that needs them. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-qr-settings">
+                        <summary>QR code settings</summary>
+                        <div class="psbt-fold__body">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
                             <label for="psbt-qr-format" style="font-size: 0.8125rem; color: var(--skb-text-muted); white-space: nowrap;">Format (set by your wallet):</label>
                             <select id="psbt-qr-format" onchange="psbtQrFormatChange(this.value)"
                                 style="font-size: 0.8125rem; padding: 0.25rem 0.5rem; border-radius: var(--skb-radius-sm);
@@ -8148,7 +8224,6 @@
                                 <option value="courier-file">File (Courier)</option>
                             </select>
                         </div>
-                    </div>
                     <!-- Animated-QR playback controls. The two sliders mutate the
                          shared PSBT_QR_CHUNK_SIZE (Density) and PSBT_QR_FRAME_MS
                          (Speed) used by _psbtPaintQr for ALL three format branches
@@ -8198,38 +8273,21 @@
                             Single static frame &mdash; density and speed only apply to animated multi-frame QRs.
                         </div>
                     </div>
-                    <!-- Task #92: BlueWallet UR-encoding advisory. The JS renderer
-                         (_psbtRenderQr) flips .style.display to 'block' whenever the
-                         payload length crosses PSBT_QR_ANIM_THRESHOLD and an animated
-                         multi-frame QR has to be drawn. BlueWallet cannot stitch our
-                         legacy animated Base64 chunks (it rejects them with "Invalid
-                         Magic Number") so for animated multisig payloads the user's
-                         only clean path is the plaintext Transfer Drive. -->
-                    <small id="psbt-bluewallet-ur-warning" class="psbt-qr-ur-warning" role="note">
-                        Note: BlueWallet requires UR-encoding for animated multisig QRs. Please save to Transfer Drive.
-                    </small>
-                    <div class="psbt-qr-display" id="psbt-qr-display">
-                        <div class="psbt-qr-resizer" id="psbt-qr-resizer"
-                             title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
-                            <canvas id="psbt-qr-canvas"></canvas>
                         </div>
-                        <div class="psbt-qr-frame-counter" id="psbt-qr-frame-counter"></div>
+                    </details>
+                    <!-- Files (Dec 2026): one row, instead of a separate "Fallback Export" card. -->
+                    <div class="psbt-file-row" id="psbt-file-row">
+                        <span class="psbt-file-row__label">Or save it as a file:</span>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-transfer-btn" onclick="psbtSaveToTransfer()">Transfer Drive</button>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-rawtx-transfer-btn" onclick="psbtSaveRawTx()" style="display: none;">Raw transaction (.txt)</button>
                     </div>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.35rem 0 0.25rem;">
-                        Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
-                    </p>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim);" id="psbt-qr-hint">
-                        Point your coordinator wallet's camera at this QR code to transfer the signed PSBT.
-                    </p>
-                </div>
-
-                <!-- Raw Transaction Hex (shown only when fully finalized) -->
-                <div class="psbt-card" id="psbt-rawtx-card" style="display: none;">
-                    <div class="psbt-card-title" style="color: var(--skb-secondary);">&#9889; Raw Transaction — Ready to Broadcast</div>
+                    <!-- Raw transaction hex: only when fully signed and finalized; folded. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-rawtx-card" style="display: none;">
+                        <summary>Raw transaction (hex), to broadcast another way</summary>
+                        <div class="psbt-fold__body">
                     <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">
-                        This is the finalized, network-ready transaction in raw hex. Copy this string and paste it into
-                        any Bitcoin node's <code>sendrawtransaction</code> RPC, or use a broadcast service like
-                        mempool.space. <strong>This completely bypasses Electrum's PSBT parser.</strong>
+                        The finalized transaction, ready for the network. Paste it into any Bitcoin node's
+                        <code>sendrawtransaction</code>, or a broadcast page such as mempool.space.
                     </p>
                     <textarea id="psbt-rawtx-hex" readonly
                         style="width: 100%; min-height: 120px; max-height: 300px; resize: vertical;
@@ -8240,22 +8298,11 @@
                     ></textarea>
                     <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; justify-content: center;">
                         <button type="button" class="skb-btn skb-btn--primary" onclick="psbtCopyRawTx()" id="psbt-copy-rawtx-btn">Copy Raw Hex</button>
-                        <button type="button" class="skb-btn btn-secondary" onclick="psbtSaveRawTx()">Export Raw Tx (.txt)</button>
                     </div>
                     <div id="psbt-rawtx-size" style="text-align: center; font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.5rem;"></div>
+                                        </div>
+                    </details>
                 </div>
-
-                <div class="psbt-card">
-                    <div class="psbt-card-title">Fallback Export</div>
-                    <div class="psbt-actions" style="margin-top: 0;">
-                        <button type="button" class="skb-btn skb-btn--primary" id="psbt-save-transfer-btn" onclick="psbtSaveToTransfer()">Save Signed PSBT to Transfer Drive</button>
-                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-rawtx-transfer-btn" onclick="psbtSaveRawTx()" style="display: none;">Export Raw Tx (.txt)</button>
-                    </div>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin-top: 0.5rem;">
-                        Saves to /media/transfer for sneakernet handoff.
-                    </p>
-                </div>
-
                 <div class="psbt-actions">
                     <button type="button" class="skb-btn btn-secondary" onclick="psbtResetToIngest()">Sign Another</button>
                     <button type="button" class="skb-btn" onclick="psbtBackToDashboard()">Done</button>
@@ -16692,6 +16739,9 @@ var _skuiQrHideWatch = typeof ResizeObserver === 'function' ? new ResizeObserver
 }) : null;
 function skui_onQrDrawn(canvas) {
     if (!canvas || typeof canvas.getClientRects !== 'function') return;
+    // A screen can ask not to be pulled to its QR code (the PSBT Signer, while
+    // the next signer's buttons above it matter more).
+    if (canvas.dataset && canvas.dataset.skuiNoReveal === '1') return;
     setTimeout(function () {   // the code that drew it may show its box just after
         if (!canvas.getClientRects().length || _skuiQrShown.has(canvas)) return;
         _skuiQrShown.add(canvas);
@@ -19579,7 +19629,7 @@ let _psbtSpGlobalProofs = null;  // BIP-375 GLOBAL ECDH share (0x07) + DLEQ (0x0
                                  // {type, keyData, kvBytes} injected into the v2
                                  // GLOBAL map by the merge. Reset every ingest.
 let _psbtRawTxHex = null;       // Finalized raw tx hex (null if not fully signed)
-let _psbtKeySource = 'vault';    // 'vault' or 'temp'
+let _psbtKeySource = 'vault';    // 'vault', 'temp', or 'seedvault' (only while psbtCosignSeedVault signs)
 let _psbtTempSeed = null;        // Temporary mnemonic string (will be wiped)
 let _psbtCameraScanner = null;   // SKScanner instance (jsQR)
 let _psbtUrDecoder = null;       // UR decoder for animated QR
@@ -20023,6 +20073,7 @@ function psbtResetToIngest() {
 
 function psbtSetKeySource(source) {
     _psbtKeySource = source;
+    if (source === 'temp') { const _more = document.getElementById('psbt-key-more'); if (_more) _more.open = true; }
     document.getElementById('psbt-key-vault').classList.toggle('active', source === 'vault');
     document.getElementById('psbt-key-temp').classList.toggle('active', source === 'temp');
     document.getElementById('psbt-vault-info').style.display = source === 'vault' ? 'block' : 'none';
@@ -21477,10 +21528,21 @@ let _psbtDietAcknowledged = false;
 // "hijack detected" false positive across rapid sequential tests).
 let _psbtIngestGeneration = 0;
 
-let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file' or ''
+let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file', 'flash' or ''
 
 async function _psbtIngestComplete(psbtBytes, filename, via) {
     _psbtIngestVia = via || '';
+    // A new transaction starts with the Signing Key card folded (it opens by
+    // itself if the seed doesn't match), unless another seed or a passphrase
+    // is already in use.
+    try {
+        const _pp = document.getElementById('psbt-passphrase');
+        const _keep = _psbtKeySource !== 'vault' || (_pp && _pp.value);
+        const _more = document.getElementById('psbt-key-more'), _adv = document.getElementById('psbt-advanced');
+        if (_more) _more.open = !!_keep;
+        if (_adv) _adv.open = false;
+    } catch (_) {}
+    if (via !== 'flash') { try { _psbtFlashSaved = null; _psbtFlashOutStatus('', ''); } catch (_) {} }
     // ------------------------------------------------------------------
     // HARD STATE RESET — first line of the function.
     // ------------------------------------------------------------------
@@ -23612,15 +23674,16 @@ function _psbtBtc(sats) {
 }
 
 /* "What this transaction does" card and the list of inputs being spent. */
-function _psbtSummaryHtml(s) {
+function _psbtSummaryHtml(s, feeRate) {
     const row = (label, value, cls) =>
         '<div class="psbt-sum-row' + (cls ? ' ' + cls : '') + '"><span class="psbt-sum-label">' + label + '</span><span class="psbt-sum-value">' + value + '</span></div>';
     const sats = (v) => '<span class="psbt-sum-sats">' + Number(v).toLocaleString() + ' sats</span>';
     let html = '<div class="psbt-summary">';
     html += row('Sending to ' + s.destinations + ' destination' + (s.destinations === 1 ? '' : 's'), _psbtBtc(s.sending) + sats(s.sending));
-    html += row('Mining fee', s.fee === null ? 'unknown' : _psbtBtc(s.fee) + sats(s.fee));
+    html += row('Mining fee' + (s.fee !== null && feeRate ? ' <span class="psbt-sum-hint">&middot; about ' + _psbtEscape(String(feeRate)) + ' sat/vB</span>' : ''),
+        s.fee === null ? 'unknown' : _psbtBtc(s.fee) + sats(s.fee));
     html += row('Total leaving your wallet', s.leaving === null ? 'unknown (an input amount is missing)' : _psbtBtc(s.leaving) + sats(s.leaving), 'psbt-sum-total');
-    if (s.changeBack > 0n) html += row('Coming back as change', _psbtBtc(s.changeBack) + sats(s.changeBack));
+    if (s.changeBack > 0n) html += row('&#10003; Coming back to your wallet (change, verified)', _psbtBtc(s.changeBack) + sats(s.changeBack));
     if (s.changeUnverified > 0n) html += row('Change you must check', _psbtBtc(s.changeUnverified) + sats(s.changeUnverified), 'psbt-sum-warn');
     html += '</div>';
 
@@ -23687,7 +23750,7 @@ function _psbtSavedWalletBannerHtml(auditResult) {
     }
     if (!sw.count) {
         if (_psbtHwMode) return '';   // temporary session: there is no vault to save wallets in
-        return '<div class="psbt-alert info">No saved wallets yet. Save your wallet in the <strong>Output Descriptor</strong> tool, and SafeKeep will show which of your wallets each transaction spends from and confirm that its change comes back to you.</div>';
+        return '<div class="psbt-quiet-note">Tip: save your wallet in the <strong>Output Descriptor</strong> tool, and SafeKeep will show which of your wallets each transaction spends from.</div>';
     }
     const total = sw.inputs.length;
     const counts = new Map();
@@ -23730,12 +23793,8 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     // destination verification checkbox. Once all destinations
     // are confirmed, _psbtOnVerifyToggle hides this banner to
     // reduce alert fatigue.
-    outputsHtml += `
-        <div class="psbt-trust-banner" id="psbt-trust-banner" role="alert">
-            <span class="psbt-trust-banner__body">
-                Always cross-reference every destination address before signing.
-            </span>
-        </div>`;
+    // (The "Always cross-reference every destination address" banner that
+    // used to open the review is gone: each destination's checkbox says it.)
 
     // ---- SAVED WALLETS: which of your wallets this spends from ----
     outputsHtml += _psbtSavedWalletBannerHtml(auditResult);
@@ -23745,7 +23804,7 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     if (tx) {
         try {
             summary = _psbtTxSummary(tx, auditResult);
-            outputsHtml += _psbtSummaryHtml(summary);
+            outputsHtml += _psbtSummaryHtml(summary, auditResult.feeRate);
         } catch (e) {
             console.warn('[PSBT] Summary failed:', e);
             summary = null;
@@ -23832,18 +23891,17 @@ function _psbtBuildReviewHtml(tx, auditResult) {
                                 <span class="psbt-verify-card__checksum">${checksum}</span>
                             </div>
                             <div class="psbt-verify-card__stat">
-                                <span class="psbt-verify-card__stat-label">Amount (BTC)</span>
-                                <span class="psbt-verify-card__stat-value">${btcAmt} BTC</span>
-                            </div>
-                            <div class="psbt-verify-card__stat">
-                                <span class="psbt-verify-card__stat-label">Amount (sats)</span>
-                                <span class="psbt-verify-card__stat-value">${sats} sats</span>
+                                <span class="psbt-verify-card__stat-label">Amount</span>
+                                <span class="psbt-verify-card__stat-value">${btcAmt} BTC <span class="psbt-verify-card__sats">&middot; ${sats} sats</span></span>
                             </div>
                         </div>
+                    </div>
+                    <details class="psbt-verify-card__qrbox">
+                        <summary>Show this address as a QR code</summary>
                         <div class="psbt-verify-card__qr">
                             <canvas id="${qrId}" width="160" height="160"></canvas>
                         </div>
-                    </div>
+                    </details>
                     <div class="psbt-compare">
                         <div class="psbt-compare__label">Compare with the address the recipient gave you</div>
                         <div class="psbt-compare__row">
@@ -23875,10 +23933,14 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     // CHANGE OUTPUTS — clearly labeled, no checkbox required
     // ======================================================
     const anyChange = verifiedChange.length + unverifiedChange.length;
-    if (anyChange > 0) {
+    // Verified change is routine: one line each, details on demand. Change
+    // that couldn't be verified stays fully open below, with its heading.
+    if (unverifiedChange.length > 0) {
         outputsHtml += `<div style="font-size: 0.75rem; font-weight: 800; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin: 1rem 0 0.5rem;">
             Returning to Your Vault (Change)
         </div>`;
+    } else if (anyChange > 0) {
+        outputsHtml += `<div style="margin-top: 1rem;"></div>`;
     }
 
     verifiedChange.forEach(out => {
@@ -23886,16 +23948,16 @@ function _psbtBuildReviewHtml(tx, auditResult) {
         const btcAmt = (Number(out.amount) / 1e8).toFixed(8);
         const addr = _psbtEscape(out.address || '');
         outputsHtml += `
-            <div class="psbt-change-card">
-                <div class="psbt-change-card__label">
-                    CHANGE &mdash; RETURNING TO YOUR VAULT
+            <details class="psbt-change-card psbt-change-card--line">
+                <summary class="psbt-change-card__label">
                     <span class="tag">&#10003; VERIFIED</span>
-                </div>
-                <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text);">${addr}</div>
+                    Change: ${btcAmt} BTC back to your wallet${out.savedWallet ? ` (“${_psbtEscape(out.savedWallet.name)}”)` : ''}
+                </summary>
+                <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text); margin-top: 0.4rem;">${addr}</div>
                 <div style="font-family: var(--skb-mono); font-size: 0.8125rem; font-weight: 700; color: var(--skb-text); margin-top: 0.25rem;">${sats} sats (${btcAmt} BTC)</div>
                 <div style="font-size: 0.6875rem; color: var(--skb-text-dim); margin-top: 0.2rem; font-family: var(--skb-mono);">${_psbtEscape(out.derivPath || '')}</div>
                 ${out.savedWallet ? `<div class="psbt-own-note">Saved wallet <strong>“${_psbtEscape(out.savedWallet.name)}”</strong>, ${out.savedWallet.chain === 1 ? 'change' : 'receive'} address #${out.savedWallet.child}</div>` : ''}
-            </div>`;
+            </details>`;
     });
 
     if (unverifiedChange.length > 0) {
@@ -23952,10 +24014,13 @@ function _psbtBuildReviewHtml(tx, auditResult) {
 
     // ---- FEE ----
     let feeHtml = '';
+    // Routine details (fee rate, lock time, replace-by-fee) go under one
+    // "Details" line; warnings stay outside it, and anything unusual opens it.
+    let feeRowsHtml = '';
     if (auditResult.fee !== null) {
         const feeSats = Number(auditResult.fee).toLocaleString();
         const feeBtc = (Number(auditResult.fee) / 1e8).toFixed(8);
-        feeHtml = `
+        feeRowsHtml = `
             <div class="psbt-review-row">
                 <span class="psbt-review-label">Mining Fee</span>
                 <span class="psbt-review-value primary">${feeSats} sats (${feeBtc} BTC)</span>
@@ -23980,7 +24045,14 @@ function _psbtBuildReviewHtml(tx, auditResult) {
             ? `<div class="psbt-alert error"><strong>&#9888; Fee unknown, and the PSBT doesn&rsquo;t add up:</strong> the previous transaction included for input ${mism.join(', ')} is not the one it spends. Don&rsquo;t sign: create the transaction again in your wallet.</div>`
             : `<div class="psbt-alert warning">Cannot calculate the fee: the PSBT doesn&rsquo;t include the amount of every input it spends.</div>`;
     }
-    if (summary) feeHtml += _psbtLockRowsHtml(summary);
+    if (summary) {
+        const lt = summary.lockTime;
+        const unusual = (lt.kind !== 'none' && !lt.ignored) || summary.inputs.some(x => x.relLock);
+        feeHtml += '<details class="psbt-details"' + (unusual ? ' open' : '') + '><summary>Details: fee rate, lock time, replace-by-fee</summary>' +
+            feeRowsHtml + _psbtLockRowsHtml(summary) + '</details>';
+    } else {
+        feeHtml = feeRowsHtml + feeHtml;   // no summary to show the fee in: keep it here
+    }
 
     // ---- AUDIT SUMMARY ----
     const totalOuts = auditResult.outputs.length;
@@ -23997,7 +24069,8 @@ function _psbtBuildReviewHtml(tx, auditResult) {
     if (nHijack > 0) summaryHtml += `, <span style="color: var(--skb-danger); font-weight: 700;">${nHijack} HIJACKED</span>`;
     summaryHtml += `</div>`;
 
-    outputsHtml += summaryHtml;
+    // The counts are only worth a line when something isn't routine.
+    if (nUnverified > 0 || nHijack > 0) outputsHtml += summaryHtml;
 
     // Also return the destination list so the caller can render QR codes
     // and reset the verification gate state.
@@ -25600,6 +25673,10 @@ async function _psbtRenderFingerprintMatch() {
     });
     html += '</div>';
 
+    // Another seed / passphrase, and Force Sign, matter only without a match:
+    // then open them (never close what the person opened).
+    const _more = document.getElementById('psbt-key-more'), _adv = document.getElementById('psbt-advanced');
+    if (!hasExactMatch && !hasWildcard) { if (_more) _more.open = true; if (_adv) _adv.open = true; }
     if (hasExactMatch) {
         html += `<div class="psbt-alert success">Your seed fingerprint matches this PSBT. Ready to sign.</div>`;
     } else if (hasWildcard) {
@@ -25774,6 +25851,9 @@ async function psbtDoSign() {
             const session = window.SeedSession?.get();
             if (!session || !session.mnemonic) throw new Error('No vault seed loaded. Did you create or restore a seed?');
             mnemonic = session.mnemonic;
+        } else if (_psbtKeySource === 'seedvault') {
+            if (!_psbtCosignVaultSeed || !_psbtCosignVaultSeed.mnemonic) throw new Error('No Seed Vault seed chosen.');
+            mnemonic = _psbtCosignVaultSeed.mnemonic;
         } else {
             mnemonic = document.getElementById('psbt-temp-seed-input').value.trim();
             if (!mnemonic) throw new Error('Please enter your temporary seed words.');
@@ -25782,7 +25862,9 @@ async function psbtDoSign() {
             _psbtTempSeed = mnemonic;
         }
 
-        const passphrase = document.getElementById('psbt-passphrase').value || '';
+        // A Seed Vault seed signs without a passphrase: its fingerprint, the one
+        // matched to this transaction's key, is the seed's own.
+        const passphrase = _psbtKeySource === 'seedvault' ? '' : (document.getElementById('psbt-passphrase').value || '');
 
         // Derive master key (passphrase IS included — this is critical for fingerprint match)
         let seed;
@@ -26663,6 +26745,21 @@ function _psbtWipeTempSeed() {
 
 // ---- EXPORT ----
 
+/** Scroll the PSBT Signer back to its top (the step bar, status and co-signing card). */
+function _psbtScrollToTop() {
+    const top = document.getElementById('state-psbt-signer');
+    if (!top) return;
+    // The Signer is a panel that scrolls by itself (overflow: auto, one
+    // screen high). Scroll it, and anything around it that scrolled, back to
+    // the top. (Not scrollIntoView: on this panel it scrolls the panel's own
+    // contents instead.)
+    for (let el = top; el; el = el.parentElement) {
+        if (el.scrollTop > 0) {
+            try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { el.scrollTop = 0; }
+        }
+    }
+}
+
 function _psbtShowExport(sigsAdded, isFinalized) {
     document.getElementById('psbt-phase-review').style.display = 'none';
     document.getElementById('psbt-phase-export').style.display = 'block';
@@ -26671,11 +26768,17 @@ function _psbtShowExport(sigsAdded, isFinalized) {
     // Status message
     const statusEl = document.getElementById('psbt-export-status');
     if (isFinalized && _psbtRawTxHex) {
-        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Added ${sigsAdded} signature(s). Raw transaction extracted — ready to broadcast directly to the Bitcoin network.</div>`;
+        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Fully signed, ready to broadcast directly to the Bitcoin network.</div>`;
     } else if (isFinalized) {
-        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Added ${sigsAdded} signature(s). Ready to broadcast from an online device.</div>`;
+        statusEl.innerHTML = `<div class="psbt-alert success"><strong>Transaction finalized!</strong> Fully signed, ready to broadcast from an online device.</div>`;
     } else {
-        statusEl.innerHTML = `<div class="psbt-alert info"><strong>${sigsAdded} signature(s) added.</strong> This PSBT still needs more signatures before it can be broadcast. Pass it to the next signer.</div>`;
+        // sigsAdded counts one signature per input; say what it means for the
+        // person (signers, not inputs). The co-signing card below has the count.
+        const _st = _psbtSigningStatus(_psbtSignedBytes);
+        const _need = _st && !_st.single ? Math.max(0, _st.required - _st.signed) : null;
+        statusEl.innerHTML = `<div class="psbt-alert info"><strong>Your signature is added.</strong> ` +
+            (_need ? (_need === 1 ? 'One more signature is needed' : _need + ' more signatures are needed') + ' before it can be broadcast.'
+                   : 'It still needs more signatures before it can be broadcast. Pass it to the next signer.') + `</div>`;
     }
 
     // Show or hide the raw tx card
@@ -26714,6 +26817,16 @@ function _psbtShowExport(sigsAdded, isFinalized) {
 
     // Multisig co-signing card (Coldcard / another seed)
     _psbtUpdateCosignCard();
+    // Where to look next. More signatures needed (a multisig transaction
+    // partway through): the top, with the signature count and the next
+    // signer's buttons (Coldcard, Trezor, Seed Vault seeds), and the QR code
+    // must not pull the page down to itself. Fully signed: the QR code, which
+    // the app scrolls to as for any QR code (skui_onQrDrawn).
+    const _st = _psbtSigningStatus(_psbtSignedBytes);
+    const _moreNeeded = !!(_st && !_st.complete);
+    const _qr = document.getElementById('psbt-qr-canvas');
+    if (_qr) _qr.dataset.skuiNoReveal = _moreNeeded ? '1' : '';
+    if (_moreNeeded) _psbtScrollToTop();
 }
 
 // ===========================================================================
@@ -27001,6 +27114,14 @@ async function _psbtUpdateCosignCard() {
     try { pairing = (os && typeof os.coldcardGetPairing === 'function') ? await os.coldcardGetPairing() : null; } catch (_) {}
     try { tzPairing = (os && typeof os.trezorGetPairing === 'function') ? await os.trezorGetPairing() : null; } catch (_) {}
     const vaultFp = _psbtVaultFingerprint();
+    // Seed Vault seeds that are keys of this transaction (by fingerprint,
+    // without a passphrase), so they can sign without leaving this screen.
+    const svByFp = {};
+    try {
+        if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
+            (await os.loadSeedVault() || []).forEach(function (e) { if (e && e.fingerprint) svByFp[e.fingerprint.toUpperCase()] = e.name; });
+        }
+    } catch (_) {}
 
     card.textContent = '';
     card.style.display = '';
@@ -27015,6 +27136,7 @@ async function _psbtUpdateCosignCard() {
         if (pairing && c.fp === pairing.xfp) tags.push('Coldcard (paired)');
         if (tzPairing && c.fp === tzPairing.xfp) tags.push('Trezor (paired)');
         if (vaultFp && c.fp === vaultFp) tags.push('SafeKeep vault');
+        else if (svByFp[c.fp]) tags.push('Seed Vault: ' + svByFp[c.fp]);
         if (tags.length) label += '  · ' + tags.join(' · ');
         list.appendChild(_psbtEl('div', { style: 'color: ' + (c.signed ? 'var(--skb-secondary, #3fb950)' : 'var(--skb-text-muted)') + ';' },
             (c.signed ? '✓ ' : '○ ') + label));
@@ -27028,14 +27150,12 @@ async function _psbtUpdateCosignCard() {
     if (st.complete) {
         if (!_psbtCosignMessage || _psbtCosignMessage.kind !== 'success') {
             card.appendChild(_psbtEl('div', { class: 'psbt-alert success' },
-                'All required signatures are present. Scan the QR code below with Sparrow (or your coordinator) — it will check the signatures and broadcast.'));
+                'All required signatures are present. ' + (_psbtFlash && _psbtFlash.present ? 'Save it to the flash drive, or scan the QR code below with your wallet' : 'Scan the QR code below with Sparrow (or your coordinator)') + ' — it will check the signatures and broadcast.'));
         }
         return;
     }
 
-    const need = st.required - st.signed;
-    card.appendChild(_psbtEl('div', { style: 'font-size: 0.875rem; margin-bottom: 0.6rem;' },
-        need === 1 ? 'One more signature is needed.' : need + ' more signatures are needed.'));
+    // How many more are needed is said once, in the status above this card.
 
     if (_psbtCosignConfirm) {
         const box = _psbtEl('div', { class: 'psbt-alert info', style: 'margin-bottom: 0.6rem;' });
@@ -27091,10 +27211,26 @@ async function _psbtUpdateCosignCard() {
         }, _psbtCosignBusy === 'trezor' ? 'Waiting for Trezor…'
             : (_psbtTzPp.on ? 'Sign with Trezor (passphrase wallet)' : 'Sign with Trezor (' + tzPairing.xfp + ')')));
     }
+    // One button per Seed Vault seed that still has to sign (never the seed in use).
+    st.cosigners.forEach(function (c) {
+        if (c.signed || !svByFp[c.fp] || (vaultFp && c.fp === vaultFp)) return;
+        actions.appendChild(_psbtEl('button', {
+            type: 'button', class: 'skb-btn skb-btn--primary psbt-cosign-sv-btn', 'data-fp': c.fp,
+            onclick: function () { psbtCosignSeedVault(c.fp); }
+        }, _psbtCosignBusy === 'seedvault:' + c.fp ? 'Signing\u2026' : 'Sign with ' + svByFp[c.fp] + ' (' + c.fp + ')'));
+    });
     actions.appendChild(_psbtEl('button', {
         type: 'button', class: 'skb-btn', id: 'psbt-cosign-seed-btn', onclick: psbtCosignAnotherSeed
     }, 'Sign with another seed'));
     card.appendChild(actions);
+    // As the Output Descriptor builder warns: if this vault alone holds enough
+    // of the wallet's keys to spend, the wallet is only as safe as this drive.
+    const heldHere = st.cosigners.filter(function (c) { return (vaultFp && c.fp === vaultFp) || svByFp[c.fp]; }).length;
+    if (!st.single && heldHere >= st.required && Object.keys(svByFp).length) {
+        card.appendChild(_psbtEl('div', { class: 'psbt-alert warning', id: 'psbt-cosign-custody', style: 'margin-top: 0.6rem;' },
+            'This SafeKeep vault holds ' + heldHere + ' of this wallet\u2019s ' + st.cosigners.length + ' keys, and ' + st.required +
+            ' are enough to spend. That\u2019s convenient, but the wallet is then only as safe as this flash drive: keep enough keys only somewhere else (another device, or a Coldcard) that this drive alone can\u2019t spend.'));
+    }
     if (_psbtCosignBusy) actions.querySelectorAll('button').forEach(b => { b.disabled = true; });
     if (tzBlocked) {
         const tb = document.getElementById('psbt-cosign-trezor-btn');
@@ -27150,7 +27286,7 @@ async function psbtCosignColdcard() {
             _psbtSignedBytes = r.psbtBytes;
             _psbtRawTxHex = null;
             _psbtCosignMessage = { kind: 'success', text: after.complete
-                ? 'The Coldcard signed. All required signatures are present — scan the QR code below with Sparrow to broadcast.'
+                ? 'The Coldcard signed. All required signatures are present — ' + _psbtTakeItBack()
                 : 'The Coldcard signed. More signatures are still needed.' };
             const statusEl = document.getElementById('psbt-export-status');
             if (statusEl && after.complete) {
@@ -27166,6 +27302,67 @@ async function psbtCosignColdcard() {
         }
     } else {
         _psbtCosignMessage = { kind: 'error', text: (r && r.error) || 'The Coldcard did not sign.' };
+    }
+    await _psbtUpdateCosignCard();
+}
+
+// The seed used by psbtDoSign for one Seed Vault signature ('seedvault' key source).
+let _psbtCosignVaultSeed = null;   // { mnemonic, name, fp } while signing, else null
+
+/**
+ * Sign the half-signed transaction with a Seed Vault seed, without leaving
+ * the signed screen or changing the seed in use. The transaction is loaded
+ * again and signed by psbtDoSign, so every check runs as for any signature;
+ * the seed's words are never shown, and are dropped right after.
+ */
+async function psbtCosignSeedVault(fp) {
+    if (_psbtCosignBusy || !_psbtSignedBytes) return;
+    const os = window.SafeKeepOS;
+    let entry = null;
+    try { entry = (await os.loadSeedVault() || []).find(function (e) { return e.fingerprint.toUpperCase() === fp; }); } catch (_) {}
+    if (!entry) {
+        _psbtCosignMessage = { kind: 'error', text: 'That seed is no longer in the Seed Vault.' };
+        await _psbtUpdateCosignCard();
+        return;
+    }
+    const before = _psbtSigningStatus(_psbtSignedBytes);
+    const bytes = _psbtSignedBytes, name = _psbtLoadedFilename || 'transaction.psbt', via = _psbtIngestVia;
+    _psbtCosignBusy = 'seedvault:' + fp;
+    _psbtCosignMessage = { kind: 'info', text: 'Signing with ' + entry.name + '\u2026' };
+    await _psbtUpdateCosignCard();
+    _psbtStopQrAnimation();
+    const prevSource = _psbtKeySource;
+    let ok = false;
+    try {
+        _psbtSignedBytes = null;
+        _psbtRawTxHex = null;
+        await _psbtIngestComplete(bytes, name, via);
+        _psbtCosignVaultSeed = { mnemonic: entry.mnemonic, name: entry.name, fp: fp };
+        _psbtKeySource = 'seedvault';
+        _psbtCosignBusy = false;
+        await psbtDoSign();
+        const after = _psbtSigningStatus(_psbtSignedBytes);
+        // The last signature makes the signer finalize the transaction, which
+        // then no longer lists signatures (no status): that's success too.
+        const finalized = !after && !!_psbtSignedBytes && !!_psbtRawTxHex;
+        ok = finalized || !!(after && before && after.signed > before.signed);
+        if (finalized) {
+            const statusEl = document.getElementById('psbt-export-status');
+            if (statusEl) statusEl.insertBefore(_psbtEl('div', { class: 'psbt-alert success', id: 'psbt-sv-signed-note' },
+                entry.name + '\u2019s seed signed: all required signatures are present. ' + _psbtTakeItBack().replace(/^./, function (c) { return c.toUpperCase(); })), statusEl.firstChild);
+        } else if (ok) {
+            _psbtCosignMessage = { kind: 'success', text: entry.name + '\u2019s seed signed. ' +
+                (after.complete ? 'All required signatures are present \u2014 ' + _psbtTakeItBack() : 'More signatures are still needed.') };
+        }
+    } finally {
+        _psbtCosignVaultSeed = null;
+        entry = null;
+        _psbtKeySource = prevSource;
+        _psbtCosignBusy = false;
+    }
+    if (!ok && _psbtSignedBytes) {
+        // psbtDoSign ran but added nothing (an error there is shown on its own).
+        _psbtCosignMessage = { kind: 'error', text: 'That seed added no signature: it may not be one of this transaction\u2019s keys. Nothing else changed.' };
     }
     await _psbtUpdateCosignCard();
 }
@@ -28789,7 +28986,7 @@ async function psbtCosignTrezor() {
             _psbtRawTxHex = null;
             const ppNote = r.passphraseXfp ? ' (its passphrase wallet ' + r.passphraseXfp + ')' : '';
             _psbtCosignMessage = { kind: 'success', text: after.complete
-                ? 'The Trezor signed' + ppNote + '. All required signatures are present — scan the QR code below with Sparrow to broadcast.'
+                ? 'The Trezor signed' + ppNote + '. All required signatures are present — ' + _psbtTakeItBack()
                 : 'The Trezor signed' + ppNote + '. More signatures are still needed.' };
             _psbtTzPpReset();   // forget the passphrase once it has signed
             const statusEl = document.getElementById('psbt-export-status');
@@ -29030,6 +29227,162 @@ function _psbtRenderWalletRow() {
     steps.innerHTML = _PSBT_WALLETS[w].steps + _psbtEscape(extra);
 }
 
+// ---- The flash drive (SIGNING_DRIVE_DESIGN.md) ----
+// Any FAT32/exFAT flash drive plugged in while SafeKeep runs: pick a
+// transaction on it here, and/or save the signed one back to it. The two
+// directions are independent of each other and of QR codes.
+var _psbtFlash = { present: false, files: [] };
+var _psbtFlashBusy = false;
+var _psbtFlashSaved = null;   // { name } after a save this session, until the next PSBT
+
+function _psbtFlashAvailable() {
+    // Normal boots and Temporary Sessions alike (the flash drive never touches the vault).
+    return window.location.protocol === 'file:'
+        && !!(window.SafeKeepOS && typeof window.SafeKeepOS.getFlashDrive === 'function');
+}
+// After the last signature: where to take it, by QR code and, with a flash drive in, by file.
+function _psbtTakeItBack() {
+    return _psbtFlash && _psbtFlash.present
+        ? 'scan the QR code below with your wallet, or save it to the flash drive, to broadcast.'
+        : 'scan the QR code below with Sparrow to broadcast.';
+}
+function _psbtFlashSize(n) { return n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' bytes'; }
+
+function _psbtRenderFlashIn() {
+    var el = document.getElementById('psbt-flash-in');
+    if (!el) return;
+    if (!_psbtFlashAvailable()) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    var f = _psbtFlash;
+    if (!f.present) {
+        if (f.unusable) {
+            var KIND = { apfs: 'APFS', hfsplus: 'Mac OS Extended', ntfs: 'NTFS', ext4: 'Linux (ext4)', ext3: 'Linux (ext3)', btrfs: 'Btrfs', unformatted: 'nothing SafeKeep recognizes' };
+            el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-warning, #f7931a);">A flash drive is plugged in, but SafeKeep can\u2019t read it: it\u2019s formatted as ' +
+                _psbtEscape(KIND[f.unusable] || f.unusable) + '. SafeKeep reads ExFAT and MS-DOS (FAT) drives. On a Mac, Disk Utility can format it that way (formatting erases the drive).</div>';
+            return;
+        }
+        el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">Or plug in a flash drive with the transaction saved on it (a .psbt file from your wallet).' +
+            (f.error ? ' ' + _psbtEscape(f.error) : '') + '</div>';
+        return;
+    }
+    var html = '<div class="psbt-card-title" style="margin-bottom: 0.4rem;">Transactions on the flash drive' +
+        (f.label ? ' <span style="font-weight: 400; color: var(--skb-text-muted);">(' + _psbtEscape(f.label) + ')</span>' : '') + '</div>';
+    if (!f.files.length) {
+        html += '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">No transactions at the top of this flash drive. In your wallet, save the transaction there as a .psbt file.</div>';
+    } else {
+        html += '<div style="display: flex; flex-direction: column; gap: 0.35rem;">';
+        f.files.forEach(function (file, i) {
+            var when = new Date(file.mtime * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            html += '<button type="button" class="skb-btn psbt-flash-file" style="text-align: left; display: flex; justify-content: space-between; gap: 1rem;" ' +
+                (_psbtFlashBusy ? 'disabled ' : '') + 'onclick="psbtOpenFromFlash(' + i + ')"><span>' + _psbtEscape(file.name) + '</span>' +
+                '<span style="color: var(--skb-text-muted); font-size: 0.8125rem;">' + _psbtFlashSize(file.size) + ' \u00b7 ' + _psbtEscape(when) + '</span></button>';
+        });
+        html += '</div>';
+    }
+    if (f.others > 0) html += '<div style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Another flash drive is plugged in too; SafeKeep uses one at a time.</div>';
+    el.innerHTML = html;
+}
+
+function _psbtFlashOutStatus(text, kind) {
+    var st = document.getElementById('psbt-flash-out-status');
+    if (!st) return;
+    st.style.display = text ? 'block' : 'none';
+    st.textContent = text || '';
+    st.style.color = kind === 'ok' ? 'var(--skb-success, #4caf50)' : kind === 'error' ? 'var(--skb-danger)' : 'var(--skb-text)';
+}
+
+function _psbtFlashOutName() {
+    var fromFile = _psbtIngestVia === 'flash' || _psbtIngestVia === 'file' || _psbtIngestVia === 'courier';
+    return fromFile ? (_psbtLoadedFilename || '') : '';
+}
+
+function _psbtRenderFlashOut() {
+    var box = document.getElementById('psbt-flash-out');
+    if (!box) return;
+    var show = _psbtFlashAvailable() && !!_psbtSignedBytes && (_psbtFlash.present || !!_psbtFlashSaved || _psbtFlashBusy);
+    box.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    var btn = document.getElementById('psbt-flash-save-btn');
+    if (btn) { btn.disabled = _psbtFlashBusy || !_psbtFlash.present; btn.style.display = _psbtFlash.present || _psbtFlashBusy ? '' : 'none'; }
+    var hint = document.getElementById('psbt-flash-out-hint');
+    if (hint) {
+        var stem = (_psbtStripExt(_psbtFlashOutName()) || 'transaction').replace(/-signed(-\d+)?$/, '');
+        hint.textContent = _psbtFlash.present
+            ? 'Saves ' + stem + '-signed.psbt on the flash drive, then ejects it. Or use the QR code below.'
+            : '';
+    }
+}
+
+/** Read the flash drive's list (from the OS) and redraw both flash drive areas. */
+async function psbtFlashRefresh() {
+    if (!_psbtFlashAvailable()) return;
+    try {
+        var d = await window.SafeKeepOS.getFlashDrive();
+        _psbtFlash = d && d.present ? d : { present: false, files: [], error: d && d.error, unusable: d && d.unusable };
+    } catch (_) { _psbtFlash = { present: false, files: [] }; }
+    _psbtRenderFlashIn();
+    _psbtRenderFlashOut();
+}
+
+/** Pick a transaction file on the flash drive: read it into memory and load it like a scanned one. */
+async function psbtOpenFromFlash(i) {
+    var file = _psbtFlash.files && _psbtFlash.files[i];
+    if (!file || _psbtFlashBusy) return;
+    _psbtFlashBusy = true;
+    _psbtRenderFlashIn();
+    psbtShowStatus('Reading ' + file.name + ' from the flash drive\u2026', 'info');
+    try {
+        var r = await window.SafeKeepOS.readFromFlashDrive(file.name);
+        if (!r.ok) { psbtShowStatus(r.error, 'error'); return; }
+        var bytes = r.bytes;
+        var magic = bytes.length > 5 && bytes[0] === 0x70 && bytes[1] === 0x73 && bytes[2] === 0x62 && bytes[3] === 0x74 && bytes[4] === 0xff;
+        if (!magic) {
+            // .txn / .txt files hold the PSBT as Base64 or hex text.
+            bytes = _psbtDecodeStaticQr(new TextDecoder().decode(bytes).trim());
+            if (!bytes) { psbtShowStatus(file.name + ' doesn\u2019t hold a transaction SafeKeep can read.', 'error'); return; }
+        }
+        _psbtFlashSaved = null;
+        _psbtFlashOutStatus('', '');
+        await _psbtIngestComplete(bytes, file.name, 'flash');
+        psbtShowStatus('Read ' + file.name + ' from the flash drive. You can unplug it now, or leave it in to save the signed transaction back to it.', 'info');
+    } catch (e) {
+        psbtShowStatus('Reading from the flash drive failed: ' + e.message, 'error');
+    } finally {
+        _psbtFlashBusy = false;
+        _psbtRenderFlashIn();
+    }
+}
+
+/** Save the signed PSBT to the flash drive (a new NAME-signed.psbt), which is then ejected. */
+async function psbtSaveToFlash() {
+    if (_psbtFlashBusy || !_psbtSignedBytes) return;
+    _psbtFlashBusy = true;
+    _psbtRenderFlashOut();
+    _psbtFlashOutStatus('Saving to the flash drive \u2014 don\u2019t unplug it\u2026', '');
+    try {
+        var r = await window.SafeKeepOS.saveToFlashDrive(_psbtFlashOutName(), _psbtSignedBytes);
+        if (r.ok) {
+            _psbtFlashSaved = { name: r.name };
+            _psbtFlashOutStatus('Saved as ' + r.name + '. ' + (r.ejected ? 'You can unplug the flash drive.' : 'Wait a moment before unplugging the flash drive.') +
+                ' In your wallet, open that file to broadcast the transaction.', 'ok');
+        } else {
+            _psbtFlashOutStatus(r.error + ' The transaction is still signed here: save again, or use the QR code.', 'error');
+        }
+    } catch (e) {
+        _psbtFlashOutStatus('Saving didn\u2019t finish: ' + e.message, 'error');
+    } finally {
+        _psbtFlashBusy = false;
+        await psbtFlashRefresh();
+    }
+}
+
+// While the PSBT Signer is on screen, follow the flash drive every 2 s.
+setInterval(function () {
+    var st = document.getElementById('state-psbt-signer');
+    if (!st || st.offsetParent === null || document.hidden || _psbtFlashBusy) return;
+    psbtFlashRefresh();
+}, 2000);
+
 /** The user picked their wallet: remember it, and show that wallet's format. */
 function psbtSetWallet(w) {
     if (!_PSBT_WALLETS[w]) return;
@@ -29044,6 +29397,7 @@ function psbtSetWallet(w) {
 /** The format follows the wallet (or how the PSBT arrived), unless the user picked one in the Format list. */
 function _psbtApplyAutoQrFormat() {
     _psbtRenderWalletRow();
+    try { _psbtRenderFlashOut(); } catch (_) {}
     if (_psbtQrFormatUserChosen) return;
     const big = !!(_psbtSignedBytes && _psbtSignedBytes.length > _PSBT_UR_AUTO_BYTES);
     const fmt = _psbtFormatFor(_psbtWallet());

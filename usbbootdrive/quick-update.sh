@@ -29,7 +29,7 @@
 #     src/dist/*            (boot.html, manifest.json, …)
 #     safekeep-boot.sh, unlock-vault.sh, setup-vault.sh, safekeep-update.py,
 #     safekeep-pwcheck.py + pwcheck-lists.json, safekeep-brightness.sh, safekeep-print.py, change-passphrase.sh,
-#     passphrase-dialogs.sh, safekeep-passphrase.py, safekeep-fido2.py, security-key-dialogs.sh, safekeep-documents.py, safekeep-backup-state.py, grow-transfer.sh,
+#     passphrase-dialogs.sh, safekeep-passphrase.py, safekeep-fido2.py, security-key-dialogs.sh, safekeep-documents.py, safekeep-backup-state.py, safekeep-flash-drive.py, grow-transfer.sh,
 #     manage-security-key.sh, quiet-downloads/
 #     safekeep-session.service, config/99-hide-drives.rules
 #
@@ -181,6 +181,7 @@ install -m 755 safekeep-fido2.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-fi
 install -m 644 security-key-dialogs.sh "$CHROOT_DIR/usr/local/lib/safekeep/security-key-dialogs.sh"
 install -m 755 safekeep-documents.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-documents.py"
 install -m 755 safekeep-backup-state.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-backup-state.py"
+install -m 755 safekeep-flash-drive.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-flash-drive.py"
 install -m 755 grow-transfer.sh "$CHROOT_DIR/usr/local/lib/safekeep/grow-transfer.sh"
 install -d -m 755 "$CHROOT_DIR/usr/local/lib/safekeep/quiet-downloads"
 install -m 644 quiet-downloads/manifest.json quiet-downloads/background.js "$CHROOT_DIR/usr/local/lib/safekeep/quiet-downloads/"

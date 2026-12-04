@@ -1599,6 +1599,70 @@ RELIQUARY_PY
     echo "Coldcard watcher daemon started (PID $COLDCARD_WATCHER_PID)"
 
     # -------------------------------------------------------------------
+    # FLASH DRIVE WATCHER — CARRY TRANSACTIONS ON A SECOND FLASH DRIVE
+    # -------------------------------------------------------------------
+    # SIGNING_DRIVE_DESIGN.md. Every 2 s, if the computer's USB disks
+    # changed, safekeep-flash-drive.py finds a plain FAT32/exFAT flash
+    # drive (never a SafeKeep drive), mounts it read-only and lists its
+    # transactions in /tmp/safekeep-signals/flash-drive.json for the PSBT
+    # Signer; an unplugged drive is unmounted. The app asks for a file, or
+    # to save a signed one, with FLASH_REQUEST.json (data only: an action,
+    # a file name, the signed PSBT); the answer is FLASH_RESULT.json in the
+    # signal folder, acknowledged with FLASH_ACK.json. It never touches the
+    # vault, so it also runs in a Temporary Session (requests then arrive in
+    # the RAM signal folder, Chromium's download folder there). It stops
+    # when the vault is locked (normal boot) or the session ends.
+    FLASH_HELPER="/usr/local/lib/safekeep/safekeep-flash-drive.py"
+    FLASH_STATE="/tmp/safekeep-signals/flash-drive.json"
+    FLASH_REQUEST="$CHROMIUM_DOWNLOAD_DIR/FLASH_REQUEST.json"
+    FLASH_RESULT="/tmp/safekeep-signals/FLASH_RESULT.json"
+    rm -f "$CHROMIUM_DOWNLOAD_DIR"/FLASH_REQUEST*.json "$CHROMIUM_DOWNLOAD_DIR"/FLASH_ACK*.json "$FLASH_RESULT" 2>/dev/null
+    if [ -f "$FLASH_HELPER" ]; then
+        mkdir -p /tmp/safekeep-signals
+        echo '{"present": false}' > "$FLASH_STATE"
+        (
+            FLASH_SEEN=""
+            FLASH_SETTLE=0
+            while [ "$EPHEMERAL_MODE" = "1" ] || mountpoint -q "$VAULT_MOUNT" 2>/dev/null; do
+                # The computer's disks now; a change means a drive came or
+                # went. A new drive's file system can take a few seconds to
+                # be recognized, so look again for 10 s after a change, and
+                # every 30 s anyway.
+                FLASH_NOW="$(ls /sys/block 2>/dev/null | tr '\n' ' ') $(date +%s | awk '{print int($1/30)}')"
+                if [ "$FLASH_NOW" != "$FLASH_SEEN" ]; then
+                    FLASH_SEEN="$FLASH_NOW"
+                    FLASH_SETTLE=5
+                fi
+                if [ "$FLASH_SETTLE" -gt 0 ]; then
+                    FLASH_SETTLE=$((FLASH_SETTLE - 1))
+                    python3 -I "$FLASH_HELPER" scan "$FLASH_STATE" 2>>/tmp/safekeep-flash.log || true
+                fi
+                if [ -f "$FLASH_REQUEST" ]; then
+                    rm -f "$FLASH_RESULT" "$CHROMIUM_DOWNLOAD_DIR"/FLASH_ACK*.json "$CHROMIUM_DOWNLOAD_DIR"/FLASH_REQUEST\ \(*\).json 2>/dev/null
+                    python3 -I "$FLASH_HELPER" request "$FLASH_REQUEST" "$FLASH_RESULT" 2>>/tmp/safekeep-flash.log || true
+                    rm -f "$FLASH_REQUEST"
+                    [ -f "$FLASH_RESULT" ] || echo '{"ok":false,"error":"The flash drive helper stopped unexpectedly."}' > "$FLASH_RESULT"
+                    # After a save the drive is ejected: show it at once.
+                    python3 -I "$FLASH_HELPER" scan "$FLASH_STATE" 2>>/tmp/safekeep-flash.log || true
+                    FLASH_SEEN="$(ls /sys/block 2>/dev/null | tr '\n' ' ') $(date +%s | awk '{print int($1/30)}')"
+                    FLASH_WAIT=0
+                    while [ $FLASH_WAIT -lt 60 ]; do
+                        compgen -G "$CHROMIUM_DOWNLOAD_DIR/FLASH_ACK*.json" > /dev/null && break
+                        [ -f "$FLASH_REQUEST" ] && break
+                        sleep 1
+                        FLASH_WAIT=$((FLASH_WAIT + 1))
+                    done
+                    rm -f "$CHROMIUM_DOWNLOAD_DIR"/FLASH_ACK*.json "$FLASH_RESULT" 2>/dev/null
+                fi
+                sleep 2
+            done
+            umount -l /run/safekeep-flash 2>/dev/null || true
+            echo '{"present": false}' > "$FLASH_STATE"
+        ) &
+        echo "Flash drive watcher started (PID $!)"
+    fi
+
+    # -------------------------------------------------------------------
     # SETTINGS WATCHER — KEEP DEVICE OPTIONS IN THE VAULT
     # -------------------------------------------------------------------
     # The browser profile is in RAM, so Device Options (theme, UI scale,
@@ -2273,7 +2337,7 @@ SSPYEOF
 
                 # Skip known system trigger/result/sentinel files
                 case "$BASENAME" in
-                    master-seed*|RELIQUARY_*|RESTORE_*|DISPLAY_SLEEP_*|BRIGHTNESS_*|PRINT_*|SEED_VAULT*|seed-vault*|SEED_STORAGE*|COLDCARD_*|TREZOR_*|.transfer*|.backups*|.vault-sentinel*) continue ;;
+                    master-seed*|RELIQUARY_*|RESTORE_*|DISPLAY_SLEEP_*|BRIGHTNESS_*|PRINT_*|SEED_VAULT*|seed-vault*|SEED_STORAGE*|COLDCARD_*|TREZOR_*|FLASH_*|.transfer*|.backups*|.vault-sentinel*) continue ;;
                 esac
 
                 # Check if this is a passphrase file (contains "passphrase" key).
@@ -3222,7 +3286,7 @@ import os, re, shutil, stat, sys
 src_root, vault = sys.argv[1], sys.argv[2]
 DIRS = ['codex', 'passphrases', 'twofa', 'settings', 'seeds', 'documents']
 SEEDS_KEEP = {'master-seed.json'}
-REQUEST = re.compile(r'^(WIPE_|RELIQUARY_|RESTORE_|POWER_ACTION|DISPLAY_SLEEP|BRIGHTNESS_|PRINT_|'
+REQUEST = re.compile(r'^(WIPE_|RELIQUARY_|RESTORE_|POWER_ACTION|DISPLAY_SLEEP|BRIGHTNESS_|PRINT_|FLASH_|'
                      r'COLDCARD_|TREZOR_|UPDATE_|SKXFER-|SKDOC-|SAVED_WALLETS|SEED_VAULT|SEED_STORAGE)'
                      r'|\.crdownload$|^Unconfirmed ')
 copied, skipped, failed = 0, [], 0
