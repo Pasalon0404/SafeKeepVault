@@ -16,7 +16,12 @@
  *      Sign).
  *   4. Choosing Temporary Seed opens "another seed" (its word boxes).
  *   5. After the first signature: "Your signature is added. One more
- *      signature is needed" (not "2 signature(s) added" for 2 inputs).
+ *      signature is needed" (not "2 signature(s) added" for 2 inputs), said
+ *      once (not again in the co-signing card).
+ *   6. The Send back step: one "Send it back to your wallet" card; QR code
+ *      settings (format, density, speed) folded below the QR code; files in
+ *      one row ("Or save it as a file"), no "Fallback Export" card; once
+ *      fully signed, the raw transaction folded, and a .txt file in the row.
  *
  * SHOTS=dir saves screenshots there. Needs `npm run build` first and a
  * Chromium-family browser (CHROMIUM_BINARY).
@@ -150,8 +155,51 @@ const st = await page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 1200));
     return document.getElementById('psbt-export-status').textContent.replace(/\s+/g, ' ').trim();
 });
+const sb = await page.evaluate(() => {
+    const ph = document.getElementById('psbt-phase-export');
+    const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const qs = document.getElementById('psbt-qr-settings');
+    const row = document.getElementById('psbt-file-row');
+    const canvas = document.getElementById('psbt-qr-canvas');
+    return {
+        text: ph.textContent.replace(/\s+/g, ' '),
+        cosign: document.getElementById('psbt-cosign-card').textContent.replace(/\s+/g, ' '),
+        settingsFolded: !!qs && !qs.open && qs.contains(document.getElementById('psbt-qr-format')) && qs.contains(document.getElementById('psbt-qr-density')) && qs.contains(document.getElementById('psbt-qr-speed')),
+        settingsBelowQr: !!qs && !!(canvas.compareDocumentPosition(qs) & Node.DOCUMENT_POSITION_FOLLOWING),
+        rowText: row ? row.textContent.replace(/\s+/g, ' ').trim() : '',
+        transferVisible: vis(document.getElementById('psbt-save-transfer-btn')),
+        rawTxHidden: !vis(document.getElementById('psbt-rawtx-card')) && !vis(document.getElementById('psbt-save-rawtx-transfer-btn')),
+        cards: ph.querySelectorAll('.psbt-card').length,
+    };
+});
 if (SHOTS) await page.screenshot({ path: SHOTS + '/signed.png' });
 ck('"Your signature is added. One more signature is needed" (two inputs, one signer)', /Your signature is added\. One more signature is needed before it can be broadcast\./.test(st) && !/2 signature/.test(st), st);
+ck('…said once: the co-signing card doesn\'t repeat it', !/more signature/.test(sb.cosign) && /Signatures: 1 of 2/.test(sb.cosign), sb.cosign);
+
+console.log('6. The Send back step');
+ck('one "Send it back to your wallet" card', /Send it back to your wallet/.test(sb.text));
+ck('format, density and speed folded under "QR code settings", below the QR code', sb.settingsFolded && sb.settingsBelowQr && /QR code settings/.test(sb.text), JSON.stringify(sb));
+ck('files in one row: "Or save it as a file: Transfer Drive"', /^Or save it as a file: Transfer Drive/.test(sb.rowText) && sb.transferVisible, sb.rowText);
+ck('no "Fallback Export" card, no "/media/transfer" or "sneakernet"', !/Fallback Export|\/media\/transfer|sneakernet/i.test(sb.text));
+ck('not finalized yet: no raw transaction', sb.rawTxHidden);
+const half = btc.Transaction.fromPSBT(new Uint8Array(PSBT));
+for (const n of [0, 1]) half.signIdx(leaf(key.B, 0, n).privateKey, n);
+await load({ psbt: Array.from(half.toPSBT()), seed: WORDS.A, fp: fpHex(key.A) });
+const fin = await page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) { const c = document.getElementById('psbt-verify-check-' + i); if (c && !c.checked) c.click(); }
+    await psbtDoSign();
+    await new Promise((r) => setTimeout(r, 1200));
+    const card = document.getElementById('psbt-rawtx-card');
+    const row = document.getElementById('psbt-file-row');
+    return { status: document.getElementById('psbt-export-status').textContent.replace(/\s+/g, ' '),
+             foldShown: card.style.display !== 'none' && card.tagName === 'DETAILS' && !card.open,
+             hex: document.getElementById('psbt-rawtx-hex').value.length,
+             rowText: row.textContent.replace(/\s+/g, ' ').trim() };
+});
+if (SHOTS) await page.screenshot({ path: SHOTS + '/finalized.png' });
+if (SHOTS) { await page.evaluate(() => { const st = document.getElementById('state-psbt-signer'); st.scrollTop = st.scrollHeight; }); await page.waitForTimeout(400); await page.screenshot({ path: SHOTS + '/finalized-lower.png' }); }
+ck('fully signed: the raw transaction is there, folded', /Transaction finalized/.test(fin.status) && fin.foldShown && fin.hex > 100, JSON.stringify(fin));
+ck('…and "Raw transaction (.txt)" joins the file row', /Transfer Drive Raw transaction \(\.txt\)/.test(fin.rowText), fin.rowText);
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();

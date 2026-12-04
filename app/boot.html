@@ -4424,6 +4424,9 @@
     .psbt-details[open] { padding-bottom: 0.5rem; }
     .psbt-fold { border: 1px solid var(--skb-border); margin-top: 1rem; }
     .psbt-fold > .psbt-fold__body { padding: 0 1rem 1rem; }
+    .psbt-fold--tight { margin-top: 0.75rem; }
+    .psbt-file-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .psbt-file-row__label { font-size: 0.8125rem; color: var(--skb-text-muted); }
     .psbt-verify-card__sats { font-weight: 400; color: var(--skb-text-muted); }
     .psbt-verify-card__qrbox { margin: 0.5rem 0; font-size: 0.8125rem; }
     .psbt-verify-card__qrbox > summary { cursor: pointer; color: var(--skb-text-muted); }
@@ -8151,7 +8154,8 @@
                      "Sign with another seed" when signatures are still needed. -->
                 <div class="psbt-card" id="psbt-cosign-card" style="display: none;"></div>
 
-                <div class="psbt-card">
+                <div class="psbt-card" id="psbt-sendback-card">
+                    <div class="psbt-card-title">Send it back to your wallet</div>
                     <!-- Your wallet: picks the QR format that wallet reads (_PSBT_WALLETS).
                          Remembered in Device Options' saved settings (safekeepPsbtWallet). -->
                     <div id="psbt-wallet-row" style="margin-bottom: 0.9rem;">
@@ -8174,9 +8178,36 @@
                         </div>
                         <div id="psbt-flash-out-status" role="status" aria-live="polite" style="font-size: 0.8125rem; margin-top: 0.5rem; line-height: 1.5; display: none;"></div>
                     </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
-                        <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
+                    <!-- Task #92: BlueWallet UR-encoding advisory. The JS renderer
+                         (_psbtRenderQr) flips .style.display to 'block' whenever the
+                         payload length crosses PSBT_QR_ANIM_THRESHOLD and an animated
+                         multi-frame QR has to be drawn. BlueWallet cannot stitch our
+                         legacy animated Base64 chunks (it rejects them with "Invalid
+                         Magic Number") so for animated multisig payloads the user's
+                         only clean path is the plaintext Transfer Drive. -->
+                    <small id="psbt-bluewallet-ur-warning" class="psbt-qr-ur-warning" role="note">
+                        Note: BlueWallet requires UR-encoding for animated multisig QRs. Please save to Transfer Drive.
+                    </small>
+                    <div class="psbt-qr-display" id="psbt-qr-display">
+                        <div class="psbt-qr-resizer" id="psbt-qr-resizer"
+                             title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
+                            <canvas id="psbt-qr-canvas"></canvas>
+                        </div>
+                        <div class="psbt-qr-frame-counter" id="psbt-qr-frame-counter"></div>
+                    </div>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.35rem 0 0.25rem;">
+                        Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
+                    </p>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim);" id="psbt-qr-hint">
+                        Point your coordinator wallet's camera at this QR code to transfer the signed PSBT.
+                    </p>
+                    <!-- QR code settings (Dec 2026): the wallet buttons above set these;
+                         they're folded away for the rare camera that needs them. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-qr-settings">
+                        <summary>QR code settings</summary>
+                        <div class="psbt-fold__body">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
                             <label for="psbt-qr-format" style="font-size: 0.8125rem; color: var(--skb-text-muted); white-space: nowrap;">Format (set by your wallet):</label>
                             <select id="psbt-qr-format" onchange="psbtQrFormatChange(this.value)"
                                 style="font-size: 0.8125rem; padding: 0.25rem 0.5rem; border-radius: var(--skb-radius-sm);
@@ -8193,7 +8224,6 @@
                                 <option value="courier-file">File (Courier)</option>
                             </select>
                         </div>
-                    </div>
                     <!-- Animated-QR playback controls. The two sliders mutate the
                          shared PSBT_QR_CHUNK_SIZE (Density) and PSBT_QR_FRAME_MS
                          (Speed) used by _psbtPaintQr for ALL three format branches
@@ -8243,38 +8273,21 @@
                             Single static frame &mdash; density and speed only apply to animated multi-frame QRs.
                         </div>
                     </div>
-                    <!-- Task #92: BlueWallet UR-encoding advisory. The JS renderer
-                         (_psbtRenderQr) flips .style.display to 'block' whenever the
-                         payload length crosses PSBT_QR_ANIM_THRESHOLD and an animated
-                         multi-frame QR has to be drawn. BlueWallet cannot stitch our
-                         legacy animated Base64 chunks (it rejects them with "Invalid
-                         Magic Number") so for animated multisig payloads the user's
-                         only clean path is the plaintext Transfer Drive. -->
-                    <small id="psbt-bluewallet-ur-warning" class="psbt-qr-ur-warning" role="note">
-                        Note: BlueWallet requires UR-encoding for animated multisig QRs. Please save to Transfer Drive.
-                    </small>
-                    <div class="psbt-qr-display" id="psbt-qr-display">
-                        <div class="psbt-qr-resizer" id="psbt-qr-resizer"
-                             title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
-                            <canvas id="psbt-qr-canvas"></canvas>
                         </div>
-                        <div class="psbt-qr-frame-counter" id="psbt-qr-frame-counter"></div>
+                    </details>
+                    <!-- Files (Dec 2026): one row, instead of a separate "Fallback Export" card. -->
+                    <div class="psbt-file-row" id="psbt-file-row">
+                        <span class="psbt-file-row__label">Or save it as a file:</span>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-transfer-btn" onclick="psbtSaveToTransfer()">Transfer Drive</button>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-rawtx-transfer-btn" onclick="psbtSaveRawTx()" style="display: none;">Raw transaction (.txt)</button>
                     </div>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.35rem 0 0.25rem;">
-                        Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
-                    </p>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim);" id="psbt-qr-hint">
-                        Point your coordinator wallet's camera at this QR code to transfer the signed PSBT.
-                    </p>
-                </div>
-
-                <!-- Raw Transaction Hex (shown only when fully finalized) -->
-                <div class="psbt-card" id="psbt-rawtx-card" style="display: none;">
-                    <div class="psbt-card-title" style="color: var(--skb-secondary);">&#9889; Raw Transaction — Ready to Broadcast</div>
+                    <!-- Raw transaction hex: only when fully signed and finalized; folded. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-rawtx-card" style="display: none;">
+                        <summary>Raw transaction (hex), to broadcast another way</summary>
+                        <div class="psbt-fold__body">
                     <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">
-                        This is the finalized, network-ready transaction in raw hex. Copy this string and paste it into
-                        any Bitcoin node's <code>sendrawtransaction</code> RPC, or use a broadcast service like
-                        mempool.space. <strong>This completely bypasses Electrum's PSBT parser.</strong>
+                        The finalized transaction, ready for the network. Paste it into any Bitcoin node's
+                        <code>sendrawtransaction</code>, or a broadcast page such as mempool.space.
                     </p>
                     <textarea id="psbt-rawtx-hex" readonly
                         style="width: 100%; min-height: 120px; max-height: 300px; resize: vertical;
@@ -8285,22 +8298,11 @@
                     ></textarea>
                     <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; justify-content: center;">
                         <button type="button" class="skb-btn skb-btn--primary" onclick="psbtCopyRawTx()" id="psbt-copy-rawtx-btn">Copy Raw Hex</button>
-                        <button type="button" class="skb-btn btn-secondary" onclick="psbtSaveRawTx()">Export Raw Tx (.txt)</button>
                     </div>
                     <div id="psbt-rawtx-size" style="text-align: center; font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.5rem;"></div>
+                                        </div>
+                    </details>
                 </div>
-
-                <div class="psbt-card">
-                    <div class="psbt-card-title">Fallback Export</div>
-                    <div class="psbt-actions" style="margin-top: 0;">
-                        <button type="button" class="skb-btn skb-btn--primary" id="psbt-save-transfer-btn" onclick="psbtSaveToTransfer()">Save Signed PSBT to Transfer Drive</button>
-                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-rawtx-transfer-btn" onclick="psbtSaveRawTx()" style="display: none;">Export Raw Tx (.txt)</button>
-                    </div>
-                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin-top: 0.5rem;">
-                        Saves to /media/transfer for sneakernet handoff.
-                    </p>
-                </div>
-
                 <div class="psbt-actions">
                     <button type="button" class="skb-btn btn-secondary" onclick="psbtResetToIngest()">Sign Another</button>
                     <button type="button" class="skb-btn" onclick="psbtBackToDashboard()">Done</button>
@@ -27153,9 +27155,7 @@ async function _psbtUpdateCosignCard() {
         return;
     }
 
-    const need = st.required - st.signed;
-    card.appendChild(_psbtEl('div', { style: 'font-size: 0.875rem; margin-bottom: 0.6rem;' },
-        need === 1 ? 'One more signature is needed.' : need + ' more signatures are needed.'));
+    // How many more are needed is said once, in the status above this card.
 
     if (_psbtCosignConfirm) {
         const box = _psbtEl('div', { class: 'psbt-alert info', style: 'margin-bottom: 0.6rem;' });
