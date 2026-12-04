@@ -227,7 +227,7 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
 }
 
 // ---- 7. Chromium policy: Paste without a permission prompt ----
-// The Encrypted Notes Paste button reads the clipboard; without this
+// The Private Notes Paste button reads the clipboard; without this
 // policy Chromium asks for permission every time. Only file:// is allowed.
 {
   const policyIn = (text, endTag) => {

@@ -178,7 +178,7 @@ if [ ! -f "$DATA_MOUNT/$VAULT_FILE" ]; then
 
     # --- Welcome dialog ---
     until zenity --question --title="SafeKeepVault — First Boot Setup" --width=450 \
-        --text="Welcome to SafeKeepVault!\n\nThis one-time setup will:\n\n  1. Choose how your vault unlocks: a Master Passphrase,\n      a security key, or either\n  2. Create an encrypted vault for your seed words, passphrases, encrypted notes and other data\n  3. Unlock the new vault and start SafeKeepVault\n\nNetworks and the computer's own drives are already blocked.\n\nThis takes about 60 seconds. Continue?" \
+        --text="Welcome to SafeKeepVault!\n\nThis one-time setup will:\n\n  1. Choose how your vault unlocks: a Master Passphrase,\n      a security key, or either\n  2. Create an encrypted vault for your seed words, passphrases, private notes and other data\n  3. Unlock the new vault and start SafeKeepVault\n\nNetworks and the computer's own drives are already blocked.\n\nThis takes about 60 seconds. Continue?" \
         --ok-label="Begin Setup" \
         --cancel-label="Cancel"; do
         setup_not_finished

@@ -147,7 +147,7 @@ if (!has7z) {
 {
   const R = app.A.render;
   let h = R('b<x>.7z', { ok: true, seed: true, seedMatch: true, codex: true, codexCount: 3, settings: true });
-  ck('display: opens, same seed, notes count', /opens with that password/.test(h) && /the same seed as the one loaded now/.test(h) && /Encrypted Notes: 3/.test(h) && /Nothing was restored or changed\./.test(h), h);
+  ck('display: opens, same seed, notes count', /opens with that password/.test(h) && /the same seed as the one loaded now/.test(h) && /Private Notes: 3/.test(h) && /Nothing was restored or changed\./.test(h), h);
   ck('display: file name escaped', /b&lt;x&gt;\.7z/.test(h) && !/<x>/.test(h), h);
   h = R('a.7z', { ok: true, seed: true, seedMatch: false });
   ck('display: different seed warned', /a <strong>different<\/strong> seed/.test(h), h);

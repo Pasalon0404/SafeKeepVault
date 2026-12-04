@@ -201,7 +201,7 @@ Minimum version required to store current data is: `+c+`.
             <div class="action-buttons" style="margin-bottom: 0;">
                 <button class="copy-btn" onclick="copyText('xpub-output-val', this)">📋 Copy Xpub</button>
                 <button class="copy-btn qr-btn" id="xpub-qr-btn" onclick="toggleQR('qr-xpub', 'xpub-output-val', this)" disabled>Show Xpub QR</button>
-                <button class="copy-btn" style="color: var(--orange); border-color: var(--orange);" onclick="exportToNote()">📝 Export to Encrypted Note</button>
+                <button class="copy-btn" style="color: var(--orange); border-color: var(--orange);" onclick="exportToNote()">📝 Export to Private Note</button>
             </div>
             <div id="qr-xpub" class="qr-container" tabindex="0" style="margin-top: 10px; margin-bottom: 0;">
                 <div class="qr-code-box"></div>
@@ -405,7 +405,7 @@ window.exportToNote = function() {
     if (passphrase) plainText += `\nPassphrase: ${passphrase}`;
     
     navigator.clipboard.writeText(plainText).then(() => {
-        alert("Data copied to clipboard!\n\nOpening Encrypted Note Tool...");
+        alert("Data copied to clipboard!\n\nOpening Private Notes...");
         window.open('../secure-note/index.html', '_blank');
     }).catch(err => {
         window.open('../secure-note/index.html', '_blank');

@@ -83,6 +83,16 @@ release is made.
     card).
   - Test: `app/test-psbt-review-layout.mjs` (24; `SHOTS=dir` saves
     screenshots).
+- **"Encrypted Notes" is now "Private Notes"** (owner, Dec 4): everything
+  in the vault is encrypted, so the word added nothing, and "Encrypted" is
+  already in "Encrypted Backup". Renamed wherever users read it: the
+  Dashboard tile, the tool's title, the backup and restore item lists,
+  the printed note backup, the Dice and Passphrase tools' "Export to
+  Private Note" buttons, the first-setup welcome text. Internal names are
+  unchanged (`codex`, the `codex/` folder, the backup key `codex`,
+  `state-securenote`), so old backups restore as before. Old release notes
+  and design notes keep the old name. The website needs the same change
+  (prompt for the website session at release).
 - **GitHub access lesson (Dec 4):** setting up another project's session
   limited the Claude GitHub App to that one repository, and pushes here
   failed with 403. Fix: GitHub → Settings → Applications → Installed
@@ -1331,19 +1341,6 @@ twice a year, or sooner for a specific reason (a known hole in how
 Chromium reads images or files, or a bug that affects SafeKeep).
 
 ### Open items / next steps
-
-**Planned (owner, Dec 2): rename "Encrypted Notes" to "Private Notes"** in
-an upcoming release (the owner said "the next next rev"). "Encrypted" is
-already in "Encrypted Backup", and everything in the vault is encrypted,
-so the word adds nothing. Scope: every place users read it: the app
-(`app/boot.html`, about 14 "Encrypted Notes" plus lowercase/singular uses
-such as "encrypted note"; `app/shared/*.js`), the backup item list
-("Encrypted Notes" → "Private Notes"), the Dashboard and Documents texts,
-README, the website (via the website session's prompt) and that release's
-notes. Leave internal names alone (`codex`, `codex/` folder, the backup key
-`codex`, file names), so backups and restores are unchanged. Old release
-notes and design notes keep the old name as history.
-
 
 **Flash drive, still to confirm:** Sparrow's exact menu names for saving
 an unsigned transaction to a file and opening the signed one
