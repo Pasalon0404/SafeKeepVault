@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 4, 2026).**
+> **Start with the "Current state" section below (updated Dec 4, 2026, v1.72).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,13 +9,18 @@
 
 ---
 
-## Current state (Dec 4, 2026) — v1.71, plus #145 on `main`
+## Current state (Dec 4, 2026) — v1.72
 
-### On `main` since v1.71, not yet released (#145, merged Dec 4)
+### v1.72 (Dec 4, 2026)
 
-Merge commit `0cfe9ba`. No version bump. Tested by Dave on his flash drive
-with quick updates from the branch. These need release notes when the next
-release is made.
+**v1.72** (Dec 4, `v1.72 · build 644 · eed488a`): carrying transactions on
+a flash drive, co-signing with a Seed Vault seed, a calmer PSBT Signer
+(#145), and "Encrypted Notes" renamed "Private Notes" (#146); version bump
+#147. Image `0018f3cb…82ce`, app `bc37ed60…24a4`. Full `build.sh --release
+1.72` on the ZBook. Release notes in `release-notes/v1.72.md`. First
+release run on the Node.js 24 actions. This session couldn't edit the
+GitHub release itself (403 "not permitted for this session type"), so Dave
+applies the notes with `gh release edit` from the Mac.
 
 - **Carrying transactions on a second flash drive**
   (`SIGNING_DRIVE_DESIGN.md`). Signing real transactions with Sparrow
@@ -92,7 +97,7 @@ release is made.
   unchanged (`codex`, the `codex/` folder, the backup key `codex`,
   `state-securenote`), so old backups restore as before. Old release notes
   and design notes keep the old name. The website needs the same change
-  (prompt for the website session at release).
+  (prompt for the website session given at the v1.72 release).
 - **GitHub access lesson (Dec 4):** setting up another project's session
   limited the Claude GitHub App to that one repository, and pushes here
   failed with 403. Fix: GitHub → Settings → Applications → Installed
