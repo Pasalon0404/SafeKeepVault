@@ -111,13 +111,14 @@ Size: a 2-of-3 with origins is about 450 characters; its backup is about
 
 ## Compatibility today
 
-- **Liana** writes and reads `.bip138` (its earlier `BEB` format is not
-  compatible).
+- **Liana** uses an earlier version of the scheme (magic `BEB`), which the
+  BIP says is not compatible; moving it to BIP-138 is only planned (an
+  open issue).
 - **Bitcoin Core:** a proof of concept (Sjors/bitcoin #109), not merged.
 - **EntropyLab:** writes and opens BIP-138 for multisig.
 - **Sparrow, Specter, Nunchuk, Electrum:** no support found. Until they add
   it, a SafeKeep backup is opened by SafeKeep (any flash drive holding one
-  of the wallet's seeds), Liana or EntropyLab.
+  of the wallet's seeds) or EntropyLab.
 
 ## Decisions for the owner
 
