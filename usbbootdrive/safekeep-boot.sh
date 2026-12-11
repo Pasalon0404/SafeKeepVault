@@ -1981,6 +1981,64 @@ RIPYEOF
     echo "Receive watcher daemon started (PID $RECEIVE_WATCHER_PID)"
 
     # -------------------------------------------------------------------
+    # SIGNATURE HISTORY WATCHER (NONCE_CHECK_DESIGN.md)
+    # -------------------------------------------------------------------
+    # The PSBT Signer checks that no key reuses a signature nonce, also
+    # across transactions. For that it keeps, per signature it has seen,
+    # three 16-byte tags (of the key, the nonce and the signed message):
+    # never a key, nonce, transaction or amount. The app downloads the whole
+    # list as SIG_HISTORY.json into seeds/. Untrusted data, nothing in it is
+    # run: accepted only as { "sigs": [[tag, tag, tag], ...] }, at most 5000
+    # entries, each tag 32 lowercase hex characters, then written atomically
+    # to $VAULT_MOUNT/settings/signature-history.json (in settings/, so
+    # Encrypted Backup's Application Settings carry it). Normal boots only.
+    SIG_HISTORY_STORED="$VAULT_MOUNT/settings/signature-history.json"
+    rm -f "$CHROMIUM_DOWNLOAD_DIR"/SIG_HISTORY*.json 2>/dev/null
+    (
+        while true; do
+            if compgen -G "$CHROMIUM_DOWNLOAD_DIR/SIG_HISTORY*.json" > /dev/null; then
+                sleep 1
+                mapfile -t SH_FILES < <(ls -t "$CHROMIUM_DOWNLOAD_DIR"/SIG_HISTORY*.json 2>/dev/null)
+                if [ "${#SH_FILES[@]}" -gt 0 ] && [ "$EPHEMERAL_MODE" != "1" ]; then
+                    mkdir -p "$VAULT_MOUNT/settings" && chmod 700 "$VAULT_MOUNT/settings"
+                    if python3 -I - "${SH_FILES[0]}" "$SIG_HISTORY_STORED.tmp" <<'SHPYEOF'
+import json, re, sys
+src, dst = sys.argv[1], sys.argv[2]
+with open(src, 'rb') as f:
+    raw = f.read(1048577)
+if len(raw) > 1048576:
+    sys.exit('file too large')
+data = json.loads(raw.decode('utf-8'))
+sigs = data.get('sigs') if isinstance(data, dict) else None
+if not isinstance(sigs, list) or len(sigs) > 5000:
+    sys.exit('no valid list')
+tag = re.compile(r'[0-9a-f]{32}')
+out = []
+for x in sigs:
+    if not isinstance(x, list) or len(x) != 3 or not all(isinstance(t, str) and tag.fullmatch(t) for t in x):
+        sys.exit('bad entry')
+    out.append(x)
+with open(dst, 'w', encoding='utf-8') as f:
+    json.dump({'version': 1, 'sigs': out}, f)
+SHPYEOF
+                    then
+                        chmod 600 "$SIG_HISTORY_STORED.tmp" 2>/dev/null
+                        mv -f "$SIG_HISTORY_STORED.tmp" "$SIG_HISTORY_STORED" && sync
+                        echo "Signature History Watcher: stored in vault"
+                    else
+                        rm -f "$SIG_HISTORY_STORED.tmp" 2>/dev/null
+                        echo "Signature History Watcher: rejected an invalid file"
+                    fi
+                fi
+                rm -f "${SH_FILES[@]}" 2>/dev/null
+            fi
+            sleep 1
+        done
+    ) &
+    SIG_HISTORY_WATCHER_PID=$!
+    echo "Signature history watcher daemon started (PID $SIG_HISTORY_WATCHER_PID)"
+
+    # -------------------------------------------------------------------
     # SEED STORAGE WATCHER — A VAULT THAT DOESN'T KEEP THE SEED
     # -------------------------------------------------------------------
     # Device Options → Seed storage can turn off keeping the master seed on

@@ -84,6 +84,11 @@ def files_of(vault, key):
         for n in names:
             if n.endswith('.restoring'):
                 continue
+            # The PSBT Signer's signature history changes with every
+            # transaction loaded; backups carry it, but it isn't worth a
+            # "changed since your last backup" (NONCE_CHECK_DESIGN.md).
+            if key == 'settings' and root == top and n == 'signature-history.json':
+                continue
             p = os.path.join(root, n)
             try:
                 st = os.lstat(p)

@@ -3003,6 +3003,44 @@ const SafeKeepOS = (() => {
     return { saved: false, error: 'The vault didn’t confirm the address position.' };
   }
 
+  // ---- Signature history (NONCE_CHECK_DESIGN.md): per signature the PSBT
+  // Signer has seen, three 16-byte tags (key, nonce, message), so a nonce
+  // reused across transactions is caught. Stored by the Signature History
+  // Watcher in settings/signature-history.json.
+  const SIG_HISTORY_URL = `file://${VAULT_ROOT}/settings/signature-history.json`;
+  const SIG_TAG_RE = /^[0-9a-f]{32}$/;
+  const SIG_HISTORY_MAX = 5000;
+  let _sigHistoryMem = [];
+  function _cleanSigHistory(list) {
+    if (!Array.isArray(list) || list.length > SIG_HISTORY_MAX) return null;
+    for (const x of list) {
+      if (!Array.isArray(x) || x.length !== 3 || !x.every((t) => typeof t === 'string' && SIG_TAG_RE.test(t))) return null;
+    }
+    return list.map((x) => x.slice());
+  }
+  /** [[keyTag, nonceTag, msgTag], ...] ([] if none yet). Memory only in a Temporary Session. */
+  async function loadSignatureHistory() {
+    if (!isBootDrive() || _ccTemporarySession()) return _sigHistoryMem.map((x) => x.slice());
+    try {
+      const resp = await fetch(SIG_HISTORY_URL, { cache: 'no-store' });
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      return _cleanSigHistory(data && data.sigs) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+  /** Store the whole list (the newest SIG_HISTORY_MAX). */
+  async function saveSignatureHistory(list) {
+    const clean = _cleanSigHistory(list);
+    if (!clean) return { saved: false, error: 'Invalid signature history.' };
+    _sigHistoryMem = clean;
+    if (!isBootDrive() || _ccTemporarySession()) return { saved: true, memoryOnly: true };
+    if (!(await _isVaultMounted())) return { saved: false, error: 'The encrypted vault is not mounted.' };
+    if (!_silentDownload('SIG_HISTORY.json', JSON.stringify({ version: 1, sigs: clean }))) return { saved: false, error: 'The save was blocked.' };
+    return { saved: true };
+  }
+
   const DISPLAY_SLEEP_TRIGGER_FILE = 'DISPLAY_SLEEP_TRIGGER.json';
 
   /**
@@ -3927,6 +3965,8 @@ const SafeKeepOS = (() => {
     saveToFlashDrive,
     loadReceiveIndex,
     saveReceiveIndex,
+    loadSignatureHistory,
+    saveSignatureHistory,
     saveSavedWallets,
 
     coldcardGetPairing,

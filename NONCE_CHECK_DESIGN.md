@@ -1,8 +1,24 @@
 # Design note: checking signatures and their nonces in the PSBT Signer
 
-Status: **proposed** (Dec 11, 2026). Nothing built yet. Prompted by the
+Status: **built** (Dec 11, 2026), on the branch; not yet tried on hardware.
+The owner took every proposal under "Decisions" (decision 5, checking a
+raw transaction without signing, is left for later). Prompted by the
 Ledger Taproot flaw (Galaxy Research, Dec 11) and EntropyLab's "Nonce
 Inspector".
+
+Built as designed, except:
+- the history lives in `settings/signature-history.json`, so Encrypted
+  Backup's **Application Settings** carries it, rather than as its own
+  backup item. It isn't counted as a "change since your last backup"
+  (`safekeep-backup-state.py` skips it), since it changes with every
+  transaction loaded;
+- tags are 16 bytes (32 hex characters) of a BIP-340-style tagged hash
+  (`SafeKeep/sig-key`, `SafeKeep/sig-nonce`, `SafeKeep/sig-msg`); at most
+  5000 entries, the oldest dropped first;
+- code: `_psbtCheckSignatures`, `_psbtShowSigCheck` in `app/boot.html`;
+  `loadSignatureHistory` / `saveSignatureHistory` in `app/shared/boot.js`;
+  the Signature History Watcher in `safekeep-boot.sh` (validates the file,
+  normal boots only); test `app/test-psbt-nonce-check.mjs` (21 checks).
 
 ## The idea
 
