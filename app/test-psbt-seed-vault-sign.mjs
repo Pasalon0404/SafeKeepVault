@@ -13,6 +13,9 @@
  *      keys to spend (A in use + B in the Seed Vault), not otherwise.
  *   4. A Seed Vault entry whose words don't match the fingerprint signs
  *      nothing and says so.
+ *   6. The transaction comes back already signed by the vault seed (A),
+ *      e.g. from Sparrow for the next signature: Sign goes to the signed
+ *      screen with "Sign with Mom", not to a "no new signatures" dead end.
  *
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-psbt-seed-vault-sign.mjs
@@ -162,6 +165,31 @@ ck('more signatures needed: at the top of the Signer (the next signer\'s buttons
 sc = await opened(FULL);
 ck('fully signed: the QR code is brought into view instead, ready to scan',
     sc.qrTop >= 0 && sc.qrBottom <= sc.vh, JSON.stringify(sc));
+
+console.log('6. Back from the wallet, already signed by the vault seed');
+const back = await page.evaluate(async (o) => {
+    window.SafeKeepOS.loadSeedVault = async () => [{ name: 'Mom', mnemonic: o.wordsB, fingerprint: o.fpB, added: '' }];
+    window._psbtVaultFingerprint = () => o.fpA;
+    window.SeedSession.set({ mnemonic: o.wordsA, fingerprint: o.fpA, wordCount: 12 });
+    showState('state-psbt-signer');
+    document.getElementById('psbt-phase-export').style.display = 'none';
+    if (_psbtKeySource !== 'vault') psbtSetKeySource('vault');
+    await _psbtIngestComplete(new Uint8Array(o.half), 'from-sparrow.psbt', 'qr');
+    await new Promise((r) => setTimeout(r, 1500));
+    for (let i = 0; i < 4; i++) { const c = document.getElementById('psbt-verify-check-' + i); if (c && !c.checked) c.click(); }
+    await psbtDoSign();
+    await new Promise((r) => setTimeout(r, 1500));
+    const card = document.getElementById('psbt-cosign-card');
+    return { exportShown: document.getElementById('psbt-phase-export').style.display !== 'none',
+             status: document.getElementById('psbt-export-status').textContent.replace(/\s+/g, ' '),
+             err: (document.getElementById('psbt-status') || { textContent: '' }).textContent,
+             buttons: [...card.querySelectorAll('.psbt-cosign-sv-btn')].map((b) => b.textContent) };
+}, { half: HALF, wordsA: WORDS.A, wordsB: WORDS.B, fpA: FP.A, fpB: FP.B });
+ck('Sign goes to the signed screen, not "No new signatures added"', back.exportShown && !/No new signatures added/.test(back.err), JSON.stringify(back));
+ck('it says this seed already signed (1 of 2), and what to do next', /This seed has already signed this transaction \(1 of 2 signatures\)\. Add the next signature below, with a Seed Vault seed/.test(back.status), back.status);
+ck('…and offers "Sign with Mom"', back.buttons.length === 1 && back.buttons[0] === 'Sign with Mom (' + FP.B + ')', JSON.stringify(back.buttons));
+const done = await page.evaluate(async (fpB) => { await psbtCosignSeedVault(fpB); return { raw: !!_psbtRawTxHex, status: document.getElementById('psbt-export-status').textContent.replace(/\s+/g, ' ') }; }, FP.B);
+ck('Sign with Mom: 2 of 2, finalized', done.raw && /Transaction finalized/.test(done.status), JSON.stringify(done));
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();

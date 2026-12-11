@@ -26309,6 +26309,29 @@ async function psbtDoSign() {
                 // -------- BRANCH 7: NO DERIVATION DATA --------
                 hint = ' No derivation entries found or all paths failed. Check console for [PSBT] logs.';
             }
+            // Multisig, and this seed has already signed it (it came back from
+            // the coordinator for the next signature): go to the signed screen,
+            // where the co-signing card offers the next signer (a Seed Vault
+            // seed, the Coldcard, the Trezor), instead of a dead end.
+            if (signIdxCalls > 0 && initialSigs > 0 && hasMultisigInput) {
+                if (typeof seed !== 'undefined' && seed instanceof Uint8Array) seed.fill(0);
+                if (_psbtKeySource === 'temp') _psbtWipeTempSeed();
+                _psbtSignedBytes = _psbtLoadedBytes;
+                _psbtRawTxHex = null;
+                _psbtCosignMessage = null;
+                _psbtShowExport(0, false);
+                const st = _psbtSigningStatus(_psbtSignedBytes);
+                const statusEl = document.getElementById('psbt-export-status');
+                if (statusEl) {
+                    statusEl.textContent = '';
+                    statusEl.appendChild(_psbtEl('div', { class: 'psbt-alert info' },
+                        'This seed has already signed this transaction' +
+                        (st && !st.single ? ' (' + Math.min(st.signed, st.required) + ' of ' + st.required + ' signatures)' : '') +
+                        '. Add the next signature below, with a Seed Vault seed, the Coldcard or the Trezor, ' +
+                        'or send it back to your wallet for the next signer.'));
+                }
+                return;
+            }
             // Always surface a clean alert as well (not just throw) so the
             // "dead button" feel is replaced with explicit feedback.
             try { console.error('[PSBT] SIGN FAILED: ' + errPrefix + hint); } catch (e) {}
