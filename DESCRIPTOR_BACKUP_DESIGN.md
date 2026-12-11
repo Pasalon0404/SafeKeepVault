@@ -1,7 +1,21 @@
 # Design note: encrypted backups of a wallet's descriptor (BIP-138)
 
-Status: **proposed** (Dec 11, 2026). Nothing built yet. Follows the review
-of EntropyLab (idea 3), which already ships it.
+Status: **built** (Dec 11, 2026), on the branch; not yet tried on hardware.
+The owner took every proposal under "Decisions". Follows the review of
+EntropyLab (idea 3), which already ships it.
+
+Built as designed, except:
+- **no flash drive yet** (save or open): the flash drive helper writes
+  only `NAME-signed.psbt` and lists only transaction files. The Transfer
+  Drive, the QR code and print cover it for now; adding `.bip138` to the
+  helper is a small follow-up;
+- each key's path is taken from the descriptor's origins, and stored only
+  when it isn't on the BIP's common list;
+- code: `shared/bip138.js` (window.BIP138; `@noble/ciphers` 2.4.0, pinned),
+  `dbk_*` in `app/boot.html` (Output Descriptor → Saved Wallets), two
+  start-up self-checks; tests `test-bip138-vectors.mjs` (129, every
+  official vector, copied in `test-fixtures/bip138/`) and
+  `test-descriptor-backup.mjs` (22, built app).
 
 ## The idea
 

@@ -2409,6 +2409,17 @@
 .desc-saved-meta { font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.15rem; }
 .desc-saved-addr { font-family: var(--skb-mono); font-size: 0.7rem; color: var(--skb-text-dim); margin-top: 0.15rem; overflow-wrap: anywhere; }
 .desc-saved-row .skb-btn { font-size: 0.75rem; padding: 0.3rem 0.7rem; white-space: nowrap; }
+.dbk-panel { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); }
+.dbk-title { font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.4rem; }
+.dbk-badge { font-size: 0.7rem; font-weight: 600; color: var(--skb-text-muted); border: 1px solid var(--skb-border); border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.4rem; }
+.dbk-note { font-size: 0.78rem; color: var(--skb-text-muted); line-height: 1.5; margin: 0.4rem 0; }
+.dbk-note.is-warn { color: #ffc107; }
+.dbk-qr { display: flex; justify-content: center; margin: 0.6rem 0; }
+.dbk-qr canvas { background: #fff; border-radius: 4px; }
+.dbk-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+.dbk-open-row { margin-top: 0.9rem; }
+.dbk-text { width: 100%; margin: 0.5rem 0; font-family: var(--skb-mono); font-size: 0.75rem; background: var(--skb-bg-inset, #0a0a0a); color: var(--skb-text); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); padding: 0.5rem; }
+.dbk-desc { font-family: var(--skb-mono); font-size: 0.72rem; overflow-wrap: anywhere; margin: 0.4rem 0; color: var(--skb-text); }
 
 /* ---- Output Descriptor: address export row ---- */
 #desc-addr-export { margin-top: 0.5rem; }
@@ -5985,6 +5996,17 @@
       body.printing-descriptor #desc-generate-btn,
       body.printing-descriptor #desc-output { display: none !important; }
 
+      /* --- Encrypted descriptor backup (BIP-138), from Saved Wallets --- */
+      body.printing-dbackup #state-descriptor {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-dbackup #state-descriptor > *:not(#dbk-print-area) { display: none !important; }
+      body.printing-dbackup #dbk-print-area { display: block !important; color: #000 !important; padding: 0 !important; }
+      body.printing-dbackup #dbk-print-area * { color: #000 !important; }
+
       /* --- Armory (The Armory) --- */
       body.printing-armory #state-armory {
         display: block !important; position: static !important;
@@ -8817,6 +8839,16 @@
              STATE: OUTPUT DESCRIPTOR (Tool 4)
              ============================================ -->
         <div id="state-descriptor">
+            <!-- Printed encrypted backup (BIP-138), shown only while printing (dbk_print). -->
+            <div id="dbk-print-area" style="display: none;">
+                <h2 style="margin: 0 0 0.2rem;">Encrypted wallet backup</h2>
+                <div style="font-size: 11pt; margin-bottom: 0.6rem;">Wallet: <b id="dbk-print-name"></b></div>
+                <canvas id="dbk-print-qr"></canvas>
+                <p style="font-size: 9.5pt; margin: 0.5rem 0;">Opens with any of these keys (fingerprints): <b id="dbk-print-fps"></b>.
+                   Scan it in SafeKeep: Output Descriptor → Saved Wallets → Open an encrypted backup. Format: BIP-138 (draft).</p>
+                <p style="font-size: 9.5pt; margin: 0.5rem 0;"><b>Not a seed backup.</b> It holds no private key and can’t spend anything. Without one of the wallet’s seeds it reveals nothing.</p>
+                <div id="dbk-print-text" style="font-family: monospace; font-size: 7pt; word-break: break-all;"></div>
+            </div>
             <div class="tool-hero">
                 <h2 class="tool-hero-title">Output<span>Descriptor</span></h2>
                 <p class="tool-hero-subtitle">Output Descriptor Builder</p>
@@ -8838,6 +8870,23 @@
                 <div style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.25rem;">Saved Wallets</div>
                 <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5;">Watch-only wallets kept in the vault. The PSBT Signer checks every transaction against these: which wallet it spends from, and whether its change comes back to one of them. Show an Address can use them too.</p>
                 <div id="desc-saved-list"></div>
+                <div id="desc-bk-panel" class="dbk-panel" style="display: none;"></div>
+                <div class="dbk-open-row"><button type="button" class="skb-btn" onclick="dbk_toggleOpen()">Open an encrypted backup</button></div>
+                <div id="desc-bk-open-panel" class="dbk-panel" style="display: none;">
+                    <p class="dbk-note">An encrypted backup (BIP-138) of a wallet’s descriptor opens with one of that wallet’s seeds: the seed in use here, or one in the Seed Vault. Scan its QR code, choose its file on the Transfer Drive, or paste its text.</p>
+                    <div class="dbk-actions">
+                        <button type="button" class="skb-btn" onclick="dbk_scan()">Scan QR</button>
+                        <button type="button" class="skb-btn" onclick="document.getElementById('dbk-file-input').click()">Choose a file</button>
+                    </div>
+                    <input type="file" id="dbk-file-input" data-skfp-title="Choose an encrypted backup" accept=".bip138,.txt,application/octet-stream,text/plain" style="display: none;" onchange="dbk_loadFile(event)">
+                    <div id="dbk-qr-area" style="display: none; margin-top: 0.5rem;">
+                        <div id="dbk-qr-reader"></div>
+                        <button type="button" class="skb-btn" style="margin-top: 0.4rem;" onclick="dbk_stopScan()">Stop</button>
+                    </div>
+                    <textarea id="dbk-open-text" class="dbk-text" rows="3" spellcheck="false" placeholder="Or paste the backup’s text here (it starts with QklQMTM4)"></textarea>
+                    <button type="button" class="skb-btn" onclick="dbk_openPasted()">Open</button>
+                    <div id="dbk-open-result" class="desc-recv-result" style="display: none;"></div>
+                </div>
             </div>
 
             <!-- ======== SINGLE-SIG SECTION ======== -->
@@ -36137,10 +36186,255 @@ function _descRenderSavedWallets() {
                 (addr ? '<div class="desc-saved-addr">' + _wrecEscape(addr) + '</div>' : '') +
             '</div>' +
             (r.parsed ? '<button type="button" class="skb-btn" onclick="desc_openSavedWallet(' + i + ')">Open</button>' : '') +
+            (r.parsed && r.parsed.isMulti ? '<button type="button" class="skb-btn" onclick="dbk_make(' + i + ')">Encrypted backup</button>' : '') +
             '<button type="button" class="skb-btn" onclick="desc_startRenameSavedWallet(' + i + ')">Rename</button>' +
             '<button type="button" class="skb-btn" onclick="desc_removeSavedWallet(' + i + ')">Remove</button>' +
         '</div>';
     }).join('');
+}
+
+// ---- Encrypted backups of a saved wallet's descriptor (BIP-138) ----
+// DESCRIPTOR_BACKUP_DESIGN.md. Only a holder of one of the wallet's own
+// xpubs can open one; it holds no private key. shared/bip138.js does the
+// work (window.BIP138); this is the screen.
+var _dbk = null;          // the backup on screen: { name, bytes, b64, fps }
+var _dbkScanner = null;
+
+function _dbkSafeName(name) {
+    return (String(name || 'wallet').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'wallet').slice(0, 60);
+}
+
+async function dbk_make(i) {
+    var w = _savedWallets[i];
+    var panel = document.getElementById('desc-bk-panel');
+    if (!w || !panel || !window.BIP138) return;
+    var r = _savedWalletParse(w.descriptor);
+    var made;
+    try {
+        // Each key's path, from the descriptor's origins: an unusual one is
+        // stored so its holder finds it (common ones are left out).
+        var paths = [];
+        String(w.descriptor).replace(/\[[0-9a-fA-F]{8}((?:\/\d+['hH]?)+)\]/g, function (_, p) { paths.push('m' + p); return _; });
+        made = window.BIP138.backupDescriptor(w.descriptor, { name: w.name, paths: paths });
+    } catch (e) {
+        _dbk = null;
+        panel.style.display = 'block';
+        panel.innerHTML = '<div class="desc-recv-result is-error" style="display:block;">Can’t make an encrypted backup of “' + _wrecEscape(w.name) + '”: ' + _wrecEscape(e.message) + '.</div>';
+        return;
+    }
+    var fps = r.parsed ? r.parsed.keys.map(function (k) { return (k.fingerprint || '????????').toUpperCase(); }) : [];
+    _dbk = { name: w.name, bytes: made.bytes, b64: window.BIP138.toBase64(made.bytes), fps: fps };
+    var excluded = made.excluded.length
+        ? '<p class="dbk-note is-warn">' + made.excluded.length + ' key' + (made.excluded.length === 1 ? '' : 's') + ' of this wallet can’t open it: ' +
+          made.excluded.map(function (x) { return _wrecEscape(x.why); }).join('; ') + '. Whoever holds only that key will need another cosigner to open the backup.</p>'
+        : '';
+    panel.style.display = 'block';
+    panel.innerHTML =
+        '<div class="dbk-title">Encrypted backup of “' + _wrecEscape(w.name) + '” <span class="dbk-badge">BIP-138 (draft)</span></div>' +
+        '<p class="dbk-note">Any of these keys can open it: <b>' + _wrecEscape(fps.join(', ')) + '</b>. To anyone else it reveals nothing: no addresses, keys or balances. ' +
+        'Keep copies wherever you like: email, cloud storage, a spare flash drive, paper.</p>' +
+        excluded +
+        '<div class="dbk-qr"><canvas id="dbk-qr-canvas"></canvas></div>' +
+        '<div class="dbk-actions">' +
+            '<button type="button" class="skb-btn skb-btn--primary" onclick="dbk_saveTransfer()">Save to the Transfer Drive</button>' +
+            '<button type="button" class="skb-btn" onclick="dbk_print()">Print</button>' +
+            '<button type="button" class="skb-btn" onclick="dbk_close()">Close</button>' +
+        '</div>' +
+        '<div id="dbk-save-result" class="desc-recv-result" style="display:none;"></div>' +
+        '<p class="dbk-note">If one of these xpubs was ever shared with a wallet company’s server (Ledger Live and Trezor Suite send account xpubs to theirs), that company could open this backup too.</p>' +
+        '<p class="dbk-note"><b>Not a seed backup.</b> It holds no private key and can’t spend anything. Keep your seeds as they are, and keep a plain copy of the descriptor somewhere you trust as well: this format is still a draft standard.</p>';
+    try {
+        await window.QRCode.toCanvas(document.getElementById('dbk-qr-canvas'), _dbk.b64, { width: 320, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#000000', light: '#ffffff' } });
+    } catch (_) {}
+    try { panel.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+}
+
+function dbk_close() {
+    _dbk = null;
+    var panel = document.getElementById('desc-bk-panel');
+    if (panel) { panel.style.display = 'none'; panel.innerHTML = ''; }
+}
+
+function _dbkResult(id, kind, text) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.className = 'desc-recv-result' + (kind ? ' is-' + kind : '');
+    el.textContent = text;
+    el.style.display = text ? 'block' : 'none';
+}
+
+async function dbk_saveTransfer() {
+    if (!_dbk) return;
+    if (!window.vaultTransferDriveHandle) {
+        _dbkResult('dbk-save-result', 'error', 'The Transfer Drive isn’t mounted. Mount it from the Dashboard first.');
+        return;
+    }
+    var fileName = _dbkSafeName(_dbk.name) + '-' + new Date().toISOString().slice(0, 10) + '.bip138';
+    try {
+        var fh = await window.vaultTransferDriveHandle.getFileHandle(fileName, { create: true });
+        var wr = await fh.createWritable();
+        await wr.write(_dbk.bytes);
+        await wr.close();
+        _dbkResult('dbk-save-result', 'success', 'Saved to the Transfer Drive as ' + fileName + '.');
+    } catch (e) {
+        _dbkResult('dbk-save-result', 'error', 'Saving didn’t work: ' + e.message);
+    }
+}
+
+async function dbk_print() {
+    if (!_dbk) return;
+    var area = document.getElementById('dbk-print-area');
+    if (!area) return;
+    document.getElementById('dbk-print-name').textContent = _dbk.name;
+    document.getElementById('dbk-print-fps').textContent = _dbk.fps.join(', ');
+    document.getElementById('dbk-print-text').textContent = _dbk.b64;
+    try {
+        await window.QRCode.toCanvas(document.getElementById('dbk-print-qr'), _dbk.b64, { width: 360, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#000000', light: '#ffffff' } });
+    } catch (_) {}
+    area.style.display = 'block';
+    document.body.classList.add('printing-dbackup');
+    function _doDbkPrint() {
+        window.print();
+        setTimeout(function () { document.body.classList.remove('printing-dbackup'); area.style.display = 'none'; }, 500);
+    }
+    setTimeout(function () {
+        if (window.vaultTransferDriveHandle) _doDbkPrint();
+        else _skbPrintInterstitial(_doDbkPrint);
+    }, 100);
+}
+
+// ---- Opening one ----
+function dbk_toggleOpen() {
+    var p = document.getElementById('desc-bk-open-panel');
+    if (!p) return;
+    var show = p.style.display === 'none';
+    p.style.display = show ? 'block' : 'none';
+    if (!show) dbk_stopScan();
+}
+
+async function dbk_scan() {
+    if (!window.jsQR || typeof SKScanner === 'undefined') { _dbkResult('dbk-open-result', 'error', 'The QR scanner isn’t available.'); return; }
+    var area = document.getElementById('dbk-qr-area');
+    dbk_stopScan();
+    area.style.display = 'block';
+    try {
+        _dbkScanner = SKScanner.create('dbk-qr-reader');
+        await _dbkScanner.start({ fps: 10 }, function (text) {
+            dbk_stopScan();
+            dbk_openText(text);
+        });
+    } catch (e) {
+        area.style.display = 'none';
+        _dbkResult('dbk-open-result', 'error', 'The camera didn’t start: ' + e.message);
+    }
+}
+
+function dbk_stopScan() {
+    if (_dbkScanner) { try { _dbkScanner.stop(); } catch (_) {} _dbkScanner = null; }
+    var area = document.getElementById('dbk-qr-area');
+    if (area) area.style.display = 'none';
+}
+
+function dbk_openPasted() {
+    var t = document.getElementById('dbk-open-text');
+    dbk_openText(t ? t.value : '');
+}
+
+function dbk_openText(text) {
+    var bytes;
+    try { bytes = window.BIP138.fromBase64(String(text || '').trim()); } catch (_) { bytes = null; }
+    if (!bytes || !bytes.length) { _dbkResult('dbk-open-result', 'error', 'That isn’t an encrypted backup: expected the text a backup’s QR code holds.'); return; }
+    return dbk_openBytes(bytes);
+}
+
+function dbk_loadFile(ev) {
+    var f = ev && ev.target && ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+        var b = new Uint8Array(reader.result);
+        if (b.length > 6 && String.fromCharCode.apply(null, b.subarray(0, 6)) === 'BIP138') dbk_openBytes(b);
+        else dbk_openText(new TextDecoder().decode(b));
+    };
+    reader.readAsArrayBuffer(f);
+    ev.target.value = '';
+}
+
+/** The seeds that may open a backup: the one in use (with its passphrase), and the Seed Vault's. */
+async function _dbkSeeds() {
+    var out = [];
+    var bip39 = window.BtcMath.bip39, HDKey = window.BtcMath.HDKey;
+    var fpOf = function (root) { return (root.fingerprint >>> 0).toString(16).toUpperCase().padStart(8, '0'); };
+    try {
+        var s = window.SeedSession && window.SeedSession.get();
+        if (s && s.mnemonic) {
+            var pp = (window.SafeKeepOS && window.SafeKeepOS.getPassphrase && window.SafeKeepOS.getPassphrase()) || '';
+            var root = HDKey.fromMasterSeed(bip39.mnemonicToSeedSync(s.mnemonic, pp));
+            out.push({ label: 'the seed in use (' + fpOf(root) + ')', root: root });
+        }
+    } catch (_) {}
+    try {
+        var os = window.SafeKeepOS;
+        if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
+            (await os.loadSeedVault() || []).forEach(function (e) {
+                try {
+                    var r = HDKey.fromMasterSeed(bip39.mnemonicToSeedSync(e.mnemonic, ''));
+                    if (!out.some(function (x) { return x.root.fingerprint === r.fingerprint; })) out.push({ label: 'Seed Vault: ' + e.name + ' (' + fpOf(r) + ')', root: r });
+                } catch (_) {}
+            });
+        }
+    } catch (_) {}
+    return out;
+}
+
+var _dbkOpened = null;   // { descriptor, name }
+
+async function dbk_openBytes(bytes) {
+    var B = window.BIP138;
+    _dbkOpened = null;
+    var parsed;
+    try { parsed = B.parseBackup(bytes); } catch (e) {
+        _dbkResult('dbk-open-result', 'error', 'This isn’t an encrypted backup SafeKeep can read (' + e.message + ').');
+        return null;
+    }
+    var seeds = await _dbkSeeds();
+    if (!seeds.length) { _dbkResult('dbk-open-result', 'error', 'Load a seed first: a backup opens with one of its wallet’s seeds.'); return null; }
+    var paths = B.commonPaths().concat(parsed.paths.map(B.formatPath));
+    var found = null, by = null;
+    for (var i = 0; i < seeds.length && !found; i++) {
+        var keys = [];
+        paths.forEach(function (p) { try { keys.push(seeds[i].root.derive(p).publicKey.subarray(1)); } catch (_) {} });
+        try { found = B.openDescriptorBackup(bytes, keys); } catch (_) { found = null; }
+        if (found) by = seeds[i];
+    }
+    var out = document.getElementById('dbk-open-result');
+    if (!found || !found.descriptor) {
+        _dbkResult('dbk-open-result', 'error', 'None of the seeds here is one of this wallet’s keys. Tried ' +
+            seeds.map(function (s) { return s.label; }).join(', ') + ', each at ' + paths.length + ' account paths.');
+        return null;
+    }
+    _dbkOpened = { descriptor: found.descriptor, name: found.name };
+    var chk = _savedWalletParse(found.descriptor);
+    out.className = 'desc-recv-result is-success';
+    out.style.display = 'block';
+    out.innerHTML = '<div><b>Opened</b> with ' + _wrecEscape(by.label) + (found.name ? '. Wallet: <b>' + _wrecEscape(found.name) + '</b>' : '') + '.</div>' +
+        '<div class="dbk-desc">' + _wrecEscape(found.descriptor) + '</div>' +
+        (chk.parsed ? '<div class="desc-saved-meta">' + _wrecEscape(_savedWalletSummary(chk.parsed)) + ' · first address ' + _wrecEscape(chk.parsed.firstAddress) + '</div>'
+                    : '<div class="desc-saved-meta">SafeKeep can’t read this descriptor: ' + _wrecEscape(chk.error) + '</div>') +
+        (chk.parsed ? '<button type="button" class="skb-btn skb-btn--primary" style="margin-top:0.5rem;" onclick="dbk_saveOpened()">Save as a wallet</button>' : '');
+    return found;
+}
+
+async function dbk_saveOpened() {
+    if (!_dbkOpened) return;
+    var d = _dbkOpened.descriptor;
+    var strip = function (x) { return String(x).replace(/#[0-9a-z]{8}$/, ''); };
+    var same = _savedWallets.find(function (w) { return strip(w.descriptor) === strip(d); });
+    if (same) { _dbkResult('dbk-open-result', 'success', 'This wallet is already saved, as “' + same.name + '”.'); return; }
+    var name = (_dbkOpened.name || 'Restored wallet').slice(0, 64);
+    for (var n = 2; _savedWalletNameError(name, -1) && n < 100; n++) name = (_dbkOpened.name || 'Restored wallet').slice(0, 56) + ' (' + n + ')';
+    var r = await _savedWalletsStore(_savedWallets.concat([{ name: name, descriptor: d, added: new Date().toISOString() }]));
+    _dbkResult('dbk-open-result', r.saved ? 'success' : 'error', r.saved ? 'Saved as “' + name + '”.' : 'Not saved: ' + (r.error || 'the vault didn’t confirm it.'));
 }
 
 function _descSaveResult(kind, text) {

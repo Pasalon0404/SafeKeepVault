@@ -16,6 +16,7 @@
 
 import { buildSelfTests, runSelfTests, selfTestGate } from './shared/self-test.js';
 import * as sp from './shared/silentpayments.js';
+import * as bip138 from './shared/bip138.js';
 import * as bip39 from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { HDKey } from '@scure/bip32';
@@ -29,7 +30,7 @@ let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
 
 const LIB = { bip39, wordlist, HDKey, btcSigner, secp256k1, schnorr };
-const ENV = { subtle: crypto.subtle, getRandomValues: (u8) => crypto.getRandomValues(u8), sp };
+const ENV = { subtle: crypto.subtle, getRandomValues: (u8) => crypto.getRandomValues(u8), sp, bip138 };
 const tests = buildSelfTests(LIB, ENV);
 const byName = Object.fromEntries(tests.map((t) => [t.name, t]));
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -96,6 +97,12 @@ console.log('\n3. The gate fails closed');
 {
     const f = await runSelfTests(buildSelfTests(LIB, { ...ENV, sp: { selfTestDleqOfficialVector: () => false } }));
     ck('a failing DLEQ canary is reported', f.includes('Silent Payments DLEQ proof (BIP-374/375)'), f.join(', '));
+}
+{
+    // A cipher that returns its input unchanged must stop the app.
+    const broken = { ...bip138, encrypt: (p) => p, openBackup: () => null };
+    const f = await runSelfTests(buildSelfTests(LIB, { ...ENV, bip138: broken }));
+    ck('a broken ChaCha20-Poly1305 / BIP-138 is reported', f.includes('ChaCha20-Poly1305 encryption') && f.includes('Encrypted descriptor backup (BIP-138)'), f.join(', '));
 }
 {
     const f = await runSelfTests([
