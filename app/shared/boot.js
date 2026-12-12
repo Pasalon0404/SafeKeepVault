@@ -1460,7 +1460,7 @@ const SafeKeepOS = (() => {
    * @param {string} password - Encryption password for the 7z archive
    * @returns {{ created: boolean, filename: string, command: string, error?: string }}
    */
-  async function createReliquary(selections, password) {
+  async function createReliquary(selections, password, payload, opts) {
     if (!selections || selections.length === 0) {
       return { created: false, filename: '', command: '', error: 'No items selected for backup.' };
     }
@@ -1553,6 +1553,8 @@ const SafeKeepOS = (() => {
       dateStr,
       selections: [...selections],
       password,
+      // false: the Master Seed item leaves the Seed Vault's seeds out.
+      seedVault: !(opts && opts.seedVault === false),
       timestamp: Date.now()
     });
 

@@ -2409,6 +2409,15 @@
 .desc-saved-meta { font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.15rem; }
 .desc-saved-addr { font-family: var(--skb-mono); font-size: 0.7rem; color: var(--skb-text-dim); margin-top: 0.15rem; overflow-wrap: anywhere; }
 .desc-saved-row .skb-btn { font-size: 0.75rem; padding: 0.3rem 0.7rem; white-space: nowrap; }
+.rlq-seed-scope { margin: 0 0 1rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-size: 0.85rem; }
+.rlq-seed-scope label { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0; cursor: pointer; }
+.rlq-scope-title { font-weight: 600; margin-bottom: 0.25rem; }
+.rlq-scope-note { font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.4rem 0 0; line-height: 1.5; }
+.rlq-spend-warning { margin: 0 0 1rem; }
+.rlq-spend-warning p { margin: 0 0 0.6rem; line-height: 1.5; }
+.rlq-spend-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.rlq-spend-confirm input { flex: 1; min-width: 12rem; padding: 0.45rem 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-danger, #ff3c3c); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); }
+.rlq-spend-ok { font-weight: 600; }
 .dbk-panel { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); }
 .dbk-title { font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.4rem; }
 .dbk-badge { font-size: 0.7rem; font-weight: 600; color: var(--skb-text-muted); border: 1px solid var(--skb-border); border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.4rem; }
@@ -10436,6 +10445,16 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <button type="button" class="skb-btn" onclick="rlq_cancelSeed()">Cancel</button>
                     </div>
                 </div>
+
+                <!-- With the Master Seed: the Seed Vault's seeds too, or not; and the
+                     warning when the backup could spend from a saved multisig wallet. -->
+                <div id="rlq-seed-scope" class="rlq-seed-scope" style="display: none;">
+                    <div class="rlq-scope-title">With the Master Seed:</div>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-master" value="master" onchange="rlq_onSeedScope()"><span>Master seed only</span></label>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-all" value="all" onchange="rlq_onSeedScope()"><span>Master seed and the Seed Vault&rsquo;s seeds <span id="rlq-sv-count"></span></span></label>
+                    <p class="rlq-scope-note">SafeKeep checks your saved multisig wallets and warns if this backup could spend from one on its own. It can&rsquo;t check wallets you haven&rsquo;t saved in Output Descriptor &rarr; Saved Wallets, or keys used with a passphrase.</p>
+                </div>
+                <div id="rlq-spend-warning" class="psbt-alert error rlq-spend-warning" role="alert" style="display: none;"></div>
 
                 <!-- Encryption Password -->
                 <div class="skb-card" style="margin-bottom: 1rem;">
@@ -39988,6 +40007,7 @@ function rlq_onSelectAll() {
         _rlqSeedConfirmed = false;
         var modal = document.getElementById('rlq-seed-modal');
         if (modal) modal.style.display = 'none';
+        _rlqSeedScopeHide();
     }
     rlq_syncSelectAll();
 }
@@ -40077,6 +40097,7 @@ function rlq_onSeedClick(evt) {
         // Symmetric feedback: a transient banner confirmed inclusion when
         // the user typed "Yes"; emit the mirror message on deselection so
         // they get explicit acknowledgment that the change took effect.
+        _rlqSeedScopeHide();
         showStatus('Master Seed will not be included in backup.', 'info');
         return;
     }
@@ -40110,6 +40131,118 @@ function rlq_confirmSeed() {
     // and _rlqSeedConfirmed gates whether 'seed' enters the selections array.
     document.getElementById('rlq-seed-modal').style.display = 'none';
     showStatus('Seed export confirmed. The Master Seed will be included in the archive.', 'info');
+    _rlqSeedScopeShow();
+}
+
+// ---- A backup that holds enough keys to spend from a multisig wallet ----
+// The Master Seed item is the master seed plus the Seed Vault's seeds. If,
+// together, they are enough keys of a saved multisig wallet (by fingerprint),
+// one stolen backup and its password could spend from it. Offer "Master seed
+// only", and ask for a typed confirmation to go ahead anyway.
+var _rlqSv = [];                  // Seed Vault entries: [{ name, fingerprint }]
+var _rlqSpendConfirmed = false;
+var _RLQ_SPEND_PHRASE = 'this backup can spend';
+
+function _rlqIncludeSv() {
+    var all = document.getElementById('rlq-scope-all');
+    return _rlqSv.length ? !!(all && all.checked) : true;
+}
+
+/** Saved multisig wallets this backup could spend from: [{ name, have, need, n, held: [label] }]. */
+function _rlqSpendRisk(includeSv) {
+    var seeds = {};
+    try {
+        var m = window.SafeKeepOS && typeof window.SafeKeepOS.getFingerprint === 'function' ? window.SafeKeepOS.getFingerprint() : null;
+        if (m) seeds[String(m).toUpperCase()] = 'the master seed';
+    } catch (_) {}
+    if (includeSv) _rlqSv.forEach(function (e) {
+        var f = String(e.fingerprint || '').toUpperCase();
+        if (f && !seeds[f]) seeds[f] = 'Seed Vault: ' + e.name;
+    });
+    var out = [];
+    (typeof _savedWallets !== 'undefined' ? _savedWallets : []).forEach(function (w) {
+        var r = _savedWalletParse(w.descriptor);
+        if (!r.parsed || !r.parsed.isMulti) return;
+        var held = [];
+        r.parsed.keys.forEach(function (k) {
+            var f = String(k.fingerprint || '').toUpperCase();
+            if (f && seeds[f] && held.indexOf(f) < 0) held.push(f);
+        });
+        if (held.length >= r.parsed.msM) out.push({ name: w.name, have: held.length, need: r.parsed.msM, n: r.parsed.msN,
+            held: held.map(function (f) { return f + ', ' + seeds[f]; }) });
+    });
+    return out;
+}
+
+/** After the seed is confirmed: load the Seed Vault and saved wallets, pick the default, show the choice. */
+async function _rlqSeedScopeShow() {
+    _rlqSv = [];
+    try {
+        var os = window.SafeKeepOS;
+        if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
+            _rlqSv = (await os.loadSeedVault() || []).map(function (e) { return { name: e.name, fingerprint: e.fingerprint }; });
+        }
+    } catch (_) { _rlqSv = []; }
+    try { if (typeof savedWallets_load === 'function') await savedWallets_load(); } catch (_) {}
+    _rlqSpendConfirmed = false;
+    var master = document.getElementById('rlq-scope-master'), all = document.getElementById('rlq-scope-all');
+    // Default: the Seed Vault goes along, unless that would let the backup spend.
+    var risky = _rlqSpendRisk(true).length > 0 && _rlqSpendRisk(false).length === 0;
+    if (master && all) { master.checked = risky; all.checked = !risky; }
+    rlq_renderSeedScope();
+}
+
+function rlq_renderSeedScope() {
+    var scope = document.getElementById('rlq-seed-scope'), warn = document.getElementById('rlq-spend-warning');
+    var chk = document.getElementById('rlq-chk-seed');
+    var on = !!(chk && chk.checked && _rlqSeedConfirmed);
+    if (scope) scope.style.display = on && _rlqSv.length ? 'block' : 'none';
+    var cnt = document.getElementById('rlq-sv-count');
+    if (cnt) cnt.textContent = '(' + _rlqSv.length + (_rlqSv.length === 1 ? ' seed)' : ' seeds)');
+    if (!warn) return;
+    var risk = on ? _rlqSpendRisk(_rlqIncludeSv()) : [];
+    if (!risk.length) { warn.style.display = 'none'; warn.innerHTML = ''; return; }
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var html = risk.map(function (r) {
+        return '<p><strong>&#9888; This backup could spend from &ldquo;' + esc(r.name) + '&rdquo; on its own.</strong> It would hold ' + r.have + ' of that wallet&rsquo;s ' + r.n +
+            ' keys (' + esc(r.held.join('; ')) + '), and ' + r.need + (r.need === 1 ? ' is' : ' are') + ' enough to spend. Anyone who gets this file and its password could take those coins. ' +
+            'Keep the keys of a multisig wallet in different places.</p>';
+    }).join('');
+    var masterOnlyHelps = _rlqIncludeSv() && _rlqSpendRisk(false).length === 0;
+    if (_rlqSpendConfirmed) {
+        html += '<p class="rlq-spend-ok">Confirmed: this backup will be able to spend on its own. Keep it, and its password, accordingly.</p>';
+    } else {
+        if (masterOnlyHelps) html += '<button type="button" class="skb-btn" onclick="rlq_backupMasterOnly()">Back up the master seed only</button>';
+        html += '<div class="rlq-spend-confirm"><label for="rlq-spend-input">To make it anyway, type &ldquo;' + _RLQ_SPEND_PHRASE + '&rdquo;:</label>' +
+            '<input type="text" id="rlq-spend-input" autocomplete="off" spellcheck="false">' +
+            '<button type="button" class="skb-btn" style="color: var(--skb-danger, #ff3c3c); border-color: var(--skb-danger, #ff3c3c);" onclick="rlq_spendConfirm()">Confirm</button></div>';
+    }
+    warn.innerHTML = html;
+    warn.style.display = 'block';
+}
+
+function rlq_onSeedScope() { _rlqSpendConfirmed = false; rlq_renderSeedScope(); }
+
+function rlq_backupMasterOnly() {
+    var master = document.getElementById('rlq-scope-master');
+    if (master) master.checked = true;
+    rlq_onSeedScope();
+    showStatus('The Seed Vault’s seeds will be left out of this backup.', 'info');
+}
+
+function rlq_spendConfirm() {
+    var input = document.getElementById('rlq-spend-input');
+    var v = input ? input.value.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+    if (v !== _RLQ_SPEND_PHRASE) { showStatus('Type “' + _RLQ_SPEND_PHRASE + '” to make this backup anyway.', 'error'); return; }
+    _rlqSpendConfirmed = true;
+    rlq_renderSeedScope();
+}
+
+function _rlqSeedScopeHide() {
+    _rlqSpendConfirmed = false;
+    var scope = document.getElementById('rlq-seed-scope'), warn = document.getElementById('rlq-spend-warning');
+    if (scope) scope.style.display = 'none';
+    if (warn) { warn.style.display = 'none'; warn.innerHTML = ''; }
 }
 
 /**
@@ -40480,6 +40613,21 @@ async function rlq_export() {
         return;
     }
 
+    // The Seed Vault's seeds go with the Master Seed unless "Master seed
+    // only" is chosen; a backup that could spend from a saved multisig
+    // wallet needs the typed confirmation.
+    var seedVaultOpt = true;
+    if (selections.indexOf('seed') !== -1) {
+        seedVaultOpt = _rlqIncludeSv();
+        if (_rlqSpendRisk(seedVaultOpt).length && !_rlqSpendConfirmed) {
+            rlq_renderSeedScope();
+            showStatus('This backup could spend from a multisig wallet on its own. Back up the master seed only, or type the confirmation.', 'error');
+            var w = document.getElementById('rlq-spend-warning');
+            if (w) try { w.scrollIntoView({ block: 'center' }); } catch (_) {}
+            return;
+        }
+    }
+
     var password = document.getElementById('rlq-backup-password').value;
     if (!password) {
         showStatus('An encryption password is required.', 'error');
@@ -40533,7 +40681,7 @@ async function rlq_export() {
             payload.notes = await _rlqCollectNotes();
         }
 
-        var result = await os.createReliquary(selections, password, payload);
+        var result = await os.createReliquary(selections, password, payload, { seedVault: seedVaultOpt });
 
         var resultDiv = document.getElementById('rlq-export-result');
         if (result.created) {
@@ -41133,6 +41281,7 @@ function rlq_init() {
         seedChk.removeAttribute('disabled');
     }
     _rlqSeedConfirmed = false;
+    _rlqSeedScopeHide();
     // Seed not kept on this flash drive: there is no seed file to back up.
     var _rlqSeedKept = _seedKept() || (typeof _isEphemeralBoot === 'function' && _isEphemeralBoot());
     var _rlqSeedItem = document.getElementById('rlq-item-seed');

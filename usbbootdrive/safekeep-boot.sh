@@ -1388,6 +1388,17 @@ if action == 'create':
     if not isinstance(date_str, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_str):
         fail('Backup request has an invalid date.')
 
+    # The Master Seed item is the whole seeds/ folder: the master seed and
+    # the Seed Vault's seeds. "seedVault": false leaves the Seed Vault out
+    # (a multisig wallet's keys shouldn't all end up in one backup).
+    # Missing means true, as before.
+    seed_vault = data.get('seedVault', True)
+    if not isinstance(seed_vault, bool):
+        fail('Backup request has an invalid Seed Vault choice.')
+    excludes = []
+    if 'seed' in selections and not seed_vault:
+        excludes = ['-xr!seed-vault*.json', '-xr!SEED_VAULT*.json']
+
     name = 'Safekeep_backup_' + date_str + '.7z'
     out = os.path.join(usb_target, name)
     try:
@@ -1398,7 +1409,7 @@ if action == 'create':
         fail('Could not replace the existing backup file: ' + e.strerror)
 
     result = subprocess.run(
-        ['7z', 'a', '-t7z', '-m0=lzma2', '-mhe=on', '-p' + password, out] + sources,
+        ['7z', 'a', '-t7z', '-m0=lzma2', '-mhe=on', '-p' + password] + excludes + [out] + sources,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, errors='replace')
     password = None
