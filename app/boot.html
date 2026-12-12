@@ -5950,17 +5950,24 @@
          Step 3: Whitelist ONLY the active state container.
          ============================================================= */
 
-      /* Strip flex/grid from the outer wrappers */
+      /* Strip flex/grid from the outer wrappers. Also undo the screen's
+         window-sized layout (width: 100vw on .boot-content) and the
+         Display Scaling zoom on <body>, so the sheet is laid out for the
+         paper: at 125% it ran off the right edge, cutting off the QR code. */
       body[class*="printing-"],
       body[class*="printing-"] .boot-screen,
       body[class*="printing-"] .boot-content {
         display: block !important;
         position: static !important;
+        width: auto !important;
+        max-width: none !important;
         height: auto !important;
+        max-height: none !important;
         overflow: visible !important;
         margin: 0 !important;
         padding: 0 !important;
       }
+      body[class*="printing-"] { zoom: 1 !important; }
 
       /* Blackout: hide EVERYTHING inside .boot-content.
          Rule 1: Direct children (covers wrappers, orphan elements).
@@ -6024,6 +6031,7 @@
         margin: 0 !important; padding: 0 !important;
         visibility: visible !important;
       }
+      body.printing-armory #state-armory > .tool-hero,
       body.printing-armory #state-armory .tool-back-btn,
       body.printing-armory #state-armory .arm-no-print,
       body.printing-armory #state-armory button { display: none !important; }

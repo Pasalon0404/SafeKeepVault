@@ -79,6 +79,7 @@ jobs:
             [ "$f" = test-psbt-nonce-check.mjs ] && continue
             [ "$f" = test-descriptor-backup.mjs ] && continue
             [ "$f" = test-backup-spend-warning.mjs ] && continue
+            [ "$f" = test-print-scale.mjs ] && continue
             echo "::group::$f"
             node "$f"
             echo "::endgroup::"
@@ -138,6 +139,9 @@ jobs:
 
       - name: Test the Encrypted Backup multisig warning in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-backup-spend-warning.mjs
+
+      - name: Test printouts at every Display Scaling setting in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-print-scale.mjs
 
       - name: Check the version stamp
         run: |
