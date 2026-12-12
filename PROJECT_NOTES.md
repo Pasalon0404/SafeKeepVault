@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 12, 2026, v1.72 + #149).**
+> **Start with the "Current state" section below (updated Dec 12, 2026, v1.73).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,12 +9,25 @@
 
 ---
 
-## Current state (Dec 12, 2026) — v1.72, plus #149 on `main`
+## Current state (Dec 12, 2026) — v1.73
 
-### On `main` since v1.72, not yet released (#149, merged Dec 12)
+### v1.73 (Dec 12, 2026)
 
-Merge commit `34a5a9b`. No version bump. These need release notes at the
-next release.
+**v1.73** (`v1.73 · build 662 · 40eec47`): the signature and nonce check,
+encrypted descriptor backups (BIP-138) and the co-signing fixes (#149),
+project notes (#150), version bump (#151). Image `466f4f6f…8ec7`, app
+`27c9e02f…74a8cf`. Release notes in `release-notes/v1.73.md`.
+- The first tag (on `ed8c54c`) failed in "Run tests": the green check's
+  helper was named `tick`, and test-seed-vault's American English check
+  scans the app for it. Fixed in #152 (also "check Show entropy details",
+  "(c) checking Force Sign"; the check now catches "ticking"). Nothing had
+  been published, so the tag was deleted and re-pushed on `40eec47`.
+  Lesson: run the full suite after the last commit before a release PR.
+- GPG signing on the Mac failed with "Operation cancelled" (no passphrase
+  prompt) after the agent sat idle; fixed with
+  `export GPG_TTY=$(tty)` and `gpgconf --kill gpg-agent`.
+
+The details of what shipped (#149):
 
 - **Signature and nonce check in the PSBT Signer** (`NONCE_CHECK_DESIGN.md`).
   Prompted by the Ledger Taproot flaw (Galaxy Research, Dec 11: old Ledger
