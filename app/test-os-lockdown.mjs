@@ -486,5 +486,17 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
     && /COLDCARD_\*\|TREZOR_\*\|FLASH_\*\|/.test(boot) && /'FLASH_REQUEST', 'FLASH_ACK',/.test(app));
 }
 
+console.log('\n16. Early boot log (a hung boot leaves a trace)');
+{
+  const boot = read('safekeep-boot.sh');
+  const early = boot.indexOf('# Early boot log (Dec 2026).');
+  ck('saved to the data partition right after it is mounted, before the unlock prompt',
+    early > boot.indexOf('Phase 2: ls $DATA_MOUNT') && early < boot.indexOf('unlock-vault || UNLOCK_EXIT=$?') && early > 0);
+  const blk = boot.slice(early, boot.indexOf('\nfi\n', early));
+  ck('keeps the previous session\'s log, then saves now and every 30 s for 10 minutes, synced',
+    /mv -f "\$DATA_MOUNT\/safekeep-boot\.log" "\$DATA_MOUNT\/safekeep-boot\.prev\.log"/.test(blk)
+    && /seq 1 21/.test(blk) && /sleep 30/.test(blk) && /sync -f "\$DATA_MOUNT\/safekeep-boot\.log"/.test(blk) && /\) &/.test(blk));
+}
+
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

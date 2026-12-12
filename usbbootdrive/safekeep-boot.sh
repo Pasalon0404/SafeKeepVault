@@ -4056,6 +4056,27 @@ fi
 echo "Phase 2: mountpoint check = $(mountpoint "$DATA_MOUNT" 2>&1)"
 echo "Phase 2: ls $DATA_MOUNT = $(ls -la "$DATA_MOUNT" 2>&1 | head -10)"
 
+# Early boot log (Dec 2026). The log used to be saved to the data partition
+# only at shutdown and a few other moments, so a boot that hung before the
+# dashboard left no trace at all. Keep the previous session's log as
+# safekeep-boot.prev.log, then save this session's now and every 30 s for
+# its first 10 minutes. Read it from another computer: safekeep-data
+# partition, safekeep-boot.log. The log holds no secrets (it never has).
+if mountpoint -q "$DATA_MOUNT" 2>/dev/null; then
+    if [ -f "$DATA_MOUNT/safekeep-boot.log" ]; then
+        mv -f "$DATA_MOUNT/safekeep-boot.log" "$DATA_MOUNT/safekeep-boot.prev.log" 2>/dev/null || true
+    fi
+    (
+        for _skb_i in $(seq 1 21); do
+            if mountpoint -q "$DATA_MOUNT" 2>/dev/null; then
+                cp /tmp/safekeep-boot.log "$DATA_MOUNT/safekeep-boot.log" 2>/dev/null && sync -f "$DATA_MOUNT/safekeep-boot.log" 2>/dev/null
+            fi
+            [ "$_skb_i" -lt 21 ] && sleep 30
+        done
+    ) &
+    echo "Early boot log: saving to $DATA_MOUNT/safekeep-boot.log every 30 s for 10 minutes"
+fi
+
 WIPE_PENDING="$DATA_MOUNT/.wipe_pending"
 echo "Phase 2: checking for $WIPE_PENDING"
 echo "Phase 2: [ -f $WIPE_PENDING ] = $([ -f "$WIPE_PENDING" ] && echo TRUE || echo FALSE)"
