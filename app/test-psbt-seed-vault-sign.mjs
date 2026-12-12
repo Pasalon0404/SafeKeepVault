@@ -124,6 +124,18 @@ ck('still on the signed screen', res.exportShown);
 ck('the seed in use is unchanged, and the Seed Vault seed is dropped', res.sourceAfter === res.sourceBefore && res.held === null);
 ck('B\'s words were never on screen or in the Temporary Seed field', !res.body.includes('legal winner thank year') && res.tempInput === '');
 
+const FPD = fpHex(key.D);
+r = await setup({ half: HALF, inUse: null, vault: [{ name: 'Dad', mnemonic: WORDS.D, fingerprint: FPD, added: '' }] });
+ck('a Seed Vault seed that isn\'t one of the keys: no button, and the card says why, with fingerprints', r.buttons.length === 0 && r.text.includes('None of your Seed Vault seeds (Dad ' + FPD + ') is a key of this transaction that still has to sign (') && /passphrase has a different fingerprint/.test(r.text), r.text);
+r = await page.evaluate(async (half) => {
+    window.SafeKeepOS.seedVaultAvailable = () => false;
+    _psbtSignedBytes = new Uint8Array(half); _psbtCosignMessage = null;
+    await _psbtUpdateCosignCard();
+    window.SafeKeepOS.seedVaultAvailable = () => true;
+    return document.getElementById('psbt-cosign-card').textContent;
+}, HALF);
+ck('no Seed Vault in this session: the card says so', /The Seed Vault isn’t available in this session/.test(r), r);
+
 console.log('3. Keys in one place');
 r = await setup({ half: HALF, inUse: FP.A, vault: [{ name: 'Mom', mnemonic: WORDS.B, fingerprint: FP.B, added: '' }] });
 ck('A in use + B in the Seed Vault = 2 of 3, enough to spend: reminder shown', r.custody && /holds 2 of this wallet’s 3 keys, and 2 are enough to spend/.test(r.text), r.text);

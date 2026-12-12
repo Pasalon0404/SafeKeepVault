@@ -27515,6 +27515,7 @@ async function _psbtUpdateCosignCard() {
     // Seed Vault seeds that are keys of this transaction (by fingerprint,
     // without a passphrase), so they can sign without leaving this screen.
     const svByFp = {};
+    const svUnavailable = !(os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable());
     try {
         if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
             (await os.loadSeedVault() || []).forEach(function (e) { if (e && e.fingerprint) svByFp[e.fingerprint.toUpperCase()] = e.name; });
@@ -27608,6 +27609,24 @@ async function _psbtUpdateCosignCard() {
             onclick: psbtCosignTrezor
         }, _psbtCosignBusy === 'trezor' ? 'Waiting for Trezor…'
             : (_psbtTzPp.on ? 'Sign with Trezor (passphrase wallet)' : 'Sign with Trezor (' + tzPairing.xfp + ')')));
+    }
+    // Seed Vault seeds that aren't this wallet's unsigned keys: say so,
+    // with fingerprints, so a mismatch (often a passphrase) can be seen.
+    {
+        const svFps = Object.keys(svByFp);
+        const unsigned = st.cosigners.filter(function (c) { return !c.signed; });
+        const matched = unsigned.some(function (c) { return svByFp[c.fp] && !(vaultFp && c.fp === vaultFp); });
+        if (!st.complete && unsigned.length && !matched) {
+            let why = '';
+            if (svFps.length) {
+                why = 'None of your Seed Vault seeds (' + svFps.map(function (f) { return svByFp[f] + ' ' + f; }).join(', ') +
+                    ') is a key of this transaction that still has to sign (' + unsigned.map(function (c) { return c.fp; }).join(', ') + '). ' +
+                    'A seed used with a passphrase has a different fingerprint from its words alone.';
+            } else if (svUnavailable) {
+                why = 'The Seed Vault isn\u2019t available in this session, so its seeds can\u2019t sign here.';
+            }
+            if (why) card.appendChild(_psbtEl('p', { class: 'psbt-quiet-note', id: 'psbt-cosign-sv-note' }, why));
+        }
     }
     // One button per Seed Vault seed that still has to sign (never the seed in use).
     st.cosigners.forEach(function (c) {
