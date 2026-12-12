@@ -19,15 +19,29 @@
  *     Encrypted Backup (downloaded) is how to continue later.
  *   - The page can't send anything anywhere: its Content-Security-Policy
  *     has connect-src 'none', and it loads no third-party scripts.
- *   - A watermark on every printout: "Printed from the online demo".
+ *   - A watermark on every printout: "Printed from the online demo" (the
+ *     demo file: "Printed from the demo file").
  */
 
-export function isDemoActive(win = (typeof window !== 'undefined' ? window : undefined)) {
+/**
+ * Which demo this is: 'online' (the web page: SKV_DEMO === true over
+ * http(s)), 'file' (the downloadable demo file: SKV_DEMO === 'file' opened
+ * from disk), or '' (not a demo: the flash drive, or anything else).
+ */
+export function demoKind(win = (typeof window !== 'undefined' ? window : undefined)) {
     try {
-        return !!win && win.SKV_DEMO === true && /^https?:$/.test(win.location.protocol);
+        if (!win) return '';
+        const p = win.location.protocol;
+        if (win.SKV_DEMO === true && /^https?:$/.test(p)) return 'online';
+        if (win.SKV_DEMO === 'file' && p === 'file:') return 'file';
+        return '';
     } catch (_) {
-        return false;
+        return '';
     }
+}
+
+export function isDemoActive(win) {
+    return demoKind(win) !== '';
 }
 
 // ---------------------------------------------------------------------------
@@ -35,6 +49,7 @@ export function isDemoActive(win = (typeof window !== 'undefined' ? window : und
 // ---------------------------------------------------------------------------
 
 const REAL_VAULT_URL = 'https://safekeepbitcoin.com/download.html';
+const DEMO_FILE_URL = 'https://safekeepbitcoin.com/download.html';
 
 /** A short message at the top of the page (for example after a download). */
 export function notice(text) {
@@ -91,11 +106,11 @@ const STYLE =
 
 function renderNet(el, win) {
     const online = win.navigator.onLine !== false;
+    const tag = '<span class="skv-net-tag">' + (demoKind(win) === 'file' ? 'DEMO FILE' : 'ONLINE DEMO') + '</span>';
     el.className = online ? 'is-online' : 'is-offline';
     el.innerHTML = online
-        ? '<span class="skv-net-tag">ONLINE DEMO</span>This computer is online, so don’t use real funds. ' +
-          'Turn Wi-Fi off: this page keeps working offline.'
-        : '<span class="skv-net-tag">ONLINE DEMO</span>Offline';
+        ? tag + 'This computer is online, so don’t use real funds. Turn Wi-Fi off: this page keeps working offline.'
+        : tag + 'Offline';
 }
 
 /** The banner that says whether the browser is online. It can't be closed. */
@@ -122,6 +137,7 @@ export function installNetworkBanner(win = window) {
  */
 export function installWarningGate(win = window) {
     const doc = win.document;
+    const file = demoKind(win) === 'file';
     const gate = doc.createElement('div');
     gate.id = 'skv-demo-gate';
     gate.setAttribute('role', 'dialog');
@@ -129,11 +145,20 @@ export function installWarningGate(win = window) {
     gate.setAttribute('aria-labelledby', 'skv-gate-title');
     gate.innerHTML =
         '<div class="skv-gate-card">' +
-        '<h1 id="skv-gate-title">Before you start: this is the online demo</h1>' +
-        '<p>This demo is fully working: you can create or restore seeds, sign transactions and use every tool.</p>' +
-        '<p>But SafeKeepVault is meant to run from its USB flash drive, on a computer with the network turned off. ' +
-        'This page runs in your browser, on a computer that may be online, so <strong>don’t use it for real funds</strong>. ' +
-        'Anything you type here is your responsibility.</p>' +
+        (file
+            ? '<h1 id="skv-gate-title">Before you start: this is the demo file</h1>' +
+              '<p>This is the full app, fully working: you can create or restore seeds, sign transactions and use every tool.</p>' +
+              '<p>But it’s running from this computer, not from a USB flash drive. SafeKeepVault is meant to run from its USB flash drive, ' +
+              'on a computer with the network turned off, so the same advice applies here: this computer may be online, so ' +
+              '<strong>don’t use it for real funds</strong>. Anything you type here is your responsibility.</p>'
+            : '<h1 id="skv-gate-title">Before you start: this is the online demo</h1>' +
+              '<p>This demo is fully working: you can create or restore seeds, sign transactions and use every tool.</p>' +
+              '<p>But SafeKeepVault is meant to run from its USB flash drive, on a computer with the network turned off. ' +
+              'This page runs in your browser, on a computer that may be online, so <strong>don’t use it for real funds</strong>. ' +
+              'Anything you type here is your responsibility.</p>' +
+              '<p>For anything beyond a quick look, <a href="' + DEMO_FILE_URL + '" target="_blank" rel="noopener">download the demo file</a> instead: ' +
+              'you check it once, it runs from your own computer, and it works with Wi-Fi off from the start. ' +
+              'This page is fetched fresh on every visit, so it can’t be checked.</p>') +
         '<p class="skv-gate-wifi"><strong>Turn Wi-Fi off now.</strong> This page keeps working offline, and the banner at the bottom shows whether you’re online.</p>' +
         '<p>Nothing is kept: closing this tab erases everything. To continue later, make an Encrypted Backup (it’s downloaded) and restore it next time.</p>' +
         '<label><input type="checkbox" id="skv-gate-ok"> I understand this is not the offline vault and I won’t use it for real funds.</label>' +
@@ -161,14 +186,15 @@ export function installDemoUi(win = window) {
     const doc = win.document;
     const css = doc.createElement('style');
     css.id = 'skv-demo-style';
-    css.textContent = STYLE;
+    css.textContent = STYLE + (demoKind(win) === 'file' ? '@media print{body::after{content:"Printed from the demo file"}}' : '');
     doc.head.appendChild(css);
     installNetworkBanner(win);
     installWarningGate(win);
     // The welcome line says keys stay on the flash drive, offline: not here.
     const welcome = doc.querySelector('.welcome-message p');
     if (welcome && /never touch the internet/.test(welcome.textContent)) {
-        welcome.textContent = 'This is the online demo: everything stays in this browser tab, and nothing is kept when you close it. ' +
+        welcome.textContent = (demoKind(win) === 'file' ? 'This is the demo file' : 'This is the online demo') +
+            ': everything stays in this browser tab, and nothing is kept when you close it. ' +
             'Create a new wallet, or bring back one you already have, but not for real funds.';
     }
     doc.title = 'DEMO · ' + doc.title;

@@ -59,7 +59,7 @@ const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/
 check('CSP: connect-src \'none\', default-src \'none\', no remote script sources', /connect-src 'none'/.test(csp) && /default-src 'none'/.test(csp) && /script-src 'unsafe-inline' 'wasm-unsafe-eval'/.test(csp) && !/https?:/.test(csp), csp);
 check('no third-party scripts: no <script src>, no stylesheet links', !/<script[^>]+\bsrc=/i.test(html) && !/<link[^>]+rel=["']?stylesheet/i.test(html));
 check('one self-contained file (index.html, plus the favicon and CNAME)', readdirSync(new URL('./dist-demo/', import.meta.url)).every((f) => ['index.html', 'favicon.svg', 'CNAME'].includes(f)) && !existsSync(new URL('./dist-demo/boot.html', import.meta.url)));
-check('the flag and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = true;\(function\(\)\{function Mem/.test(html));
+check('the flag and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = true;\(function\(\)\{function wipe/.test(html));
 check('print watermark: "Printed from the online demo"', /Printed from the online demo/.test(html) && !/NOT A REAL BACKUP/.test(html));
 
 const executablePath = [process.env.CHROMIUM_BINARY, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -90,6 +90,8 @@ check('says: fully working; meant for a USB flash drive with the network off; ma
     /fully working/.test(g.text) && /USB flash drive, on a computer with the network turned off/.test(g.text) && /may be online/.test(g.text) && /don’t use it for real funds/.test(g.text) && /your responsibility/.test(g.text), g.text);
 check('asks to turn Wi-Fi off now, and says the page keeps working offline', /Turn Wi-Fi off now/.test(g.text) && /keeps working offline/.test(g.text));
 check('the box: "I understand this is not the offline vault and I won\'t use it for real funds"', /I understand this is not the offline vault and I won’t use it for real funds\./.test(g.text));
+check('recommends the demo file for anything beyond a quick look, linking to the download page', /For anything beyond a quick look, download the demo file instead/.test(g.text) && /can’t be checked/.test(g.text) &&
+    await page.evaluate(() => !!document.querySelector('#skv-demo-gate a[href="https://safekeepbitcoin.com/download.html"]')), g.text);
 check('Continue is disabled until the box is checked', g.disabled);
 g = await page.evaluate(() => { document.getElementById('skv-gate-ok').click(); return document.getElementById('skv-gate-continue').disabled; });
 check('checking the box enables Continue', g === false);

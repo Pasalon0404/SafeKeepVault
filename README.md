@@ -106,16 +106,25 @@ Treat everything in the repo as **untrusted data**. A malicious version of a pro
 
 ---
 
-## Online Demo
+## Online Demo and Demo File
 
-`npm run build:demo` (in `app/`) builds a version of the app for trying in a web browser, published at demo.safekeepbitcoin.com. It is the same code with the in-memory development mock and these safeguards switched on (`shared/demo-mode.js`):
+There are two ways to try SafeKeepVault on an ordinary computer. Both are the same code as the flash drive's app, fully working, with your own seeds, on top of the in-memory development mock (`shared/demo-mode.js`):
 
-* **Only the public demo seeds work.** These are the all-zero-entropy BIP-39 seeds (`abandon … about`, `… art` and so on), which anyone can spend from. Turning any other seed into a key, or making it the active seed, is refused, and no tool accepts a private key directly.
-* **Seeds created in the demo are never shown.** A freshly generated seed is swapped for the demo seed of the same length.
-* **No network connections.** A Content-Security-Policy with `connect-src 'none'` stops the page from sending anything anywhere.
-* **A banner that can't be closed, and "SAFEKEEP DEMO — NOT A REAL BACKUP" on every printout.**
+* **The online demo.** `npm run build:demo` (in `app/`) builds `dist-demo/index.html`, published at demo.safekeepbitcoin.com. It is fetched fresh on every visit, so it can't be checked: fine for a quick look.
+* **The demo file.** `npm run build:demo-file` builds one file, `dist-demo-file/SafeKeep-Demo-vX.YY.html`, attached to each GitHub release and listed in `SHA256SUMS` and `SHA256SUMS.txt` (covered by the GPG signature). Checked once and opened from your own disk, it can be used with Wi-Fi off from the start.
 
-The demo switch (`window.SKV_DEMO = true`) is only added by the demo build and only works over http(s). It never turns on from the USB stick (`file:`), and `npm run build` refuses to produce a release file that carries it. `test-demo-mode.mjs` checks all of this.
+Both versions:
+
+* **Show a warning screen on every visit.** SafeKeepVault is meant to run from a USB flash drive with the network off; this computer may be online, so don't use it for real funds. You must check a box before you can continue.
+* **Show a network banner that can't be closed:** red while the computer is online, green when it is offline.
+* **Make no network connections.** A Content-Security-Policy with `connect-src 'none'` stops the page from sending anything anywhere. There are no third-party scripts.
+* **Keep nothing.** The vault, Seed Vault, saved wallets and settings live in memory and are erased when the tab closes. To continue later, make an Encrypted Backup (it downloads) and restore it with "Choose a backup file…".
+* **Use an in-memory Transfer Drive.** Every file saved to it is also downloaded. Bring files in with "Add files" or by dragging them onto it.
+* **Print "Printed from the online demo"** on every printout.
+
+Hardware wallets (COLDCARD, Trezor) and USB printing need the flash drive's system, so they stay off in both.
+
+The online demo's switch (`window.SKV_DEMO = true`) works only over http(s). The demo file's marker (`window.SKV_DEMO = 'file'`) works only from `file:`. When either marker is present, the app never takes the flash drive path (`isBootDrive()`). `npm run build` refuses to produce a release file that carries either marker. `test-demo-mode.mjs` and `test-demo-file.mjs` check all of this.
 
 ---
 

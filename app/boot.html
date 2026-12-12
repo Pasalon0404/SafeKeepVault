@@ -28,7 +28,7 @@
       // Keys must match _RLQ_APP_SETTINGS_KEYS in the main script block
       // and ALLOWED in safekeep-boot.sh's Settings Watcher.
       window._skbVaultDeviceSettings = null;
-      if (window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true') {
+      if (window.location.protocol === 'file:' && !window.SKV_DEMO && window.location.hash !== '#ephemeral=true') {
         try {
           var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet'];
           var _skbDsXhr = new XMLHttpRequest();
@@ -11923,7 +11923,7 @@ window.skbIdleTimers = (function _installIdleTimers() {
     // website demo has nothing to power off. With the browser closed (at
     // boot or after a lock), unlock-vault.sh's prompts time out instead.
     function _autoOffAvailable() {
-        return window.location.protocol === 'file:';
+        return window.location.protocol === 'file:' && !window.SKV_DEMO;
     }
 
     function _clearAutoOffTimer() {
@@ -12139,7 +12139,7 @@ async function _loadAmnesiaStatus() {
         // reject the fetch synchronously. Short-circuit the fetch, hide
         // the badge, and let the rest of the UI initialize normally.
         var proto = (window.location && window.location.protocol) || '';
-        if (proto !== 'file:') {
+        if (proto !== 'file:' || window.SKV_DEMO) {
             console.warn(
                 '[DEV MODE] Temporary Session attestation skipped — not running from file:// origin. ' +
                 'protocol=' + proto + ' (live USB expected "file:"). The RAM-only badge will stay hidden.'
@@ -12287,7 +12287,9 @@ window.addEventListener('DOMContentLoaded', () => {
     var isDemo = false;
     try {
         isDemo = window.SKV_DEMO === true &&
-            (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+            (window.location.protocol === 'http:' || window.location.protocol === 'https:') ||
+            // The downloadable demo file, opened from disk.
+            (window.SKV_DEMO === 'file' && window.location.protocol === 'file:');
     } catch (e) { isDemo = false; }
 
     if (!isLocalHost && !isDemo) {
@@ -17723,7 +17725,7 @@ function transitionToWelcome() {
             } else {
                 if (heading) heading.textContent = 'Welcome to SafeKeepVault';
                 if (subtitle) subtitle.textContent = _skvDemoActive()
-                    ? 'This is the online demo: everything stays in this browser tab, and nothing is kept when you close it. Create a new wallet, or bring back one you already have, but not for real funds.'
+                    ? (window.SKV_DEMO === 'file' ? 'This is the demo file' : 'This is the online demo') + ': everything stays in this browser tab, and nothing is kept when you close it. Create a new wallet, or bring back one you already have, but not for real funds.'
                     : 'Your keys stay on this flash drive and never touch the internet. Create a new wallet, or bring back one you already have.';
             }
         }
@@ -29819,7 +29821,7 @@ var _psbtFlashSaved = null;   // { name } after a save this session, until the n
 
 function _psbtFlashAvailable() {
     // Normal boots and Temporary Sessions alike (the flash drive never touches the vault).
-    return window.location.protocol === 'file:'
+    return window.location.protocol === 'file:' && !window.SKV_DEMO
         && !!(window.SafeKeepOS && typeof window.SafeKeepOS.getFlashDrive === 'function');
 }
 // After the last signature: where to take it, by QR code and, with a flash drive in, by file.
@@ -40491,7 +40493,7 @@ function _rlqCollectAppSettings() {
  * back by an Encrypted Backup restore. Off in temporary sessions.
  */
 (function _skbDeviceSettingsSync() {
-    if (window.location.protocol !== 'file:' || window.location.hash === '#ephemeral=true') return;
+    if (window.location.protocol !== 'file:' || window.SKV_DEMO || window.location.hash === '#ephemeral=true') return;
     function canon(obj) {
         var keys = Object.keys(obj).sort(), out = {};
         for (var i = 0; i < keys.length; i++) out[keys[i]] = obj[keys[i]];
@@ -41664,7 +41666,7 @@ async function _transferBridgeHandle() {
     var skx = window.SKTransfer;
     if (!skx) return null;
     try {
-        if (window.location.protocol === 'file:') {
+        if (window.location.protocol === 'file:' && !window.SKV_DEMO) {
             var backend = await skx.daemonBackend();
             return backend ? skx.makeHandle(backend) : null;
         }
@@ -48351,7 +48353,7 @@ function skfp_inApp() {
     // The online demo uses the browser's own file picker: your files are on
     // this computer, not on a Transfer Drive.
     if (_skvDemoActive()) return false;
-    return window.location.protocol === 'file:' || !!(window.SafeKeepOS && window.SafeKeepOS._mockLabel);
+    return (window.location.protocol === 'file:' && !window.SKV_DEMO) || !!(window.SafeKeepOS && window.SafeKeepOS._mockLabel);
 }
 
 /* ".7z,.txt,text/plain" → ['.7z', '.txt'] (MIME types are ignored). */

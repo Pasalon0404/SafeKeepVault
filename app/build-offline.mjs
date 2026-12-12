@@ -13,7 +13,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // (demo.safekeepbitcoin.com) into dist-demo/ instead of the release
 // boot.html in dist/. See DEMO BUILD below and shared/demo-mode.js.
 const DEMO = process.argv.includes('--demo');
-const OUT_DIR = DEMO ? 'dist-demo' : 'dist';
+// `npm run build:demo-file` (--demo-file) builds the same demo as one file
+// to download and open from disk: dist-demo-file/SafeKeep-Demo-vX.YY.html,
+// marked window.SKV_DEMO = 'file'. See DEMO FILE below.
+const DEMO_FILE = process.argv.includes('--demo-file');
+const ANY_DEMO = DEMO || DEMO_FILE;
+const OUT_DIR = DEMO ? 'dist-demo' : DEMO_FILE ? 'dist-demo-file' : 'dist';
 
 // SafeKeep OS ships a single self-contained entry point.
 // boot.html is the entire app — Vite inlines all scripts, styles,
@@ -68,7 +73,7 @@ async function buildOfflineSuite() {
     // attestation hash reflects the bytes Chromium will actually load.
     // ------------------------------------------------------------------
     const BOOT_HTML_PATH = join(resolve(__dirname, OUT_DIR), 'boot.html');
-    if (DEMO) {
+    if (ANY_DEMO) {
         // The demo runs the dev mock (in-memory vault, Transfer Drive,
         // Coldcard/Trezor simulators), so the wrapper stays in.
         if (!existsSync(BOOT_HTML_PATH) || !/_SKB_DevModeWrapper/.test(readFileSync(BOOT_HTML_PATH, 'utf8'))) {
@@ -116,7 +121,7 @@ async function buildOfflineSuite() {
         }
         // The release must never carry the online-demo switch.
         if (DEMO_FLAG_RE.test(stripped)) {
-            console.error('[DEV-STRIP] ✗ the online-demo flag (window.SKV_DEMO = true) is in the release build.');
+            console.error('[DEV-STRIP] ✗ a demo marker (window.SKV_DEMO = …) is in the release build.');
             process.exit(1);
         }
 
@@ -163,7 +168,7 @@ async function buildOfflineSuite() {
     // "+ shallow clone" one whose commit count (build number) is incomplete.
     // Fills every element marked data-skv-version (welcome screen, dashboard
     // footer). Runs BEFORE the integrity manifest so the hash covers it.
-    const stamp = versionStamp() + (DEMO ? ' \u00b7 demo' : '');
+    const stamp = versionStamp() + (DEMO ? ' \u00b7 demo' : DEMO_FILE ? ' \u00b7 demo file' : '');
     {
         const html = readFileSync(BOOT_HTML_PATH, 'utf8');
         const SKV_RE = /(<[^>]*\bdata-skv-version\b[^>]*>)[^<]*(<)/g;
@@ -179,6 +184,10 @@ async function buildOfflineSuite() {
 
     if (DEMO) {
         finishDemo(BOOT_HTML_PATH);
+        return;
+    }
+    if (DEMO_FILE) {
+        finishDemoFile(BOOT_HTML_PATH);
         return;
     }
 
@@ -223,7 +232,9 @@ async function buildOfflineSuite() {
 //     nothing the app stores outlives the tab;
 // and writes dist-demo/index.html, the file the demo site serves.
 // The release build never gets these (and refuses to ship the flag).
-const DEMO_FLAG_RE = /window\.SKV_DEMO\s*=\s*true/;
+// Any demo marker at all: the online demo's (window.SKV_DEMO = true) and the
+// demo file's (window.SKV_DEMO = 'file'). The release build refuses both.
+export const DEMO_FLAG_RE = /window\.SKV_DEMO\s*=(?!=)/;
 const DEMO_CSP = [
     "default-src 'none'",
     "script-src 'unsafe-inline' 'wasm-unsafe-eval'",
@@ -239,11 +250,15 @@ const DEMO_CSP = [
 ].join('; ');
 
 // Replaces localStorage and sessionStorage with in-memory stores before any
-// app code runs, after clearing whatever an older demo left behind. The
-// seed session, settings and everything else then vanish with the tab.
-// window.SKV_DEMO_MEMORY_STORAGE says whether the swap took.
+// app code runs, after removing SafeKeep's own keys left by an older demo
+// (only those: on file:// some browsers share one storage area among all
+// local files). The seed session, settings and everything else then vanish
+// with the tab. window.SKV_DEMO_MEMORY_STORAGE says whether the swap took;
+// if a browser refuses it, SafeKeep's keys are removed again when the tab
+// is closed.
 const DEMO_STORAGE_SHIM =
     '(function(){' +
+    'function wipe(st){try{for(var i=st.length-1;i>=0;i--){var k=st.key(i);if(/^safekeep/i.test(k))st.removeItem(k);}}catch(e){}}' +
     'function Mem(){var m=new Map();' +
     'Object.defineProperty(this,"length",{get:function(){return m.size;}});' +
     'this.key=function(i){var k=Array.from(m.keys());return i>=0&&i<k.length?k[i]:null;};' +
@@ -253,10 +268,10 @@ const DEMO_STORAGE_SHIM =
     'this.clear=function(){m.clear();};}' +
     'var ok=true;' +
     '["localStorage","sessionStorage"].forEach(function(n){' +
-    'try{window[n].clear();}catch(e){}' +
+    'var real=null;try{real=window[n];wipe(real);}catch(e){}' +
     'var s=new Mem();' +
     'try{Object.defineProperty(window,n,{value:s,configurable:true,writable:false});}catch(e){}' +
-    'if(window[n]!==s)ok=false;});' +
+    'if(window[n]!==s){ok=false;if(real)window.addEventListener("pagehide",function(){wipe(real);});}});' +
     'window.SKV_DEMO_MEMORY_STORAGE=ok;' +
     '})();';
 
@@ -280,6 +295,36 @@ function finishDemo(bootHtmlPath) {
     // public/CNAME names the main site; the demo has its own domain.
     writeFileSync(join(dir, 'CNAME'), 'demo.safekeepbitcoin.com\n', { encoding: 'utf8' });
     console.log('\n🧪 Demo build written to ' + join(dir, 'index.html'));
+}
+
+// ----------------------------------------------------------------------
+// DEMO FILE — the same demo, to download and open from disk
+// ----------------------------------------------------------------------
+// Same as the online demo (CSP with connect-src 'none', in-memory storage,
+// the warning screen and banner), but marked window.SKV_DEMO = 'file':
+// demo-mode.js accepts that marker only on file://, and shared/boot.js's
+// isBootDrive() and every other flash drive check say "not the flash drive"
+// whenever a marker is there. Written as SafeKeep-Demo-vX.YY.html.
+function finishDemoFile(bootHtmlPath) {
+    const html = readFileSync(bootHtmlPath, 'utf8');
+    const HEAD_RE = /<head>/i;
+    if (!HEAD_RE.test(html)) {
+        console.error('[DEMO FILE] ✗ no <head> in dist-demo-file/boot.html.');
+        process.exit(1);
+    }
+    const inject =
+        '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + DEMO_CSP + '">\n' +
+        '    <meta name="description" content="SafeKeepVault demo file. The full app, running from this computer: turn Wi-Fi off, and don\u2019t use it for real bitcoin. Nothing is kept after the tab closes.">\n' +
+        "    <script>window.SKV_DEMO = 'file';" + DEMO_STORAGE_SHIM + '</script>';
+    const out = html.replace(HEAD_RE, inject);
+    let release = '0.0';
+    try { release = readFileSync(resolve(__dirname, 'VERSION'), 'utf8').trim() || release; } catch (_) {}
+    const dir = dirname(bootHtmlPath);
+    const name = 'SafeKeep-Demo-v' + release + '.html';
+    writeFileSync(join(dir, name), out, { encoding: 'utf8' });
+    unlinkSync(bootHtmlPath);
+    for (const extra of ['CNAME', 'manifest.json']) { try { unlinkSync(join(dir, extra)); } catch (_) {} }
+    console.log('\n🧪 Demo file written to ' + join(dir, name));
 }
 
 function commitTime() {
@@ -312,4 +357,5 @@ function versionStamp() {
     }
 }
 
-buildOfflineSuite();
+// Run only as a script (tests import DEMO_FLAG_RE without building).
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildOfflineSuite();
