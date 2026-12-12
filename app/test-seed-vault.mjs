@@ -114,7 +114,7 @@ for (const id of ['sv-banner', 'sv-banner-name', 'sv-banner-fp', 'dashv2-switch-
 }
 ck('every element the code uses exists once', true);
 const visible = html.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '');
-ck('American English in the app: "Mom\'s wallet", "check" boxes (no "Mum", no "tick")', html.includes('placeholder="e.g. Mom&rsquo;s wallet"') && !/\bMum\b/.test(visible) && !/['>"][^'"<>\n]*\b[Tt]ick(ed)?\b/.test(visible));
+ck('American English in the app: "Mom\'s wallet", "check" boxes (no "Mum", no "tick")', html.includes('placeholder="e.g. Mom&rsquo;s wallet"') && !/\bMum\b/.test(visible) && !/['>"][^'"<>\n]*\b[Tt]ick(ed|ing)?\b/.test(visible) && !/\b[Tt]icking\b/.test(visible));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
