@@ -528,6 +528,9 @@ const SafeKeepOS = (() => {
    * vs the demo website (http/https).
    */
   function isBootDrive() {
+    // The downloadable demo file also runs from file://; it carries a demo
+    // marker (window.SKV_DEMO), which the release build refuses to contain.
+    if (window.SKV_DEMO) return false;
     return window.location.protocol === 'file:';
   }
 

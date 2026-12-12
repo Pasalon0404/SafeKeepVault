@@ -1335,7 +1335,10 @@ proof). The maintainer adds the GPG signature by hand. `npm run
 verify-release` rebuilds a stamped commit and compares bytes. The OS
 image is not reproducible. A start-up self-check runs published vectors
 before the app accepts any input. An online demo (`npm run build:demo`,
-demo.safekeepbitcoin.com) only accepts the public all-zero-entropy seeds.
+demo.safekeepbitcoin.com) and a downloadable demo file (`npm run
+build:demo-file`, attached to each release) run the full app with your
+own seeds, in memory only, behind a warning screen; the release build
+refuses either demo marker.
 
 **First boot and factory reset.** `setup-vault.sh` takes the master
 passphrase by QR (30-second limit, then back to the choice) or typed

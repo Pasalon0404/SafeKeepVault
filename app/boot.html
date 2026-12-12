@@ -28,7 +28,7 @@
       // Keys must match _RLQ_APP_SETTINGS_KEYS in the main script block
       // and ALLOWED in safekeep-boot.sh's Settings Watcher.
       window._skbVaultDeviceSettings = null;
-      if (window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true') {
+      if (window.location.protocol === 'file:' && !window.SKV_DEMO && window.location.hash !== '#ephemeral=true') {
         try {
           var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet'];
           var _skbDsXhr = new XMLHttpRequest();
@@ -10551,6 +10551,13 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                             Selected: <span id="rlq-selected-file-name"></span>
                         </div>
 
+                        <!-- Online demo: pick a backup file saved earlier (it's downloaded when made). -->
+                        <div class="skv-demo-only" hidden style="margin-bottom: 0.5rem;">
+                            <button type="button" class="skb-btn" onclick="document.getElementById('rlq-demo-file-input').click()">Choose a backup file&hellip;</button>
+                            <input type="file" id="rlq-demo-file-input" hidden accept=".skdemo" data-skfp-title="Choose a backup file" onchange="rlq_demoAddBackup(this.files); this.value = '';">
+                            <span style="font-size: 0.75rem; color: var(--skb-text-muted); margin-left: 0.4rem;">A backup made in the demo, from your Downloads folder.</span>
+                        </div>
+
                         <!-- Bring a backup in with the Courier (animated QR loop from a phone
                              or computer), so a new flash drive never has to be plugged into another
                              computer. The file is saved to the Transfer Drive and selected. -->
@@ -11339,10 +11346,16 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                     <span class="archive-dir-label" id="archive-dir-label" style="font-family: var(--skb-mono); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; color: var(--skb-primary);">
                         TRANSFER://
                     </span>
-                    <button type="button" class="skb-btn archive-refresh-btn" onclick="archive_refresh()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">
-                        &#8635; REFRESH
-                    </button>
+                    <span style="display: flex; gap: 0.5rem;">
+                        <!-- Online demo: bring files from this computer onto the in-memory Transfer Drive. -->
+                        <button type="button" class="skb-btn skv-demo-only" id="archive-add-btn" hidden onclick="document.getElementById('archive-add-input').click()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">Add files</button>
+                        <button type="button" class="skb-btn archive-refresh-btn" onclick="archive_refresh()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">
+                            &#8635; REFRESH
+                        </button>
+                    </span>
                 </div>
+                <input type="file" id="archive-add-input" multiple hidden data-skfp-title="Choose files to add to the Transfer Drive" onchange="archive_addFiles(this.files); this.value = '';">
+                <p class="skv-demo-only" id="archive-drop-hint" hidden style="font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">In the online demo the Transfer Drive lives in this browser tab. Add files with <b>Add files</b>, or drag them onto this page. Every file SafeKeep saves here is also downloaded.</p>
             </div>
         </div>
 
@@ -11910,7 +11923,7 @@ window.skbIdleTimers = (function _installIdleTimers() {
     // website demo has nothing to power off. With the browser closed (at
     // boot or after a lock), unlock-vault.sh's prompts time out instead.
     function _autoOffAvailable() {
-        return window.location.protocol === 'file:';
+        return window.location.protocol === 'file:' && !window.SKV_DEMO;
     }
 
     function _clearAutoOffTimer() {
@@ -12126,7 +12139,7 @@ async function _loadAmnesiaStatus() {
         // reject the fetch synchronously. Short-circuit the fetch, hide
         // the badge, and let the rest of the UI initialize normally.
         var proto = (window.location && window.location.protocol) || '';
-        if (proto !== 'file:') {
+        if (proto !== 'file:' || window.SKV_DEMO) {
             console.warn(
                 '[DEV MODE] Temporary Session attestation skipped — not running from file:// origin. ' +
                 'protocol=' + proto + ' (live USB expected "file:"). The RAM-only badge will stay hidden.'
@@ -12274,7 +12287,9 @@ window.addEventListener('DOMContentLoaded', () => {
     var isDemo = false;
     try {
         isDemo = window.SKV_DEMO === true &&
-            (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+            (window.location.protocol === 'http:' || window.location.protocol === 'https:') ||
+            // The downloadable demo file, opened from disk.
+            (window.SKV_DEMO === 'file' && window.location.protocol === 'file:');
     } catch (e) { isDemo = false; }
 
     if (!isLocalHost && !isDemo) {
@@ -12292,7 +12307,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
     var params = null;
     try { params = new URLSearchParams(window.location.search); } catch (e) { params = null; }
-    var devMode = isDemo ? 'seeded' : 'normal';
+    // The online demo starts like a new flash drive: create or restore a seed.
+    var devMode = 'normal';
     if (params) {
         var raw = (params.get('devMode') || '').toLowerCase();
         var ALLOWED = { normal: 1, seeded: 1, ephemeral: 1, amnesia: 1, seedfree: 1 };
@@ -12529,10 +12545,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
         restoreMasterSeed: async function (mnemonic) {
             var mn = String(mnemonic || '').trim();
-            if (isDemo && !(window.SKVDemo && window.SKVDemo.isDemoSeed(mn))) {
-                if (window.SKVDemo) window.SKVDemo.noticeRefused();
-                throw new Error((window.SKVDemo && window.SKVDemo.refusalMessage) || 'SafeKeep demo: only the public demo seeds work here.');
-            }
             var fp = await _devMasterFp(mn);   // REAL BIP-32 fp, not djb2
             var wc = mn ? mn.split(/\s+/).length : 0;
             _fingerprint = fp;
@@ -12956,6 +12968,169 @@ window.addEventListener('DOMContentLoaded', () => {
         listTransfer: async function () { return []; }
     };
 
+    // Documents: the real bridge (shared/boot.js) keeps them in memory when
+    // it isn't on a flash drive; it reaches us through the setter below.
+    var _realOS = null;
+    ['listDocuments', 'readDocument', 'saveDocument', 'renameDocument', 'deleteDocument'].forEach(function (n) {
+        mockOS[n] = function () {
+            if (!_realOS || typeof _realOS[n] !== 'function') return Promise.resolve({ ok: false, saved: false, documents: [], error: 'Documents aren\u2019t ready yet.' });
+            return _realOS[n].apply(_realOS, arguments);
+        };
+    });
+    Object.defineProperty(mockOS, 'DOC_MAX_BYTES', { get: function () { return (_realOS && _realOS.DOC_MAX_BYTES) || 100 * 1024 * 1024; } });
+
+    // 2FA accounts, in memory (same identity rule as shared/boot.js:
+    // issuer + account + secret). Kept here, not in the real bridge, so
+    // restoring a backup can replace them.
+    var _dev2fa = new Map();
+    function _dev2faKey(a) { return [a && a.issuer, a && a.account, a && a.secret].map(function (x) { return String(x || ''); }).join('\u0000'); }
+    mockOS.save2fa = async function (accounts) {
+        if (!Array.isArray(accounts) || accounts.length === 0) return { saved: false, error: 'No accounts to save.' };
+        var added = 0;
+        accounts.forEach(function (a) { var k = _dev2faKey(a); if (!_dev2fa.has(k)) added++; _dev2fa.set(k, JSON.parse(JSON.stringify(a))); });
+        return { saved: true, added: added, total: _dev2fa.size };
+    };
+    mockOS.load2fa = async function () { return { accounts: Array.from(_dev2fa.values()).map(function (a) { return JSON.parse(JSON.stringify(a)); }) }; };
+
+    // -----------------------------------------------------------
+    // Encrypted Backup, in the browser (dev server and online demo).
+    // The OS makes real backups with 7z; here the in-memory vault is
+    // written as JSON, encrypted with AES-256-GCM under a key from the
+    // password (PBKDF2-SHA256, 600,000 rounds, random salt), saved to the
+    // Transfer Drive as Safekeep_backup_DATE.skdemo (downloaded too, in the
+    // demo). The same password opens it in the demo or the dev server.
+    // File: "SKDEMOBK1" | salt(16) | iv(12) | ciphertext+tag.
+    // -----------------------------------------------------------
+    var _BK_MAGIC = 'SKDEMOBK1';
+    var _BK_ITER = 600000;
+    var _bkPending = null;   // { filename, data } between unlock and restore
+    function _bkB64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+    function _bkUnB64(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+    async function _bkKey(password, salt) {
+        var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: _BK_ITER, hash: 'SHA-256' }, base,
+            { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+    async function _bkEncrypt(obj, password) {
+        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+        var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, await _bkKey(password, salt),
+            new TextEncoder().encode(JSON.stringify(obj))));
+        var magic = new TextEncoder().encode(_BK_MAGIC);
+        var out = new Uint8Array(magic.length + 28 + ct.length);
+        out.set(magic, 0); out.set(salt, magic.length); out.set(iv, magic.length + 16); out.set(ct, magic.length + 28);
+        return out;
+    }
+    async function _bkDecrypt(bytes, password) {
+        var m = _BK_MAGIC.length;
+        if (!bytes || bytes.length < m + 29 || new TextDecoder().decode(bytes.subarray(0, m)) !== _BK_MAGIC) throw new Error('This isn’t a SafeKeep demo backup.');
+        var pt;
+        try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(m + 16, m + 28) }, await _bkKey(password, bytes.subarray(m, m + 16)), bytes.subarray(m + 28)); }
+        catch (e) { throw new Error('Incorrect password or corrupted archive.'); }
+        var data = JSON.parse(new TextDecoder().decode(pt));
+        if (!data || data.format !== 'safekeep-demo-backup' || data.version !== 1 || typeof data.items !== 'object') throw new Error('This backup can’t be read here.');
+        return data;
+    }
+    function _bkDrive() { return window.vaultTransferDriveHandle || null; }
+    async function _bkRead(filename) {
+        var h = _bkDrive();
+        if (!h) throw new Error('The Transfer Drive isn’t mounted.');
+        var f = await (await h.getFileHandle(filename)).getFile();
+        return new Uint8Array(await f.arrayBuffer());
+    }
+    function _bkClone(x) { return JSON.parse(JSON.stringify(x)); }
+    function _bkManifest(items) {
+        var n = function (o) { return o ? (Array.isArray(o) ? o.length : Object.keys(o).length) : 0; };
+        return {
+            codex: !!items.codex, codexCount: n(items.codex),
+            documents: !!items.documents, documentsCount: n(items.documents),
+            settings: !!items.settings, cipher: !!items.cipher, cipherCount: n(items.cipher),
+            twofa: !!items.twofa, seed: !!(items.seed && items.seed.master)
+        };
+    }
+    mockOS.createReliquary = async function (selections, password, payload, opts) {
+        if (!Array.isArray(selections) || !selections.length) return { created: false, error: 'Select at least one item.' };
+        if (!password) return { created: false, error: 'Encryption password is required.' };
+        var h = _bkDrive();
+        if (!h) return { created: false, error: 'The Transfer Drive isn’t mounted.' };
+        var items = {};
+        if (selections.indexOf('codex') >= 0) items.codex = _bkClone(_notesStore);
+        if (selections.indexOf('cipher') >= 0) items.cipher = _bkClone(_passphraseStore);
+        if (selections.indexOf('twofa') >= 0) items.twofa = Array.from(_dev2fa.values()).map(_bkClone);
+        if (selections.indexOf('settings') >= 0) items.settings = { app: _bkClone((payload && payload.settings) || {}), savedWallets: _bkClone(_devSavedWallets),
+            receiveIndex: _bkClone(_devReceiveIndex), signatureHistory: _bkClone(_devSigHistory) };
+        if (selections.indexOf('seed') >= 0) items.seed = { master: _currentSeed ? { mnemonic: _currentSeed.mnemonic } : null,
+            seedVault: (opts && opts.seedVault === false) ? [] : _bkClone(_devSeedVault) };
+        if (selections.indexOf('documents') >= 0) {
+            items.documents = [];
+            var l = await mockOS.listDocuments();
+            for (var i = 0; i < ((l && l.documents) || []).length; i++) {
+                var d = l.documents[i], r = await mockOS.readDocument(d.id);
+                if (r && r.ok) items.documents.push({ name: d.name, b64: _bkB64(r.bytes) });
+            }
+        }
+        var day = new Date().toISOString().slice(0, 10);
+        var filename = 'Safekeep_backup_' + day + '.skdemo';
+        var bytes = await _bkEncrypt({ format: 'safekeep-demo-backup', version: 1, created: new Date().toISOString(), items: items }, password);
+        var w = await (await h.getFileHandle(filename, { create: true })).createWritable();
+        await w.write(new Blob([bytes]));
+        await w.close();
+        _devLastBackup = { date: new Date().toISOString(), filename: filename, items: selections.slice() };
+        _devBackupChanges = { tracked: true, changed: false, items: {} };
+        return { created: true, filename: filename };
+    };
+    mockOS.listBackups = async function () {
+        var h = _bkDrive();
+        if (!h || typeof h._list !== 'function') return [];
+        return (await h._list()).map(function (f) { return f.name; }).filter(function (n) { return /\.skdemo$/i.test(n); });
+    };
+    mockOS.inspectReliquary = async function (filename, password) {
+        try {
+            var data = await _bkDecrypt(await _bkRead(filename), password);
+            _bkPending = { filename: filename, data: data };
+            return { unlocked: true, manifest: _bkManifest(data.items) };
+        } catch (e) { return { unlocked: false, error: e.message }; }
+    };
+    mockOS.checkReliquary = async function (filename, password, seedHash) {
+        try {
+            var data = await _bkDecrypt(await _bkRead(filename), password);
+            var m = _bkManifest(data.items), match = null;
+            if (m.seed && seedHash) {
+                var norm = String(data.items.seed.master.mnemonic).normalize('NFKD').toLowerCase().trim().split(/\s+/).join(' ');
+                var dg = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm)));
+                match = Array.from(dg).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('') === seedHash;
+            }
+            return Object.assign({ ok: true, seedMatch: match }, m);
+        } catch (e) { return { ok: false, error: e.message }; }
+    };
+    mockOS.commitReliquary = async function (mode, filename, password) {
+        var data;
+        try {
+            data = (_bkPending && _bkPending.filename === filename) ? _bkPending.data : await _bkDecrypt(await _bkRead(filename), password);
+        } catch (e) { return { committed: false, error: e.message }; }
+        _bkPending = null;
+        var it = data.items, seed = null;
+        if (it.codex) { Object.keys(_notesStore).forEach(function (k) { delete _notesStore[k]; }); Object.assign(_notesStore, it.codex); }
+        if (it.cipher) { Object.keys(_passphraseStore).forEach(function (k) { delete _passphraseStore[k]; }); Object.assign(_passphraseStore, it.cipher); }
+        if (it.twofa) { _dev2fa.clear(); it.twofa.forEach(function (a) { _dev2fa.set(_dev2faKey(a), a); }); }
+        if (it.settings) {
+            _devSavedWallets = it.settings.savedWallets || [];
+            _devReceiveIndex = it.settings.receiveIndex || {};
+            _devSigHistory = it.settings.signatureHistory || [];
+            Object.keys(it.settings.app || {}).forEach(function (k) { try { localStorage.setItem(k, it.settings.app[k]); } catch (_) {} });
+        }
+        if (it.documents) {
+            var l = await mockOS.listDocuments();
+            for (var i = 0; i < ((l && l.documents) || []).length; i++) await mockOS.deleteDocument(l.documents[i].id);
+            for (var j = 0; j < it.documents.length; j++) await mockOS.saveDocument(it.documents[j].name, _bkUnB64(it.documents[j].b64));
+        }
+        if (it.seed) {
+            _devSeedVault = it.seed.seedVault || [];
+            if (it.seed.master && it.seed.master.mnemonic) seed = await mockOS.restoreMasterSeed(it.seed.master.mnemonic);
+        }
+        // No page reload here: in memory, a reload would erase what was restored.
+        return { committed: true, inPlace: true, seed: seed };
+    };
+
     // -----------------------------------------------------------
     // 4. INSTALL MOCK — sticky override that survives boot-entry.js
     // -----------------------------------------------------------
@@ -12969,7 +13144,9 @@ window.addEventListener('DOMContentLoaded', () => {
             get: function () { return backing; },
             set: function (v) {
                 if (v && v._isMock) { backing = v; return; }
-                // Production module tried to replace us — ignore.
+                // Production module tried to replace us — ignore it, but keep
+                // it: its in-memory Documents are used above.
+                if (v && typeof v === 'object') _realOS = v;
                 console.log('[DEV MOCK] Ignored SafeKeepOS reassignment (sticky mock active).');
             },
             configurable: true
@@ -12986,16 +13163,7 @@ window.addEventListener('DOMContentLoaded', () => {
         var seedSessionMock = {
             _isMock: true,
             get:             function ()   { return _session; },
-            set:             function (s)  {
-                // Online demo: only a public demo seed may become the active
-                // seed (same rule as shared/seed-session.js; fails closed).
-                if (isDemo && s && s.mnemonic &&
-                    !(window.SKVDemo && window.SKVDemo.isDemoSeed(s.mnemonic))) {
-                    if (window.SKVDemo) window.SKVDemo.noticeRefused();
-                    throw new Error((window.SKVDemo && window.SKVDemo.refusalMessage) || 'SafeKeep demo: only the public demo seeds work here.');
-                }
-                _session = s;
-            },
+            set:             function (s)  { _session = s; },
             clear:           function ()   { _session = null; _sessionPP = ''; },
             setPassphrase:   function (pp) { _sessionPP = pp || ''; },
             getPassphrase:   function ()   { return _sessionPP; },
@@ -17556,7 +17724,9 @@ function transitionToWelcome() {
                 if (subtitle) subtitle.textContent = 'This flash drive doesn\u2019t keep your seed. Scan your SeedQR or type your words to start: they stay in memory until you lock or shut down. Your passphrases, saved wallets and notes are in the vault.';
             } else {
                 if (heading) heading.textContent = 'Welcome to SafeKeepVault';
-                if (subtitle) subtitle.textContent = 'Your keys stay on this flash drive and never touch the internet. Create a new wallet, or bring back one you already have.';
+                if (subtitle) subtitle.textContent = _skvDemoActive()
+                    ? (window.SKV_DEMO === 'file' ? 'This is the demo file' : 'This is the online demo') + ': everything stays in this browser tab, and nothing is kept when you close it. Create a new wallet, or bring back one you already have, but not for real funds.'
+                    : 'Your keys stay on this flash drive and never touch the internet. Create a new wallet, or bring back one you already have.';
             }
         }
     } catch (e) {
@@ -18069,16 +18239,6 @@ async function amnesiaSaveToVault() {
 // Amnesia Mode is active. This runs once after boot-entry.js
 // has exposed SafeKeepOS on window.
 
-// Online demo (shared/demo-mode.js): a freshly generated seed is never
-// shown. It is swapped for the public demo seed of the same length, which is
-// the all-zero-entropy seed, so any raw entropy bytes are zeroed to match.
-// A no-op everywhere else.
-function _skvDemoGenerated(mnemonic, entropyBytes) {
-    if (!(window.SKVDemo && window.SKVDemo.active)) return mnemonic;
-    if (entropyBytes && typeof entropyBytes.fill === 'function') entropyBytes.fill(0);
-    return window.SKVDemo.replaceGenerated(mnemonic);
-}
-
 function _installAmnesiaGatekeeper() {
     var os = window.SafeKeepOS;
     if (!os || os._amnesiaPatched) return;
@@ -18114,7 +18274,6 @@ function _installAmnesiaGatekeeper() {
             } else {
                 mnemonic = btc.bip39.generateMnemonic(btc.wordlist, _strength);
             }
-            mnemonic = _skvDemoGenerated(mnemonic);
             var seed = await btc.bip39.mnemonicToSeed(mnemonic);
             var master = btc.HDKey.fromMasterSeed(seed);
             var fingerprint = master.fingerprint.toString(16).toUpperCase().padStart(8, '0');
@@ -19078,7 +19237,6 @@ async function _ephemeralGenerateAndCommit(strength, userEntropyBytes) {
     } else {
         mnemonic = btc.bip39.generateMnemonic(btc.wordlist, _strength);
     }
-    mnemonic = _skvDemoGenerated(mnemonic);
     return await _ephemeralCommitSeed(mnemonic);
 }
 
@@ -29663,7 +29821,7 @@ var _psbtFlashSaved = null;   // { name } after a save this session, until the n
 
 function _psbtFlashAvailable() {
     // Normal boots and Temporary Sessions alike (the flash drive never touches the vault).
-    return window.location.protocol === 'file:'
+    return window.location.protocol === 'file:' && !window.SKV_DEMO
         && !!(window.SafeKeepOS && typeof window.SafeKeepOS.getFlashDrive === 'function');
 }
 // After the last signature: where to take it, by QR code and, with a flash drive in, by file.
@@ -39121,7 +39279,6 @@ function _docsDate(iso) {
 
 /** Why Documents can't be used right now, or '' when it can. */
 function _docsUnavailableReason() {
-    if (window.SKV_DEMO) return 'Documents are kept in the encrypted vault on a SafeKeep flash drive, so they aren\'t part of the online demo.';
     var amnesia = typeof isAmnesiaMode === 'function' && isAmnesiaMode();
     var idLabel = ((document.getElementById('dash-identity-label') || {}).textContent || '').toLowerCase();
     if (amnesia || idLabel.indexOf('temporary') >= 0) {
@@ -40336,7 +40493,7 @@ function _rlqCollectAppSettings() {
  * back by an Encrypted Backup restore. Off in temporary sessions.
  */
 (function _skbDeviceSettingsSync() {
-    if (window.location.protocol !== 'file:' || window.location.hash === '#ephemeral=true') return;
+    if (window.location.protocol !== 'file:' || window.SKV_DEMO || window.location.hash === '#ephemeral=true') return;
     function canon(obj) {
         var keys = Object.keys(obj).sort(), out = {};
         for (var i = 0; i < keys.length; i++) out[keys[i]] = obj[keys[i]];
@@ -40569,6 +40726,8 @@ function rlq_classifyEntry(filename) {
     var name = String(filename || '');
     var lower = name.toLowerCase();
     if (lower.slice(-3) === '.7z')   return 'backup';
+    // Backups made in the browser (online demo, dev server): see the mock.
+    if (lower.slice(-7) === '.skdemo' && window.SafeKeepOS && window.SafeKeepOS._mockLabel) return 'backup';
     if (lower.slice(-5) === '.json') return 'export';
     return 'unknown';
 }
@@ -41200,6 +41359,14 @@ async function rlq_unlock() {
  * The internal wire-protocol call still passes 'overwrite' explicitly
  * to preserve the contract with the bash watcher daemon.
  */
+// Online demo: a backup file from this computer → the Transfer Drive → selected.
+async function rlq_demoAddBackup(fileList) {
+    var added = await archive_addFiles(fileList);
+    if (!added.length) return;
+    try { await rlq_refreshBackupList(); } catch (_) {}
+    if (typeof rlq_pickBackup === 'function') rlq_pickBackup(added[0]);
+}
+
 async function rlq_commit() {
     // ── Re-entrancy guard ──
     // Without this, every extra click on "Restore Backup" fired a fresh COMMIT
@@ -41227,6 +41394,17 @@ async function rlq_commit() {
         var os = window.SafeKeepOS;
         var result = await os.commitReliquary('overwrite', fname, fpw);
 
+        if (result.committed && result.inPlace) {
+            // In the browser (online demo): restored in memory. A reload would
+            // erase it, so go straight to the Dashboard instead.
+            _rlqLastManifest = null;
+            rlq_commit._busy = false;
+            if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = ''; }
+            showStatus('Backup restored.', 'success');
+            var cur = result.seed || (window.SeedSession && window.SeedSession.get && window.SeedSession.get());
+            if (cur && cur.mnemonic && typeof transitionToDashboard === 'function') transitionToDashboard(cur);
+            return;
+        }
         if (result.committed) {
             showStatus('Vault restored successfully. Reloading application...', 'success');
             _rlqLastManifest = null;
@@ -41439,18 +41617,68 @@ function _dashSyncMountStatus() {
  * legacy showDirectoryPicker flow.
  */
 var _skxDevBackend = null;
+// Online demo: each file the app writes to the Transfer Drive is also
+// downloaded, since the drive itself vanishes with the tab.
+function _skvDemoDownload(name, blob) {
+    try { window.SKTransfer.download(name, blob); } catch (_) {}
+    try { if (window.SKVDemo && window.SKVDemo.notice) window.SKVDemo.notice('Saved to the Transfer Drive and to your Downloads folder: ' + name); } catch (_) {}
+}
+// Online demo: bring files from this computer onto the in-memory Transfer
+// Drive (Add files, drag and drop, Choose a backup file). They aren't
+// downloaded back. Returns the names added.
+async function archive_addFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return [];
+    if (!window.vaultTransferDriveHandle && typeof _transferAutoMount === 'function') { try { await _transferAutoMount(); } catch (_) {} }
+    var h = window.vaultTransferDriveHandle;
+    if (!h || !h._backend || typeof h._backend.add !== 'function') { showStatus('Files can be added to the Transfer Drive only in the online demo.', 'error'); return []; }
+    var added = [];
+    for (var i = 0; i < files.length; i++) {
+        var name = String(files[i].name || 'file').replace(/[\/\\\x00-\x1f\x7f]/g, '_').replace(/^\.+/, '') || 'file';
+        try { await h._backend.add(name, files[i]); added.push(name); }
+        catch (e) { showStatus('\u201c' + files[i].name + '\u201d wasn\u2019t added: ' + e.message, 'error'); }
+    }
+    if (added.length) {
+        try { if (typeof archive_refresh === 'function') await archive_refresh(); } catch (_) {}
+        showStatus('Added to the Transfer Drive: ' + added.join(', '), 'success');
+    }
+    return added;
+}
+(function _skvDemoTransferUi() {
+    function on() {
+        if (!_skvDemoActive()) return;
+        document.querySelectorAll('.skv-demo-only').forEach(function (el) { el.hidden = false; });
+        var target = document.getElementById('state-archive') || document.body;
+        target.addEventListener('dragover', function (e) {
+            if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+        });
+        target.addEventListener('drop', function (e) {
+            if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+            e.preventDefault();
+            archive_addFiles(e.dataTransfer.files);
+        });
+    }
+    if (document.readyState === 'complete') on();
+    else window.addEventListener('load', on);
+})();
+
 async function _transferBridgeHandle() {
     var skx = window.SKTransfer;
     if (!skx) return null;
     try {
-        if (window.location.protocol === 'file:') {
+        if (window.location.protocol === 'file:' && !window.SKV_DEMO) {
             var backend = await skx.daemonBackend();
             return backend ? skx.makeHandle(backend) : null;
         }
         // Localhost dev server with the SafeKeepOS mock: in-memory drive so
-        // the prompt-free flow can be exercised without the daemon.
+        // the prompt-free flow can be exercised without the daemon. In the
+        // online demo, every file written to it is also downloaded.
         if (window.SafeKeepOS && window.SafeKeepOS._mockLabel) {
-            if (!_skxDevBackend) _skxDevBackend = skx.memoryBackend('TRANSFER (dev mock)');
+            if (!_skxDevBackend) {
+                _skxDevBackend = _skvDemoActive()
+                    ? skx.memoryBackend('TRANSFER (in this browser tab)', { onWrite: _skvDemoDownload })
+                    : skx.memoryBackend('TRANSFER (dev mock)');
+            }
             return skx.makeHandle(_skxDevBackend);
         }
     } catch (e) {
@@ -41503,6 +41731,10 @@ async function archive_mount() {
     if (bridged) {
         _archiveAdoptHandle(bridged);
         try { await archive_refresh(); } catch (_) {}
+        return;
+    }
+    if (_skvDemoActive()) {
+        showStatus('The Transfer Drive isn\u2019t ready yet. Try again in a moment.', 'error');
         return;
     }
     if (typeof window.showDirectoryPicker !== 'function') {
@@ -47313,7 +47545,6 @@ async function _eobFinalizeEntropy(entropy) {
     // the dashboard branch needs the raw bytes to render Hex/Binary.
     var mnemonic = bip39.entropyToMnemonic(entropy, wordlist);
     if (!mnemonic) throw new Error('Mnemonic generation failed.');
-    mnemonic = _skvDemoGenerated(mnemonic, entropy);
 
     // Stop camera + detach listeners. No-op for the easy path (it never
     // started them), but safe and keeps the manual path's behavior.
@@ -48119,7 +48350,10 @@ async function s39r_restorePending() {
 var _skfpOpen = null;   // { resolve } while the picker is showing
 
 function skfp_inApp() {
-    return window.location.protocol === 'file:' || !!(window.SafeKeepOS && window.SafeKeepOS._mockLabel);
+    // The online demo uses the browser's own file picker: your files are on
+    // this computer, not on a Transfer Drive.
+    if (_skvDemoActive()) return false;
+    return (window.location.protocol === 'file:' && !window.SKV_DEMO) || !!(window.SafeKeepOS && window.SafeKeepOS._mockLabel);
 }
 
 /* ".7z,.txt,text/plain" → ['.7z', '.txt'] (MIME types are ignored). */
@@ -48271,14 +48505,9 @@ var _ccbBoxes = null;        // 12 word boxes for the backup password
 var _ccbTyped = false;       // COLDCARD Q typed password instead of words
 var _ccbSummary = null;      // ColdcardBackup.summarizeBackup result (holds the words)
 
-// The online demo (shared/demo-mode.js) doesn't offer the COLDCARD backup
-// screens: a real backup could be opened there, and the USB path only
-// reaches the dev mock. _skvDemoOff() hides their buttons; these refuse too.
-var SKV_DEMO_CCB_MSG = 'SafeKeep demo: bringing in a COLDCARD backup works only on the offline vault, run from its USB flash drive. As a rule, never open a real backup on a website.';
 function _skvDemoActive() { return !!(window.SKVDemo && window.SKVDemo.active); }
 
 function showColdcardRecoveryPanel() {
-    if (_skvDemoActive()) { showStatus(SKV_DEMO_CCB_MSG, 'error'); return; }
     ['welcome-buttons', 'restore-panel', 'generate-panel', 'xor-recovery-panel', 'shamir-recovery-panel'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.style.display = 'none';
@@ -48288,18 +48517,6 @@ function showColdcardRecoveryPanel() {
     ccb_reset();
     skui_revealPanel('coldcard-recovery-panel');
 }
-
-(function _skvDemoOff() {
-    function off() {
-        if (!_skvDemoActive()) return;
-        ['welcome-opt-coldcard', 'settings-ccb-section'].forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el) { el.hidden = true; el.style.display = 'none'; }
-        });
-    }
-    if (document.readyState === 'complete') off();
-    else window.addEventListener('load', off);
-})();
 
 function hideColdcardRecoveryPanel() {
     ccb_reset();
@@ -48799,7 +49016,6 @@ function _ccbApplyMode() {
 }
 
 function ccb_openImport() {
-    if (_skvDemoActive()) { showStatus(SKV_DEMO_CCB_MSG, 'error'); return; }
     if (_isEphemeralBoot()) { showStatus('A Temporary Session keeps nothing, so there’s no vault to import into. Unlock your vault first.', 'error'); return; }
     var panel = document.getElementById('coldcard-recovery-panel');
     if (!panel || document.getElementById('ccb-import-overlay')) return;

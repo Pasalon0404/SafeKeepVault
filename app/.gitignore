@@ -4,3 +4,4 @@ dist/
 *.bak
 out/
 dist-demo/
+dist-demo-file/

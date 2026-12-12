@@ -21,11 +21,14 @@ strongest check, and it is also the slowest.
 Download `boot.html` and `SHA256SUMS` into the same folder, then:
 
 ```sh
-sha256sum -c SHA256SUMS            # Linux
-shasum -a 256 -c SHA256SUMS        # macOS
+sha256sum -c --ignore-missing SHA256SUMS            # Linux
+shasum -a 256 -c --ignore-missing SHA256SUMS        # macOS
 ```
 
-Expect `boot.html: OK`.
+Expect `boot.html: OK`. `SHA256SUMS` also lists the demo file,
+`SafeKeep-Demo-vX.YY.html`; `--ignore-missing` skips whichever of the two
+you didn't download. The same checks (signature, attestation, rebuild with
+`verify-release`) work for the demo file by its name.
 
 ## 2. Maintainer signature (GPG)
 
@@ -124,14 +127,17 @@ it is about to install. Before flashing, check that it equals the release's
    The `Release` workflow then does the following:
    - runs every test;
    - builds `boot.html` twice and requires identical bytes;
+   - builds the demo file, `SafeKeep-Demo-v1.36.html`, twice and requires
+     identical bytes;
    - refuses a `+ local changes` or `+ shallow clone` stamp;
-   - writes `SHA256SUMS`;
-   - creates the attestation and a pending OpenTimestamps proof;
+   - writes `SHA256SUMS` (both files);
+   - creates the attestation (both files) and a pending OpenTimestamps proof;
    - publishes the GitHub Release.
 3. Check the release yourself, then sign it offline:
    ```sh
-   gh release download v1.36 --pattern boot.html --pattern SHA256SUMS
+   gh release download v1.36 --pattern boot.html --pattern SafeKeep-Demo-v1.36.html --pattern SHA256SUMS
    (cd /path/to/SafeKeepVault/app && npm run verify-release -- "$OLDPWD/boot.html" --sums "$OLDPWD/SHA256SUMS")
+   (cd /path/to/SafeKeepVault/app && npm run verify-release -- "$OLDPWD/SafeKeep-Demo-v1.36.html" --sums "$OLDPWD/SHA256SUMS")
    gpg --local-user A333EB826F70A79A736F09948EA7DD8CEDBA86C2 --armor --detach-sign SHA256SUMS
    gh release upload v1.36 SHA256SUMS.asc
    ```
@@ -165,12 +171,15 @@ it is about to install. Before flashing, check that it equals the release's
    ```
    SafeKeep refuses an update file without this signature.
 6. Name the image `SafeKeep-Release-v1.36.img` and zip it. Write
-   `SHA256SUMS.txt` with the image's hash only, so the website's
-   `shasum -c SHA256SUMS.txt` works for people who only download the image.
-   The update file needs no entry there: it carries its own signature, which
-   the flash drive checks. Sign `SHA256SUMS.txt`, then upload everything:
+   `SHA256SUMS.txt` with the image's hash and the demo file's hash, so the
+   GPG signature covers both. The website tells people to check with
+   `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`, which checks whichever
+   of the two they downloaded. The update file needs no entry there: it
+   carries its own signature, which the flash drive checks. Sign
+   `SHA256SUMS.txt`, then upload everything (the demo file is already on the
+   release, from step 3's download folder):
    ```sh
-   shasum -a 256 SafeKeep-Release-v1.36.img > SHA256SUMS.txt
+   shasum -a 256 SafeKeep-Release-v1.36.img SafeKeep-Demo-v1.36.html > SHA256SUMS.txt
    gpg --local-user A333EB826F70A79A736F09948EA7DD8CEDBA86C2 --armor --detach-sign SHA256SUMS.txt
    zip SafeKeep-Release-v1.36.zip SafeKeep-Release-v1.36.img
    gh release upload v1.36 SafeKeep-Release-v1.36.zip SafeKeep-Update-v1.36.tar SHA256SUMS.txt SHA256SUMS.txt.asc
