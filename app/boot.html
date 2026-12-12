@@ -4429,7 +4429,7 @@
     .psbt-input-row { padding: 0.55rem 1rem; border-top: 1px solid var(--skb-border); }
     /* Signer layout (Dec 2026): routine detail folds into one line. */
     .psbt-quiet-note { font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5; }
-    .psbt-sigcheck-tick { color: var(--skb-secondary, #3fb950); font-weight: 700; }
+    .psbt-sigcheck-ok { color: var(--skb-secondary, #3fb950); font-weight: 700; }
     .psbt-details { border: 1px solid var(--skb-border); margin-top: 0.75rem; font-size: 0.8125rem; }
     .psbt-details > summary, .psbt-fold > summary { cursor: pointer; padding: 0.6rem 1rem; color: var(--skb-text-muted); font-weight: 600; font-size: 0.8125rem; }
     .psbt-details > .psbt-review-row, .psbt-details > .psbt-alert { margin-left: 1rem; margin-right: 1rem; }
@@ -8038,7 +8038,7 @@
                     </p>
                     <p style="font-size: 0.875rem; color: var(--skb-text-muted); margin: 0;">
                         Unlock the audit by either (a) entering the correct <strong>BIP-39 passphrase</strong> below,
-                        (b) switching to a <strong>Temporary Seed</strong>, or (c) ticking
+                        (b) switching to a <strong>Temporary Seed</strong>, or (c) checking
                         <strong>Force Sign by Pubkey Match</strong> if you are certain the loaded seed is correct.
                     </p>
                 </div>
@@ -9648,7 +9648,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                 <ul>
                     <li><strong>SeedSigner:</strong> Tools &rarr; New seed &rarr; Dice rolls, then pick the same word count.</li>
                     <li><strong>COLDCARD:</strong> New Seed Words &rarr; Advanced / Tools &rarr; Dice Rolls (wording varies by model and firmware).</li>
-                    <li><strong>Ian Coleman&rsquo;s BIP39 tool:</strong> tick <em>Show entropy details</em>, choose entropy type <strong>Base 10</strong> (not Dice, which counts a 6 as 0 and gives different words), set Mnemonic Length to the same word count (not &ldquo;Use Raw Entropy&rdquo;), and type the rolls as digits 1&ndash;6.</li>
+                    <li><strong>Ian Coleman&rsquo;s BIP39 tool:</strong> check <em>Show entropy details</em>, choose entropy type <strong>Base 10</strong> (not Dice, which counts a 6 as 0 and gives different words), set Mnemonic Length to the same word count (not &ldquo;Use Raw Entropy&rdquo;), and type the rolls as digits 1&ndash;6.</li>
                 </ul>
                 Enter the same rolls in the same order. If the words don't match exactly, don't use this seed. The security depends entirely on your dice: use a fair die, and never let anyone see or record the rolls.
                 <p class="eob-verify-warning"><strong>Check a website only with practice rolls.</strong> Your rolls <em>are</em> your seed: typing your real rolls into a web page on an online computer gives your seed to that computer. To check real rolls with Ian Coleman&rsquo;s tool, use its offline copy on a computer that never goes online again. SeedSigner and COLDCARD are offline devices, so they are safe for this.</p>
@@ -27329,19 +27329,19 @@ async function _psbtShowSigCheck(where, bytes) {
             : `${res.valid} of ${res.checked} valid, ${danger ? 'a reused nonce found' : 'no reused nonces'}`;
         // All valid and no reuse: a green check in front, so it's easy to spot.
         const ok = res.valid === res.checked && !danger;
-        const tick = () => { const t = document.createElement('span'); t.className = 'psbt-sigcheck-tick'; t.setAttribute('aria-hidden', 'true'); t.textContent = '\u2713 '; return t; };
+        const okMark = () => { const t = document.createElement('span'); t.className = 'psbt-sigcheck-ok'; t.setAttribute('aria-hidden', 'true'); t.textContent = '\u2713 '; return t; };
         const det = where === 'review' && document.querySelector('#psbt-review-fee details.psbt-details');
         if (det) {
             const row = document.createElement('div');
             row.className = 'psbt-review-row psbt-sigcheck-row';
             row.innerHTML = '<span class="psbt-review-label">Signatures checked</span><span class="psbt-review-value"></span>';
-            if (ok) row.lastChild.appendChild(tick());
+            if (ok) row.lastChild.appendChild(okMark());
             row.lastChild.appendChild(document.createTextNode(text));
             det.appendChild(row);
         } else {
             const p = document.createElement('p');
             p.className = 'psbt-quiet-note psbt-sigcheck-row';
-            if (ok) p.appendChild(tick());
+            if (ok) p.appendChild(okMark());
             p.appendChild(document.createTextNode('Signatures checked: ' + text + '.'));
             box.appendChild(p);
         }
