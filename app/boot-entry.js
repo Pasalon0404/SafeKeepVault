@@ -38,8 +38,9 @@ import CBOR from 'cbor-sync';
 // SLIP-39: Shamir's Secret Sharing for mnemonic backup
 import { generateMnemonics, combineMnemonics, Share as Slip39Share } from 'shamir-mnemonic-ts';
 
-// Online demo safeguards (inactive unless the demo page sets window.SKV_DEMO)
-import { isDemoActive, isDemoSeed, replaceGenerated, wrapBip39, installDemoUi, noticeRefused, REFUSAL_MESSAGE } from './shared/demo-mode.js';
+// Online demo (inactive unless the demo page sets window.SKV_DEMO): the
+// warning screen, the network banner and a notice helper.
+import { isDemoActive, installDemoUi, notice as demoNotice } from './shared/demo-mode.js';
 
 // Miniscript: policy compilation for advanced custody (wsh(miniscript(...)))
 // @bitcoinerlab/miniscript compiles policies → witness scripts
@@ -71,13 +72,12 @@ for (const [family, url] of [['SKB Inter', _skbInterUrl], ['SKB JetBrains Mono',
 }
 
 // Expose to window so boot.js and inline scripts can use them.
-// In the online demo (shared/demo-mode.js) bip39 is wrapped so only the
-// public demo seeds can become keys; the start-up self-check below still
-// tests the unwrapped libraries.
+// The online demo uses the same libraries, with your own seeds
+// (shared/demo-mode.js).
 const realBtcMath = { bip39, wordlist, HDKey, btcSigner, secp256k1, schnorr };
 const demoActive = isDemoActive();
-window.BtcMath = demoActive ? { ...realBtcMath, bip39: wrapBip39(bip39) } : realBtcMath;
-window.SKVDemo = Object.freeze({ active: demoActive, isDemoSeed, replaceGenerated, refusalMessage: REFUSAL_MESSAGE, noticeRefused });
+window.BtcMath = realBtcMath;
+window.SKVDemo = Object.freeze({ active: demoActive, notice: demoNotice });
 if (demoActive) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installDemoUi);
   else installDemoUi();

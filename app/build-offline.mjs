@@ -217,8 +217,10 @@ async function buildOfflineSuite() {
 // Adds to the top of <head>:
 //   - a Content-Security-Policy that forbids every network connection
 //     (connect-src 'none'), so the page can't send anything anywhere;
-//   - window.SKV_DEMO = true, which switches on the demo safeguards
-//     (shared/demo-mode.js) and the in-memory dev mock;
+//   - window.SKV_DEMO = true, which switches on the demo's warning screen
+//     and network banner (shared/demo-mode.js) and the in-memory dev mock;
+//   - in-memory localStorage and sessionStorage (DEMO_STORAGE_SHIM), so
+//     nothing the app stores outlives the tab;
 // and writes dist-demo/index.html, the file the demo site serves.
 // The release build never gets these (and refuses to ship the flag).
 const DEMO_FLAG_RE = /window\.SKV_DEMO\s*=\s*true/;
@@ -236,6 +238,28 @@ const DEMO_CSP = [
     "form-action 'none'",
 ].join('; ');
 
+// Replaces localStorage and sessionStorage with in-memory stores before any
+// app code runs, after clearing whatever an older demo left behind. The
+// seed session, settings and everything else then vanish with the tab.
+// window.SKV_DEMO_MEMORY_STORAGE says whether the swap took.
+const DEMO_STORAGE_SHIM =
+    '(function(){' +
+    'function Mem(){var m=new Map();' +
+    'Object.defineProperty(this,"length",{get:function(){return m.size;}});' +
+    'this.key=function(i){var k=Array.from(m.keys());return i>=0&&i<k.length?k[i]:null;};' +
+    'this.getItem=function(k){k=String(k);return m.has(k)?m.get(k):null;};' +
+    'this.setItem=function(k,v){m.set(String(k),String(v));};' +
+    'this.removeItem=function(k){m.delete(String(k));};' +
+    'this.clear=function(){m.clear();};}' +
+    'var ok=true;' +
+    '["localStorage","sessionStorage"].forEach(function(n){' +
+    'try{window[n].clear();}catch(e){}' +
+    'var s=new Mem();' +
+    'try{Object.defineProperty(window,n,{value:s,configurable:true,writable:false});}catch(e){}' +
+    'if(window[n]!==s)ok=false;});' +
+    'window.SKV_DEMO_MEMORY_STORAGE=ok;' +
+    '})();';
+
 function finishDemo(bootHtmlPath) {
     const html = readFileSync(bootHtmlPath, 'utf8');
     const HEAD_RE = /<head>/i;
@@ -245,8 +269,8 @@ function finishDemo(bootHtmlPath) {
     }
     const inject =
         '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + DEMO_CSP + '">\n' +
-        '    <meta name="description" content="SafeKeepVault online demo. Runs in your browser with public demo seeds only. Not for real bitcoin.">\n' +
-        '    <script>window.SKV_DEMO = true;</script>';
+        '    <meta name="description" content="SafeKeepVault online demo. Fully working in your browser, nothing kept after the tab closes. Not for real bitcoin: use the offline vault on a USB flash drive for that.">\n' +
+        '    <script>window.SKV_DEMO = true;' + DEMO_STORAGE_SHIM + '</script>';
     const out = html.replace(HEAD_RE, inject);
     const dir = dirname(bootHtmlPath);
     writeFileSync(join(dir, 'index.html'), out, { encoding: 'utf8' });

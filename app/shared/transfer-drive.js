@@ -181,9 +181,14 @@ async function daemonBackend(opts) {
   };
 }
 
-/** In-memory backend for the localhost dev server (and tests). */
-function memoryBackend(label) {
+/**
+ * In-memory backend for the localhost dev server, the online demo and tests.
+ * opts.onWrite(name, blob): called after every write by the app (the demo
+ * downloads each file too). add(name, blob) brings a file in without it.
+ */
+function memoryBackend(label, opts) {
   const files = new Map();   // name → { blob, lastModified }
+  const onWrite = opts && typeof opts.onWrite === 'function' ? opts.onWrite : null;
   return {
     label: label || 'TRANSFER (dev mock)',
     root: '/media/safekeep-transfer',
@@ -195,7 +200,11 @@ function memoryBackend(label) {
       if (!f) throw _err('NotFoundError', 'File not found on Transfer Drive.');
       return f.blob;
     },
-    async write(name, blob) { files.set(name, { blob, lastModified: Date.now() }); },
+    async write(name, blob) {
+      files.set(name, { blob, lastModified: Date.now() });
+      if (onWrite) { try { onWrite(name, blob); } catch (_) { /* the file is kept either way */ } }
+    },
+    async add(name, blob) { validateName(name); files.set(name, { blob, lastModified: Date.now() }); },
     async remove(name) {
       if (!files.delete(name)) throw _err('NotFoundError', 'File not found on Transfer Drive.');
     },
@@ -315,7 +324,7 @@ function makeHandle(backend) {
   return new SkxDirectoryHandle(backend);
 }
 
-const SKTransfer = { daemonBackend, memoryBackend, makeHandle, validateName, _utf8Hex, _hexUtf8, STATE_DIR };
+const SKTransfer = { daemonBackend, memoryBackend, makeHandle, validateName, download: _download, _utf8Hex, _hexUtf8, STATE_DIR };
 
 if (typeof window !== 'undefined') window.SKTransfer = SKTransfer;
 
