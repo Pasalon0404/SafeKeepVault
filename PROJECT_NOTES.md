@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 4, 2026, v1.72).**
+> **Start with the "Current state" section below (updated Dec 12, 2026, v1.72 + #149).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,80 @@
 
 ---
 
-## Current state (Dec 4, 2026) — v1.72
+## Current state (Dec 12, 2026) — v1.72, plus #149 on `main`
+
+### On `main` since v1.72, not yet released (#149, merged Dec 12)
+
+Merge commit `34a5a9b`. No version bump. These need release notes at the
+next release.
+
+- **Signature and nonce check in the PSBT Signer** (`NONCE_CHECK_DESIGN.md`).
+  Prompted by the Ledger Taproot flaw (Galaxy Research, Dec 11: old Ledger
+  Bitcoin app versions took Schnorr nonces straight from the RNG; heavily
+  reused `bc1p` addresses exposed). SafeKeep's own signing was checked
+  first: `@noble/curves` uses BIP-340 synthetic nonces and RFC 6979, so
+  even an all-zero RNG gives unique nonces (200/200 tested); not affected.
+  The new check covers everyone else's signatures:
+  - `_psbtCheckSignatures(bytes)`: every signature (partialSig, tapKeySig,
+    tapScriptSig, and finalized witnesses/scriptSigs) is verified against
+    its sighash (btc-signer's `getInputType` + `preimageLegacy/WitnessV0/V1`);
+    same key + same r/R + different message = reuse. Read-only.
+  - `_psbtShowSigCheck('review'|'export')`: runs on Review and after every
+    signature added (from `_psbtUpdateCosignCard`). All fine: "✓ Signatures
+    checked: N of N valid, no reused nonces" (green ✓) under Review's
+    Details or the signed screen's status. Reuse: red "Don't send this
+    transaction"; Send back's card held behind Advanced → "Show it anyway".
+    Invalid: amber warning, and that input isn't finalized (`_sigBad` in
+    `psbtDoSign`).
+  - History: 16-byte tagged hashes (`SafeKeep/sig-key|sig-nonce|sig-msg`)
+    in `settings/signature-history.json` via `SafeKeepOS.load/
+    saveSignatureHistory` and the Signature History Watcher in
+    `safekeep-boot.sh` (strict validation, max 5000, normal boots only;
+    memory only in a Temporary Session). Carried by Application Settings in
+    backups; skipped by `safekeep-backup-state.py` so it's not a "change".
+    20+ signatures by one key → quiet address-reuse note.
+  - Can't detect biased-but-unique nonces (the Ledger flaw itself); the note
+    says so. Not done: checking a raw transaction without signing.
+  - Owner saw the line on hardware (it's small; he asked for the green ✓).
+  - Test: `test-psbt-nonce-check.mjs` (23; makes reused nonces by hand and
+    recovers the private key).
+- **Encrypted descriptor backups, BIP-138** (`DESCRIPTOR_BACKUP_DESIGN.md`;
+  draft v0.1.3, Sep 2026, "Compact Encryption Scheme for Non-seed Wallet
+  Data"). Output Descriptor → Saved Wallets → a multisig wallet →
+  **Encrypted backup** (fingerprints that can open it, excluded keys, QR,
+  Save to the Transfer Drive as `NAME-date.bip138`, Print via
+  `printing-dbackup`); **Open an encrypted backup** (scan/file/paste; tries
+  the seed in use with its passphrase and the Seed Vault's seeds at the
+  BIP's 140 common paths plus stored ones) → **Save as a wallet**.
+  - `shared/bip138.js` (`window.BIP138`); `@noble/ciphers` 2.4.0 pinned
+    (2.5.0 was 3 days old); two start-up self-checks. Paths from the
+    descriptor's origins stored only if not on the common list. The
+    wallet's name goes in as a string item (0x03).
+  - Not on the flash drive yet (its helper only handles transactions).
+  - Compatibility: EntropyLab; Bitcoin Core PoC (Sjors #109, unmerged);
+    Liana still uses the earlier `BEB` format; none found in Sparrow,
+    Specter, Nunchuk, Electrum.
+  - Owner tested on hardware: make, remove the wallet, open, save.
+  - Tests: `test-bip138-vectors.mjs` (129, every official vector, copied
+    into `test-fixtures/bip138/` at bips commit c1adae9),
+    `test-descriptor-backup.mjs` (22).
+- **Co-signing fixes from hardware testing:**
+  - A multisig PSBT coming back from Sparrow already signed by this seed
+    used to stop at "No new signatures added"; `psbtDoSign` now goes to the
+    signed screen ("This seed has already signed this transaction (1 of 2
+    signatures)…") where the co-signing card offers the next signer.
+  - The co-signing card says why no Seed Vault seed can sign: none matches
+    (lists names + fingerprints; the passphrase hint), the Seed Vault is
+    empty, or it isn't available in this session. (Found because the
+    owner's Seed Vault simply didn't hold the cosigner's seed.)
+  - Test: `test-psbt-seed-vault-sign.mjs` (22).
+- **EntropyLab review (Dec 11):** `OogaBoogaX/entropylab` on GitHub
+  ("Ooga Booga"), site entropylab.online: a single offline HTML key and
+  wallet calculator that never generates entropy itself. Borrowed so far:
+  the nonce check (its Nonce Inspector) and BIP-138. Already had: the
+  start-up test vectors and a memory residue audit (`residue-audit.mjs`).
+  Still open: a second release signer (they require 3 of 4), a "security
+  posture" page mapping each claim to code and tests.
 
 ### v1.72 (Dec 4, 2026)
 
@@ -1346,6 +1419,22 @@ twice a year, or sooner for a specific reason (a known hole in how
 Chromium reads images or files, or a bug that affects SafeKeep).
 
 ### Open items / next steps
+
+**Ideas discussed, not started (Dec 2026):**
+- **Unlock with a hardware wallet.** Coldcard: works today with no code: set
+  the Master Passphrase to a BIP-85 password and scan it from the
+  Coldcard's screen (Derive Seed B85 → Passwords → 4 for QR); avoid its USB
+  keyboard typing (the late-HID lockdown blocks it, on purpose). Trezor:
+  CipherKeyValue (SLIP-0011, works on the One) as a new LUKS key slot;
+  Model T / Safe 3/5/7 may work as FIDO2 security keys already (hmac-secret
+  unconfirmed). Trade-off: the secret is derived from that wallet's seed,
+  so its words (plus passphrase) open the whole vault.
+- **Encrypted backups on the flash drive:** `.bip138` in
+  `safekeep-flash-drive.py` (save and list).
+- **Post-quantum watch:** two hash-based proposals (SHRINCS by Blockstream,
+  PQSB by Espresso) demoed on Passport Prime (Dec 2026). Nothing to do until
+  a soft fork; stateful schemes would conflict with SafeKeep's
+  restore-from-seed model, so prefer stateless signatures then.
 
 **Flash drive, still to confirm:** Sparrow's exact menu names for saving
 an unsigned transaction to a file and opening the signed one
