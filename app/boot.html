@@ -27624,6 +27624,9 @@ async function _psbtUpdateCosignCard() {
                     'A seed used with a passphrase has a different fingerprint from its words alone.';
             } else if (svUnavailable) {
                 why = 'The Seed Vault isn\u2019t available in this session, so its seeds can\u2019t sign here.';
+            } else {
+                why = 'No seed in your Seed Vault is one of this wallet\u2019s keys: it\u2019s empty. To sign here with another cosigner\u2019s seed, ' +
+                    'add it in the Seed Vault (Dashboard \u2192 Seed Vault).';
             }
             if (why) card.appendChild(_psbtEl('p', { class: 'psbt-quiet-note', id: 'psbt-cosign-sv-note' }, why));
         }

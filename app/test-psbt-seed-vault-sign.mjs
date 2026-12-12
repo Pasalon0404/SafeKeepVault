@@ -135,6 +135,8 @@ r = await page.evaluate(async (half) => {
     return document.getElementById('psbt-cosign-card').textContent;
 }, HALF);
 ck('no Seed Vault in this session: the card says so', /The Seed Vault isn’t available in this session/.test(r), r);
+r = await setup({ half: HALF, inUse: null, vault: [] });
+ck('an empty Seed Vault: the card says so, and where to add a seed', r.buttons.length === 0 && /No seed in your Seed Vault is one of this wallet’s keys: it’s empty\. To sign here with another cosigner’s seed, add it in the Seed Vault \(Dashboard → Seed Vault\)\./.test(r.text), r.text);
 
 console.log('3. Keys in one place');
 r = await setup({ half: HALF, inUse: FP.A, vault: [{ name: 'Mom', mnemonic: WORDS.B, fingerprint: FP.B, added: '' }] });
