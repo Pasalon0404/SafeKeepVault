@@ -4429,6 +4429,7 @@
     .psbt-input-row { padding: 0.55rem 1rem; border-top: 1px solid var(--skb-border); }
     /* Signer layout (Dec 2026): routine detail folds into one line. */
     .psbt-quiet-note { font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    .psbt-sigcheck-tick { color: var(--skb-secondary, #3fb950); font-weight: 700; }
     .psbt-details { border: 1px solid var(--skb-border); margin-top: 0.75rem; font-size: 0.8125rem; }
     .psbt-details > summary, .psbt-fold > summary { cursor: pointer; padding: 0.6rem 1rem; color: var(--skb-text-muted); font-weight: 600; font-size: 0.8125rem; }
     .psbt-details > .psbt-review-row, .psbt-details > .psbt-alert { margin-left: 1rem; margin-right: 1rem; }
@@ -27326,17 +27327,22 @@ async function _psbtShowSigCheck(where, bytes) {
         const text = res.valid === res.checked
             ? `${res.checked} of ${res.checked} valid, ${danger ? 'a reused nonce found' : 'no reused nonces'}`
             : `${res.valid} of ${res.checked} valid, ${danger ? 'a reused nonce found' : 'no reused nonces'}`;
+        // All valid and no reuse: a green check in front, so it's easy to spot.
+        const ok = res.valid === res.checked && !danger;
+        const tick = () => { const t = document.createElement('span'); t.className = 'psbt-sigcheck-tick'; t.setAttribute('aria-hidden', 'true'); t.textContent = '\u2713 '; return t; };
         const det = where === 'review' && document.querySelector('#psbt-review-fee details.psbt-details');
         if (det) {
             const row = document.createElement('div');
             row.className = 'psbt-review-row psbt-sigcheck-row';
             row.innerHTML = '<span class="psbt-review-label">Signatures checked</span><span class="psbt-review-value"></span>';
-            row.lastChild.textContent = text;
+            if (ok) row.lastChild.appendChild(tick());
+            row.lastChild.appendChild(document.createTextNode(text));
             det.appendChild(row);
         } else {
             const p = document.createElement('p');
             p.className = 'psbt-quiet-note psbt-sigcheck-row';
-            p.textContent = 'Signatures checked: ' + text + '.';
+            if (ok) p.appendChild(tick());
+            p.appendChild(document.createTextNode('Signatures checked: ' + text + '.'));
             box.appendChild(p);
         }
     }

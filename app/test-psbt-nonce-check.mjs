@@ -229,7 +229,7 @@ const reset = () => page.evaluate(() => { _psbtSigHistory = []; window.SafeKeepO
 console.log('2. On screen');
 await reset();
 r = await load(cases.normal, WA, fpHex(A));
-ck('all fine: one quiet line under Details, no warning', /Signatures checked\s*2 of 2 valid, no reused nonces/.test(r.details) && r.red === 0 && r.amber === 0 && r.warn === '', JSON.stringify(r));
+ck('all fine: one quiet line under Details, no warning', /Signatures checked\s*✓ 2 of 2 valid, no reused nonces/.test(r.details) && r.red === 0 && r.amber === 0 && r.warn === '', JSON.stringify(r));
 await reset();
 r = await load(cases.ecdsaReuse, WA, fpHex(A));
 if (SHOTS) { await page.evaluate(() => { document.getElementById('state-psbt-signer').scrollTop = 0; }); await page.screenshot({ path: SHOTS + '/nonce-review.png' }); }
@@ -245,6 +245,7 @@ const held = await page.evaluate(async (b) => {
     await new Promise((r) => setTimeout(r, 300));
     return { before, after: card.style.display !== 'none', note: document.getElementById('psbt-sigcheck-export').textContent };
 }, cases.ecdsaReuse);
+ck('a reused nonce: no green check on the line', !/✓/.test(held.before.text), held.before.text);
 ck('Send back: the QR code and files are held back, with "Show it anyway" under Advanced', held.before.hidden && /Show it anyway/.test(held.before.text), JSON.stringify(held.before));
 ck('…and only the one warning: this transaction\'s own signatures, seen on Review, aren\'t "an earlier transaction"', !/earlier transaction/.test(held.before.text), held.before.text);
 ck('"Show it anyway" shows them, still saying not to broadcast', held.after && /Don’t broadcast it/.test(held.note), held.note);

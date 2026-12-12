@@ -204,6 +204,8 @@ ck('it says this seed already signed (1 of 2), and what to do next', /This seed 
 ck('…and offers "Sign with Mom"', back.buttons.length === 1 && back.buttons[0] === 'Sign with Mom (' + FP.B + ')', JSON.stringify(back.buttons));
 const done = await page.evaluate(async (fpB) => { await psbtCosignSeedVault(fpB); return { raw: !!_psbtRawTxHex, status: document.getElementById('psbt-export-status').textContent.replace(/\s+/g, ' ') }; }, FP.B);
 ck('Sign with Mom: 2 of 2, finalized', done.raw && /Transaction finalized/.test(done.status), JSON.stringify(done));
+const line = await page.evaluate(() => document.getElementById('psbt-sigcheck-export').textContent);
+ck('under the status: "✓ Signatures checked: 2 of 2 valid, no reused nonces."', line === '✓ Signatures checked: 2 of 2 valid, no reused nonces.', line);
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
