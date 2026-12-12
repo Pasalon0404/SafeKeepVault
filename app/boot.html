@@ -13686,6 +13686,11 @@ function dashv2_pauseBackupReminder() {
     var sig = window._dashv2BackupSig;
     if (!sig) return;
     try { localStorage.setItem(_BACKUP_PAUSE_KEY, JSON.stringify({ sig: sig, at: new Date().toISOString() })); } catch (_) {}
+    // Save to the vault now, not on the next settings sync (which waits for
+    // two quiet 2-second ticks): a restart right after "Not now" lost it.
+    try {
+        if (window.SafeKeepOS && typeof window.SafeKeepOS.saveDeviceSettings === 'function') window.SafeKeepOS.saveDeviceSettings(_rlqCollectAppSettings());
+    } catch (_) {}
     dashv2_renderHealth();
 }
 async function dashv2_renderHealth() {

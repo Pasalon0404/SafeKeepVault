@@ -91,13 +91,17 @@ const CH = { tracked: true, changed: true, items: { codex: { added: 2, edited: 0
 h = await health(CH);
 ck('the warning offers "Not now" next to "Back up now"', h.warn && h.button && h.notNow, h.text);
 h = await page.evaluate(async () => {
+    window.__dsSaved = null;
+    window.SafeKeepOS.saveDeviceSettings = (s) => { window.__dsSaved = s; return true; };
     dashv2_pauseBackupReminder();
+    window.__dsImmediate = window.__dsSaved && window.__dsSaved.safekeepBackupPause;
     await new Promise((r) => setTimeout(r, 300));
     const first = document.querySelector('#dashv2-health-list > *');
     return { text: first.textContent.replace(/\s+/g, ' ').trim(), warn: !!first.querySelector('.dashv2-dot--warn'),
              buttons: [...first.querySelectorAll('button')].map((b) => b.textContent), saved: localStorage.getItem('safekeepBackupPause') };
 });
 ck('Not now: a calm line saying the reminder is paused, Back up now still there', !h.warn && /Changes since your last backup · reminder paused/.test(h.text) && /2 new notes/.test(h.text) && /comes back if something else changes, or in a week/.test(h.text) && JSON.stringify(h.buttons) === '["Back up now"]', JSON.stringify(h));
+ck('sent to the vault at once, not on the next settings sync (a quick restart lost it)', await page.evaluate(() => !!window.__dsImmediate && /"sig":/.test(window.__dsImmediate)));
 ck('remembered in the saved settings (no note contents, just counts)', /"sig":/.test(h.saved) && /"at":/.test(h.saved) && h.saved.length < 1024, h.saved);
 h = await health(CH);
 ck('the same changes on the next visit (or after a restart): still paused', !h.warn && /reminder paused/.test(h.text), h.text);
