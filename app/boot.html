@@ -8536,6 +8536,9 @@
                                 <button type="button" class="skb-btn" id="pp-print-btn"
                                         style="display: none; border: 1px solid var(--skb-border); background: transparent; color: var(--skb-text-muted); font-size: 0.8125rem; padding: 0.4rem 0.75rem;"
                                         onclick="pp_print()">&#128424; Print PDF</button>
+                                <button type="button" class="skb-btn" id="pp-usb-print-btn"
+                                        style="display: none; border: 1px solid var(--skb-border); background: transparent; color: var(--skb-text-muted); font-size: 0.8125rem; padding: 0.4rem 0.75rem;"
+                                        onclick="pp_printUsb()">&#128424; Print on a USB Printer</button>
                             </div>
                         </div>
 
@@ -8793,6 +8796,7 @@
                     <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
                         <button type="button" class="skb-btn" style="flex: 1;" onclick="bip85_copyResult()">Copy Child Seed</button>
                         <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_print()">Print Backup PDF</button>
+                        <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_printUsb()">&#128424; Print on a USB Printer</button>
                     </div>
                     <div style="margin-bottom: 1rem;">
                         <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Seed QR</label>
@@ -9300,6 +9304,7 @@
                     </div>
 
                     <button type="button" class="skb-btn" style="width: 100%; margin-top: 1rem; font-size: 0.8125rem; border: 1px dashed var(--skb-border);" onclick="desc_printPDF()">Print PDF</button>
+                    <button type="button" class="skb-btn" id="desc-usb-print-btn" style="width: 100%; margin-top: 0.5rem; font-size: 0.8125rem; border: 1px dashed var(--skb-border);" onclick="desc_printUsb()">Print on a USB Printer</button>
                     <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; font-size: 0.8125rem;" onclick="desc_exportTxt()">Export Descriptor (.txt)</button>
                     <!-- Address list export (CSV). Hidden for Silent Payments, which have one static address. -->
                     <div id="desc-addr-export">
@@ -9525,6 +9530,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
 
                     <div style="margin-bottom: 0.75rem;">
                         <button type="button" class="skb-btn" style="width: 100%;" onclick="sqr_printBlankGrid()">Print Blank Grid</button>
+                        <button type="button" class="skb-btn" id="sqr-usb-grid-btn" style="width: 100%; margin-top: 0.5rem;" onclick="sqr_printBlankGridUsb()">Print Blank Grid on a USB Printer</button>
                     </div>
 
                     <!-- Which wallets can scan which format. Kept short; the
@@ -10253,6 +10259,9 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <button type="button" class="skb-btn" id="codex-print-btn"
                                 style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem;"
                                 onclick="codex_print()">Print</button>
+                        <button type="button" class="skb-btn" id="codex-usb-print-btn"
+                                style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem;"
+                                onclick="codex_printUsb()">Print on a USB Printer</button>
                         <button type="button" class="skb-btn" id="codex-delete-btn"
                                 style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem; color: var(--skb-danger, #ff3c3c); border-color: var(--skb-danger, #ff3c3c); display: none;"
                                 onclick="codex_delete()">Delete</button>
@@ -10750,6 +10759,8 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                     <button type="button" class="skb-btn skb-btn--primary" style="flex: 2; min-width: 160px;"
                             onclick="wrec_print()">Print Wallet Record</button>
+                    <button type="button" class="skb-btn" id="wrec-usb-print-btn" style="flex: 1; min-width: 160px;"
+                            onclick="wrec_printUsb()">Print on a USB Printer</button>
                     <button type="button" class="skb-btn" style="flex: 1; min-width: 120px;"
                             onclick="wrec_buildPreview(true)">Refresh Preview</button>
                     <button type="button" class="skb-btn" style="flex: 1; min-width: 120px;"
@@ -11047,6 +11058,8 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         onclick="arm_print()">
                     Print PDF
                 </button>
+                <button type="button" class="skb-btn arm-no-print" id="arm-usb-print-btn" style="width: 100%; margin-top: 0.5rem; padding: 0.6rem; font-size: 0.9rem; border: 1px solid var(--skb-border); background: transparent; color: var(--skb-text);"
+                        onclick="arm_printUsb()">&#128424; Print on a USB Printer</button>
             </div>
 
             <!-- Seed Vault: other seeds kept in this vault beside the master seed (sv_*) -->
@@ -11452,6 +11465,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                 <span id="tfa-vault-state" style="font-family: var(--skb-mono); font-size: 0.7rem; padding: 0.15rem 0.5rem; border: 1px solid var(--skb-border); color: var(--skb-text-dim); letter-spacing: 0.05em;">vault: empty</span>
                 <span style="flex: 1;"></span>
                 <button type="button" id="tfa-print-btn" class="skb-btn btn-secondary" onclick="tfa_print()">Print to Paper</button>
+                <button type="button" id="tfa-usb-print-btn" class="skb-btn btn-secondary" onclick="tfa_printUsb()">Print on a USB Printer</button>
                 <button type="button" id="tfa-save-btn" class="skb-btn" onclick="tfa_save()" disabled style="opacity: 0.55;">Save to Vault</button>
             </div>
             <div style="overflow-x: auto;">
@@ -12667,6 +12681,11 @@ window.addEventListener('DOMContentLoaded', () => {
         // A pretend USB printer; the last page asked for is kept for checking.
         printDetect: function () {
             return Promise.resolve({ ok: true, status: 'detected', printers: window._devNoPrinter ? [] : [{ name: 'Samsung M2070 Series (mock)', pcl: true }] });
+        },
+        printPage: function (sheet) {
+            window._devLastSheet = JSON.parse(JSON.stringify(sheet));
+            _devAnnounce('Printed ' + sheet.pages.length + ' page(s) (mock)');
+            return new Promise(function (r) { setTimeout(function () { r({ ok: true, status: 'printed', printer: 'Samsung M2070 Series (mock)', pcl: true, pages: sheet.pages.length }); }, 300); });
         },
         printSeedQR: function (opts) {
             window._devLastPrint = { rows: opts.modules.length, sizeMm: opts.sizeMm, fingerprint: opts.fingerprint, cutBox: !!opts.cutBox, boxMarginMm: opts.boxMarginMm };
@@ -31256,10 +31275,11 @@ function _skbPrintInterstitial(callback) {
     };
 }
 
-async function pp_print() {
+/* Fill the passphrase backup sheet (#pp-print-area); false if there is nothing to print. */
+async function _ppFillPrint() {
     // Pull the passphrase from the Cipher workspace field
     var text = document.getElementById('cipher-passphrase').value;
-    if (!text) { showStatus('No passphrase in the workspace. Enter or load a passphrase first.', 'error'); return; }
+    if (!text) { showStatus('No passphrase in the workspace. Enter or load a passphrase first.', 'error'); return false; }
 
     // Fill print area — passphrase
     document.getElementById('pp-print-passphrase').textContent = text;
@@ -31301,7 +31321,7 @@ async function pp_print() {
             ppFpEl.textContent = await _ppFingerprint(session.mnemonic, text);
         } catch (e) {
             showStatus('Could not compute the passphrase fingerprint: ' + e.message, 'error');
-            return;
+            return false;
         }
     } else {
         parentFpEl.textContent = 'No seed loaded';
@@ -31309,6 +31329,11 @@ async function pp_print() {
         ppFpEl.textContent = '--------';
     }
 
+    return true;
+}
+
+async function pp_print() {
+    if (!(await _ppFillPrint())) return;
     document.getElementById('pp-print-area').style.display = 'block';
     document.body.classList.add('printing-passphrase');
 
@@ -31327,6 +31352,47 @@ async function pp_print() {
     }
 }
 
+
+/* The USB button shows whenever Print PDF does (several places toggle that one). */
+(function () {
+    function sync() {
+        var a = document.getElementById('pp-print-btn'), b = document.getElementById('pp-usb-print-btn');
+        if (a && b) b.style.display = a.style.display;
+    }
+    function hook() {
+        var a = document.getElementById('pp-print-btn');
+        if (!a || typeof MutationObserver !== 'function') return;
+        new MutationObserver(sync).observe(a, { attributes: true, attributeFilter: ['style'] });
+        sync();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
+})();
+
+/* The passphrase backup sheet, for a USB printer (usbp_*). */
+async function pp_printUsb() {
+    if (!(await _ppFillPrint())) return;
+    var t = function (id) { return (document.getElementById(id) || {}).textContent || ''; };
+    var pp = document.getElementById('cipher-passphrase').value;
+    if (!_usbpExactOk([pp])) return;
+    var d = { parent: t('pp-print-parent-fp'), check: t('pp-print-checksum-word'), ppfp: t('pp-print-pp-fp'),
+              words: t('pp-print-words'), bits: t('pp-print-entropy'), date: t('pp-print-date') };
+    usbp_open({
+        name: 'Passphrase backup',
+        holds: 'your passphrase',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep Passphrase Backup', subtitle: 'Store securely alongside your seed backup',
+                                                   footer: 'SafeKeep Passphrase Backup  -  ' + d.date });
+            S.section('Passphrase', function () { S.mono(pp, { pt: 12, bold: true }); });
+            S.section('Seed identity', function () { S.pairs([['Parent fingerprint', d.parent], ['Checksum word', d.check]]); });
+            S.section('Passphrase fingerprint (seed + passphrase)', function () {
+                S.text(d.ppfp, { pt: 14, bold: true });
+                S.text('Verify this fingerprint matches your wallet software after import.', { pt: 7.5 });
+            });
+            S.text('Words: ' + d.words + '     Entropy: ' + d.bits + '     Date: ' + d.date, { pt: 8 });
+            return S.build();
+        }
+    });
+}
 
 // =============================================
 // Passphrase Manager: Fingerprints
@@ -32220,6 +32286,7 @@ function _xorStartFlow() {
         schemeLine: 'All ' + n + ' shares are needed to recover your seed. On each paper, note which share it is and the fingerprint.',
         fingerprint: xor_state.targetBip32FP,
         print: (i) => xor_printShare(i),
+        usbPrint: (i) => xor_printShareUsb(i),
         drawQR: (canvas, i) => window.QRCode.toCanvas(canvas, xor_state.generatedShares[i], { width: 260, margin: 2, color: { dark: '#000000', light: '#ffffff' } }),
         scan: _xorScanShare,
         verifyAll: _xorVerifyTyped,
@@ -32365,6 +32432,36 @@ function _xorCheckShares(entropies, combined) {
  * fingerprint specifically (not SHA-256) so it is comparable against
  * every other wallet/signer the user might consult.
  */
+/* One XOR share, for a USB printer (usbp_*). */
+function xor_printShareUsb(index) {
+    var mnemonic = xor_state.generatedShares[index];
+    if (!mnemonic) return;
+    var n = xor_state.generatedShares.length, fp = xor_state.targetBip32FP || '--------';
+    var words = mnemonic.split(' ');
+    usbp_open({
+        name: 'XOR share ' + (index + 1) + ' of ' + n,
+        holds: 'one of your seed shares',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep XOR Share Backup', subtitle: 'Share ' + (index + 1) + ' of ' + n + ' - Seed XOR (BIP-39)',
+                                                   footer: 'SafeKeep XOR Share Backup  -  ' + new Date().toLocaleString() });
+            S.section('', function () {
+                S.text('ALL ' + n + ' SHARES REQUIRED FOR RECOVERY', { pt: 11, bold: true, center: true });
+                S.text('NO THRESHOLD RECOVERY - LOSING ANY ONE SHARE MEANS PERMANENT LOSS OF THE SEED', { pt: 7.5, bold: true, center: true });
+            });
+            S.section('Target master fingerprint', function () {
+                S.text(fp.toUpperCase(), { pt: 13, bold: true });
+                S.text('BIP-32 root fingerprint of the master mnemonic - confirm every share carries this same value before attempting recovery.', { pt: 7.5 });
+            });
+            S.section('Share ' + (index + 1) + ' seed words', function () { S.words(words); });
+            S.qr(mnemonic, { size: 45, caption: 'Share ' + (index + 1) + ' of ' + n + ' QR payload' });
+            S.section('Recovery', function () {
+                S.text('This paper is only one piece of the puzzle. Store each share in a separate, secure location. To recover the seed, ALL ' + n + ' shares must be combined via BIP-39 XOR - there is NO threshold recovery.', { pt: 7.5 });
+            });
+            return S.build();
+        }
+    });
+}
+
 async function xor_printShare(index) {
     var mnemonic = xor_state.generatedShares[index];
     if (!mnemonic) return;
@@ -32881,6 +32978,32 @@ function bip85_print() {
     } else {
         doPrint();
     }
+}
+
+/* The child seed sheet, for a USB printer (usbp_*). */
+function bip85_printUsb() {
+    var r = _bip85LastResult;
+    if (!r || !r.childMnemonic) { showStatus('Generate a child seed first.', 'error'); return; }
+    var words = r.childMnemonic.trim().split(/\s+/);
+    usbp_open({
+        name: 'BIP-85 child seed',
+        holds: 'your child seed words',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep Cold Storage Backup', subtitle: 'BIP-85 child seed',
+                                                   footer: 'SafeKeep Cold Storage Backup  -  ' + words.length + ' words  -  ' + new Date().toLocaleString() });
+            S.section('Parent identity', function () {
+                S.pairs([['Master fingerprint', r.parentFP || '--------'], ['Checksum word', r.checksum || '--------']]);
+                S.text('Derivation path: ' + (r.derivPath || '-') + ' - this child seed regenerates from the parent seed using this exact path.', { pt: 7.5 });
+            });
+            S.section('Child fingerprint', function () {
+                S.text(r.childFP || '--------', { pt: 12, bold: true });
+                S.text('Verify this fingerprint matches your wallet software after import.', { pt: 7.5 });
+            });
+            S.section('Child seed phrase', function () { S.words(words); });
+            S.qr(r.childMnemonic, { size: 45, caption: 'Child seed phrase QR' });
+            return S.build();
+        }
+    });
 }
 
 // ---- Tool 4: Output Descriptor (desc_*) — REBUILT with Multi-Sig ----
@@ -34834,11 +34957,13 @@ async function desc_renderQR() {
 // =============================================
 // Print PDF — The Script
 // =============================================
-async function desc_printPDF() {
-    if (!desc_state.currentDescriptor) { showStatus('No descriptor to print. Generate one first.', 'error'); return; }
+/* Fills the descriptor print document (shared by Print PDF and the USB printer sheet).
+   Returns false when there is nothing to print. */
+async function _descFillPrint() {
+    if (!desc_state.currentDescriptor) { showStatus('No descriptor to print. Generate one first.', 'error'); return false; }
 
     var printArea = document.getElementById('desc-print-area');
-    if (!printArea) return;
+    if (!printArea) return false;
 
     var imported = desc_state.imported;   // descriptor from another wallet: no seed of ours behind it
     var isMulti = imported ? imported.isMulti : desc_state.mode === 'multi';
@@ -34913,6 +35038,50 @@ async function desc_printPDF() {
 
     // Show print area, add print class, gate through interstitial, then print.
     // Transfer Drive reminder is skipped if the drive is already mounted.
+    return true;
+}
+
+/* The descriptor sheet, for a USB printer (usbp_*). */
+async function desc_printUsb() {
+    if (!(await _descFillPrint())) return;
+    var $t = function (id) { var el = document.getElementById(id); return el ? el.textContent.trim() : ''; };
+    var shown = function (id) { var el = document.getElementById(id); return el && el.style.display !== 'none'; };
+    var desc = desc_state.currentDescriptor;
+    var seedRow = shown('desc-print-seed-row'), ppRow = shown('desc-print-passphrase-block');
+    var pp = ppRow ? (document.getElementById('desc-print-passphrase') || {}).textContent || '' : '';
+    if (!_usbpExactOk([pp])) return;
+    var addrs = [];
+    document.querySelectorAll('#desc-print-addresses > div').forEach(function (d) {
+        var t = d.textContent.replace(/\s+/g, ' ').trim();
+        if (!t) return;
+        var m = t.match(/^(m\/\S+)\s+(.*)$/);
+        addrs.push(m ? [m[1], m[2]] : ['', t]);
+    });
+    usbp_open({
+        name: 'Output Descriptor',
+        holds: pp ? 'your passphrase and the last word of your seed' : (seedRow ? 'the last word of your seed' : ''),
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep Cold Storage Backup', subtitle: 'Output Descriptor',
+                                                   footer: 'SafeKeep Cold Storage Backup  -  ' + new Date().toLocaleString() });
+            if (seedRow) S.section('Seed', function () {
+                S.pairs([['Final seed word (checksum)', $t('desc-print-checksum')], ['Master fingerprint', $t('desc-print-fingerprint')]]);
+            });
+            if (pp) S.section('Passphrase applied', function () {
+                S.mono(pp, { pt: 10, bold: true });
+                S.text('Passphrase fingerprint: ' + $t('desc-print-pp-fingerprint'), { pt: 7.5 });
+            });
+            S.section('Output descriptor', function () { S.mono(desc, { pt: 8 }); });
+            S.qr(desc, { size: desc.length > 300 ? 90 : 60, caption: 'Output descriptor payload', ecc: 'L',
+                         tooLong: 'This descriptor is too long for one printed QR code: use the text above.' });
+            if (addrs.length) S.section('First receive addresses', function () { S.pairs(addrs, { pt: 8 }); });
+            return S.build();
+        }
+    });
+}
+
+async function desc_printPDF() {
+    if (!(await _descFillPrint())) return;
+    var printArea = document.getElementById('desc-print-area');
     printArea.style.display = 'block';
     document.body.classList.add('printing-descriptor');
 
@@ -36513,6 +36682,7 @@ async function dbk_make(i) {
         '<div class="dbk-actions">' +
             '<button type="button" class="skb-btn skb-btn--primary" onclick="dbk_saveTransfer()">Save to the Transfer Drive</button>' +
             '<button type="button" class="skb-btn" onclick="dbk_print()">Print</button>' +
+            '<button type="button" class="skb-btn" id="dbk-usb-print-btn" onclick="dbk_printUsb()">Print on a USB Printer</button>' +
             '<button type="button" class="skb-btn" onclick="dbk_close()">Close</button>' +
         '</div>' +
         '<div id="dbk-save-result" class="desc-recv-result" style="display:none;"></div>' +
@@ -36554,6 +36724,27 @@ async function dbk_saveTransfer() {
     } catch (e) {
         _dbkResult('dbk-save-result', 'error', 'Saving didn’t work: ' + e.message);
     }
+}
+
+/* The encrypted backup sheet, for a USB printer (usbp_*). It holds no secret. */
+function dbk_printUsb() {
+    if (!_dbk) return;
+    var d = _dbk;
+    usbp_open({
+        name: 'Encrypted wallet backup',
+        holds: '',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'Encrypted wallet backup', subtitle: 'Wallet: ' + d.name,
+                                                   footer: 'SafeKeep  -  BIP-138 encrypted backup  -  ' + new Date().toLocaleString() });
+            S.qr(d.b64, { size: 90, ecc: 'L', caption: 'Encrypted backup (BIP-138)',
+                          tooLong: 'This backup is too long for one printed QR code: use the text below, or save it as a file.' });
+            S.text('Opens with any of these keys (fingerprints): ' + d.fps.join(', ') + '.', { bold: true });
+            S.text('Scan it in SafeKeep: Output Descriptor > Saved Wallets > Open an encrypted backup. Format: BIP-138 (draft).', { pt: 8.5 });
+            S.text('Not a seed backup. It holds no private key and can\'t spend anything. Without one of the wallet\'s seeds it reveals nothing.', { pt: 8.5, after: 2 });
+            S.section('Backup text', function () { S.mono(d.b64, { pt: 7 }); });
+            return S.build();
+        }
+    });
 }
 
 async function dbk_print() {
@@ -37667,6 +37858,52 @@ async function sqr_generate() {
 //   (c) keeps each element's text on a single line so a future
 //       diff-reader can see the whole attribute at a glance.
 //
+/* The blank SeedQR grid, for a USB printer (usbp_*): lines, the three corner
+   squares and numbers on all four sides, for filling in by hand. It holds no secret. */
+function sqr_printBlankGridUsb() {
+    var n = sqr_state.lastGridSize || (sqr_state.inputLength === 24 ? 25 : 21);
+    usbp_open({
+        name: 'Blank SeedQR grid',
+        holds: '',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'Compact SeedQR - ' + n + ' x ' + n + ' (' + (n === 25 ? 24 : 12) + ' words)',
+                                                   footer: 'SafeKeep blank SeedQR grid' });
+            var r2 = function (v) { return Math.round(v * 100) / 100; };
+            var cell = Math.min(7, 150 / n), size = cell * n;
+            var x0 = 105 - size / 2, y0 = S.y + 8;
+            var rect = function (x, y, w, h) { S.raw({ k: 'r', x: r2(x), y: r2(y), w: r2(w), h: r2(h) }); };
+            for (var i = 0; i <= n; i++) {
+                var t = i % 5 === 0 || i === n ? 0.35 : 0.12;
+                rect(x0 + i * cell - t / 2, y0, t, size);            // column line
+                rect(x0, y0 + i * cell - t / 2, size, t);            // row line
+            }
+            function finder(cx, cy) {                                  // 7x7 ring, 3x3 center
+                var X = x0 + cx * cell, Y = y0 + cy * cell;
+                rect(X, Y, 7 * cell, cell); rect(X, Y + 6 * cell, 7 * cell, cell);
+                rect(X, Y + cell, cell, 5 * cell); rect(X + 6 * cell, Y + cell, cell, 5 * cell);
+                rect(X + 2 * cell, Y + 2 * cell, 3 * cell, 3 * cell);
+            }
+            finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+            var pt = 7, ch = 0.6 * pt * 25.4 / 72, cap = 0.5 * pt * 25.4 / 72;
+            for (var k = 0; k < n; k += 2) {
+                var lab = String(k + 1), w = lab.length * ch, mid = k * cell + cell / 2;
+                var txt = function (x, y) { S.raw({ k: 't', x: r2(x), y: r2(y), pt: pt, b: false, s: lab }); };
+                txt(x0 + mid - w / 2, y0 - 1.5);                      // top
+                txt(x0 + mid - w / 2, y0 + size + 1.5 + cap * 2);     // bottom
+                txt(x0 - 1.5 - w, y0 + mid + cap);                    // left
+                txt(x0 + size + 1.5, y0 + mid + cap);                 // right
+            }
+            S.y = y0 + size + 14;
+            ['Fingerprint', 'Seed phrase final word'].forEach(function (label) {
+                S.y += 10;
+                S.raw({ k: 't', x: x0, y: r2(S.y), pt: 9, b: true, s: label });
+                rect(x0 + 50, S.y + 0.5, size - 50, 0.3);
+            });
+            return S.build();
+        }
+    });
+}
+
 function sqr_printBlankGrid() {
     const gridSize = sqr_state.lastGridSize || (sqr_state.inputLength === 24 ? 25 : 21);
     const anchorOffset = gridSize - 7; // finder pattern position (top-right, bottom-left)
@@ -38387,6 +38624,173 @@ function _sqrpRender() {
 }
 
 
+
+// ---- Print on a USB Printer: any sheet (usbp_*) ----
+// The same USB printing as SeedQR's (Print Watcher → safekeep-print.py), for
+// every printable sheet: Seed Management, child seeds, passphrases,
+// descriptors, wallet records, 2FA, shares and notes. Each tool lays its
+// sheet out with window.UsbSheet (text, boxes and QR codes in millimetres);
+// the helper checks every piece and draws it in PCL. No print system, no
+// driver, never a network printer.
+//
+//   usbp_open({ name: 'Seed Management backup', build: () => sheet.build(),
+//               holds: 'your child seed words' })   // holds: '' if nothing secret
+var usbp_state = { sheet: null, page: 0, printers: null, busy: false, opts: null };
+
+/* The printer's font has only plain English letters, digits and symbols. A passphrase
+   with any other character would print as a different passphrase, so refuse it. */
+function _usbpExactOk(values) {
+    for (var i = 0; i < values.length; i++) {
+        if (values[i] && !/^[\x20-\x7e]*$/.test(values[i])) {
+            showStatus('This passphrase has a character the USB printer can\'t print exactly. Use Print PDF instead.', 'error');
+            return false;
+        }
+    }
+    return true;
+}
+
+function usbp_open(opts) {
+    usbp_close();
+    var sheet = null, err = '';
+    try { sheet = opts.build(); } catch (e) { err = e && e.message ? e.message : String(e); }
+    if (sheet && (!sheet.pages || !sheet.pages.length)) { sheet = null; err = 'There is nothing to print yet.'; }
+    if (!sheet) { showStatus('Couldn’t lay out the sheet for the printer: ' + err, 'error'); return; }
+    usbp_state = { sheet: sheet, page: 0, printers: null, busy: false, opts: opts };
+    var ov = document.createElement('div');
+    ov.id = 'usbp-overlay';
+    ov.className = 'sqrd-overlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', 'Print on a USB Printer');
+    ov.innerHTML =
+        '<div class="sqrd-bar">' +
+            '<span class="sqrd-bar-title" id="usbp-title"></span>' +
+            '<button type="button" class="skb-btn" onclick="usbp_close()">Done</button>' +
+        '</div>' +
+        '<div class="sqrp-view">' +
+            '<div><canvas id="usbp-page" class="sqrp-page"></canvas>' +
+                '<p class="sqrp-caption" id="usbp-caption"></p>' +
+                '<p class="sqrp-caption" id="usbp-nav" hidden><button type="button" class="skb-btn" onclick="usbp_turn(-1)">&larr; Previous page</button> ' +
+                    '<button type="button" class="skb-btn" onclick="usbp_turn(1)">Next page &rarr;</button></p></div>' +
+            '<div class="sqrp-side">' +
+                '<div class="sqrp-printer" id="usbp-printer"><span id="usbp-printer-text">Looking for a USB printer…</span><button type="button" class="skb-btn" onclick="usbp_check()">Check Again</button></div>' +
+                '<h4>Before you print</h4>' +
+                '<ul class="sqrp-safety">' +
+                    '<li>Use your own laser printer, connected by a USB cable. SafeKeep never prints over a network.</li>' +
+                    '<li>If the printer is also on Wi-Fi or a network, turn that off or unplug it first.</li>' +
+                    '<li>Stay with the printer and take the pages.</li>' +
+                    '<li>Afterwards, switch the printer off: it keeps the pages in its memory until then.</li>' +
+                '</ul>' +
+                '<p class="sqrp-caption">The printer uses its own Courier font, so the sheet looks plainer than the PDF, with the same information.</p>' +
+                '<p class="sqrp-vault-note" id="usbp-vault-note" hidden></p>' +
+                '<p style="margin: 1rem 0 0; display: flex; gap: 0.5rem; flex-wrap: wrap;"><button type="button" class="skb-btn skb-btn--primary" id="usbp-print" onclick="usbp_print()" disabled>Print</button></p>' +
+                '<p class="sqrp-msg" id="usbp-msg"></p>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', _usbpKey, true);
+    document.getElementById('usbp-title').textContent = 'Print on a USB Printer: ' + (opts.name || 'this sheet');
+    var note = _usbpVaultNotice(opts.holds);
+    var noteEl = document.getElementById('usbp-vault-note');
+    noteEl.textContent = note;
+    noteEl.hidden = !note;
+    _usbpRender();
+    usbp_check();
+}
+
+function _usbpKey(e) { if (e.key === 'Escape' && document.getElementById('usbp-overlay')) { e.preventDefault(); usbp_close(); } }
+
+function usbp_close() {
+    var ov = document.getElementById('usbp-overlay');
+    if (ov) {
+        ov.querySelectorAll('canvas').forEach(function (c) { c.width = 1; c.height = 1; });   // drop the drawn sheet
+        ov.remove();
+    }
+    document.removeEventListener('keydown', _usbpKey, true);
+    usbp_state = { sheet: null, page: 0, printers: null, busy: false, opts: null };   // the sheet may hold seed words
+}
+
+/* Same reasoning as SeedQR's note: the request passes through the download
+   folder, which is the encrypted vault except in a Temporary Session. */
+function _usbpVaultNotice(holds) {
+    if (!holds) return '';
+    if (typeof _isEphemeralBoot === 'function' && _isEphemeralBoot()) return '';
+    return 'This sheet holds ' + holds + '. To reach the printer, SafeKeep briefly saves it in the encrypted vault on this flash drive and deletes it within a second, but a trace can stay on the flash drive. To keep it off the flash drive entirely, print from a Temporary Session instead.';
+}
+
+function usbp_turn(d) {
+    var n = usbp_state.sheet ? usbp_state.sheet.pages.length : 0;
+    usbp_state.page = Math.max(0, Math.min(n - 1, usbp_state.page + d));
+    _usbpRender();
+}
+
+function _usbpPrinter(text, cls) {
+    var box = document.getElementById('usbp-printer');
+    if (!box) return;
+    box.className = 'sqrp-printer' + (cls ? ' ' + cls : '');
+    document.getElementById('usbp-printer-text').textContent = text;
+}
+
+function _usbpMsg(text, cls) {
+    var el = document.getElementById('usbp-msg');
+    if (!el) return;
+    el.className = 'sqrp-msg' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+}
+
+async function usbp_check() {
+    var os = window.SafeKeepOS;
+    usbp_state.printers = null;
+    if (_skvDemoActive()) { _usbpPrinter(SKV_DEMO_PRINT_MSG, 'warn'); _usbpRender(); return; }
+    _usbpPrinter('Looking for a USB printer…', '');
+    if (!os || typeof os.printDetect !== 'function' || typeof os.printPage !== 'function') { _usbpPrinter('Printing isn’t available here.', 'warn'); _usbpRender(); return; }
+    var res = null;
+    try { res = await os.printDetect(); } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
+    if (!document.getElementById('usbp-printer')) return;   // closed meanwhile
+    if (!res || !res.ok) { _usbpPrinter((res && res.error) || 'SafeKeep couldn’t look for printers.', 'warn'); _usbpRender(); return; }
+    var p = usbp_state.printers = res.printers || [];
+    if (!p.length) _usbpPrinter('No USB printer found. Connect it with a USB cable, switch it on, then press Check Again.', 'warn');
+    else if (p.length > 1) _usbpPrinter('More than one USB printer is connected. Unplug all but the one to use, then press Check Again.', 'warn');
+    else if (p[0].pcl === false) _usbpPrinter('✓ ' + p[0].name + '. It doesn’t say it speaks PCL, the printer language SafeKeep uses, but many printers do anyway. If the page comes out garbled, this printer can’t be used.', 'ok');
+    else _usbpPrinter('✓ ' + p[0].name + (p[0].pcl ? ', speaks PCL' : ''), 'ok');
+    _usbpRender();
+}
+
+async function usbp_print() {
+    var os = window.SafeKeepOS;
+    if (_skvDemoActive()) { _usbpPrinter(SKV_DEMO_PRINT_MSG, 'warn'); return; }
+    if (usbp_state.busy || !usbp_state.sheet || !os || typeof os.printPage !== 'function') return;
+    usbp_state.busy = true;
+    _usbpRender();
+    _usbpMsg('Sending the sheet to the printer…', '');
+    var res = null;
+    try { res = await os.printPage(usbp_state.sheet); } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
+    usbp_state.busy = false;
+    if (!document.getElementById('usbp-msg')) return;
+    if (res && res.ok) {
+        var n = res.pages || usbp_state.sheet.pages.length;
+        _usbpMsg('Sent ' + n + (n === 1 ? ' page' : ' pages') + ' to ' + res.printer + '. When the pages are out, check them, then switch the printer off to clear its memory.', 'ok');
+    } else {
+        _usbpMsg((res && res.error) || 'The sheet wasn’t printed.', 'err');
+    }
+    _usbpRender();
+}
+
+function _usbpRender() {
+    var st = usbp_state, cv = document.getElementById('usbp-page');
+    if (!st.sheet || !cv) return;
+    var n = st.sheet.pages.length;
+    window.UsbSheet.drawPage(cv, st.sheet.pages[st.page], 1.9);
+    document.getElementById('usbp-caption').textContent = 'Preview on US Letter' + (n > 1 ? ', page ' + (st.page + 1) + ' of ' + n : '') + '. It fits A4 too.';
+    document.getElementById('usbp-nav').hidden = n < 2;
+    var one = st.printers && st.printers.length === 1;
+    var btn = document.getElementById('usbp-print');
+    btn.disabled = st.busy || !one || _skvDemoActive();
+    btn.textContent = st.busy ? 'Printing…' : (n > 1 ? 'Print ' + n + ' pages' : 'Print');
+}
+
+/* The "Print on a USB Printer" button, for tools that build their buttons in HTML. */
+var USBP_BTN_LABEL = '🖨 Print on a USB Printer';
 
 // ---- Tool 6: The Forge — Unified Entropy Engine ----
 // ent_* functions removed. The advanced multi-source entropy engine (eob_*)
@@ -39979,6 +40383,48 @@ function codex_clearAll() {
  * open in the editor (title + plaintext content + its saved timestamp) and
  * embeds a QR of the full plaintext for frictionless re-entry.
  */
+/* The note, for a USB printer (usbp_*): its text, then the same ~300-character QR parts as Print. */
+async function codex_printUsb() {
+    var titleEl = document.getElementById('codex-title');
+    var contentEl = document.getElementById('codex-editor');
+    var title = (titleEl && titleEl.value ? titleEl.value : '').trim();
+    var plaintext = contentEl ? (contentEl.innerText || contentEl.textContent || '') : '';
+    if (!title && !plaintext.trim()) {
+        showStatus('Open or write a note before printing.', 'error');
+        return;
+    }
+    var savedTs = '';
+    try {
+        if (_codexActiveSlug && window.SafeKeepOS && window.SafeKeepOS.listNotes) {
+            var notes = await window.SafeKeepOS.listNotes();
+            for (var i = 0; i < notes.length; i++) {
+                if (notes[i].slug === _codexActiveSlug && notes[i].updatedAt) { savedTs = new Date(notes[i].updatedAt).toLocaleString(); break; }
+            }
+        }
+    } catch (e) { /* non-fatal */ }
+    var CHUNK = 300, MAX_PARTS = 16, chunks = [];
+    for (var c = 0; c < plaintext.length; c += CHUNK) chunks.push(plaintext.slice(c, c + CHUNK));
+    var lossy = !/^[\x20-\x7e\r\n\t]*$/.test(title + plaintext);
+    usbp_open({
+        name: 'Note',
+        holds: 'the text of this note',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: title || 'Untitled note', subtitle: 'Last saved: ' + (savedTs || 'Unsaved - current session'),
+                                                   footer: 'SafeKeep Notes  -  printed ' + new Date().toLocaleString() });
+            if (lossy) S.text('Some characters in this note can\'t be printed in the printer\'s font and show as "?". The QR codes hold the exact text.', { pt: 8, bold: true, after: 3 });
+            S.section('Note', function () { S.text(plaintext.replace(/\s+$/, '') || ' ', { pt: 9 }); });
+            if (plaintext.trim() && chunks.length > MAX_PARTS) {
+                S.text('(Note is ' + plaintext.length + ' characters - too long to encode as QR codes (more than ' + MAX_PARTS + ' parts). Transcribe the text above.)', { pt: 8 });
+            } else if (plaintext.trim()) {
+                chunks.forEach(function (part, k) {
+                    S.qr(part, { size: 45, ecc: 'L', caption: 'Note content QR payload' + (chunks.length > 1 ? ' (part ' + (k + 1) + ' of ' + chunks.length + ')' : '') });
+                });
+            }
+            return S.build();
+        }
+    });
+}
+
 async function codex_print() {
     var titleEl = document.getElementById('codex-title');
     var contentEl = document.getElementById('codex-editor');
@@ -43197,6 +43643,55 @@ function wrec_buildPreview(force) {
    Mirrors bip85_print()/pp_print() exactly so the existing
    @media print blackout machinery picks it up.
    ---------------------------------------------------------------- */
+/* The Wallet Record sheet, for a USB printer (usbp_*). */
+function wrec_printUsb() {
+    var data = _wrecCollectFormData();
+    var pps = data.ppRequired ? (data.passphrases || []).filter(function (p) { return p && (p.target || p.value); }) : [];
+    var hasPp = pps.some(function (p) { return p.value; });
+    if (!_usbpExactOk(pps.map(function (p) { return p.value; }))) return;
+    usbp_open({
+        name: 'Wallet Record',
+        holds: hasPp ? 'your passphrase' : '',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'Wallet Record: ' + (data.title || 'untitled'), subtitle: data.purpose ? 'Wallet purpose: ' + data.purpose : '',
+                                                   footer: 'SafeKeep Wallet Record  -  ' + new Date().toLocaleString() });
+            S.section('Wallet', function () {
+                S.pairs([['Wallet type', data.type === 'multisig' ? 'Multisignature ' + data.msM + '-of-' + data.msN : 'Single-signature'],
+                         ['Script type', data.script || '-']]);
+            });
+            S.section('Keys used', function () {
+                var sets = data.seedSets || [];
+                if (!sets.length) S.text('(no seed word sets entered)');
+                else if (sets.length === 1) S.pairs([['Seed word set', sets[0]]]);
+                else S.pairs(sets.map(function (v, i) { return ['Set ' + (i + 1), v]; }));
+            });
+            S.section('Passphrase information', function () {
+                S.text('Passphrase required: ' + (data.ppRequired ? 'Yes' : 'No'), { bold: true });
+                pps.forEach(function (p, i) {
+                    if (pps.length > 1) S.text('Passphrase ' + (i + 1), { bold: true });
+                    if (p.target) S.text('Applies to seed word set: ' + p.target);
+                    if (p.value) { S.text('Passphrase:'); S.mono(p.value, { pt: 10, bold: true }); }
+                });
+            });
+            if (data.descriptor) {
+                S.qr(data.descriptor, { size: data.descriptor.length > 300 ? 90 : 60, ecc: 'L', caption: 'Output descriptor',
+                                        tooLong: 'This descriptor is too long for one printed QR code: use the text below.' });
+            }
+            S.section('Output descriptor', function () {
+                S.text('The descriptor below is a single continuous string of text. Line breaks are visual only.', { pt: 8, bold: true });
+                if (data.descriptor) S.mono(data.descriptor, { pt: 8 }); else S.text('(no output descriptor)');
+                if (data.firstAddress && data.firstAddress.trim()) { S.text('First receiving address:', { pt: 8, bold: true }); S.mono(data.firstAddress.trim()); }
+            });
+            S.section('Notes', function () {
+                S.text('Use the QR code to import the output descriptor. This is the easiest and least error-prone method and should be tried first.', { pt: 8, bold: true });
+                S.text('If the QR code cannot be used, the output descriptor must be imported exactly as written, as a single continuous block of text. Do not add blank lines, extra spaces, line breaks, or indentation. Any added or missing characters - including spaces or line breaks - may cause the import to fail.', { pt: 8 });
+            });
+            if (data.notes && data.notes.trim()) S.section('Additional notes', function () { S.text(data.notes.trim(), { pt: 8.5 }); });
+            return S.build();
+        }
+    });
+}
+
 async function wrec_print() {
     var data = _wrecCollectFormData();
     var printArea = document.getElementById('wrec-print-area');
@@ -45893,6 +46388,53 @@ async function _armBuildPrintDoc(fp) {
             if (frame) frame.style.display = 'none';
         }
     }
+}
+
+/* The same backup sheet, for a USB printer (usbp_*). */
+async function arm_printUsb() {
+    if (!_descPassphraseConfirmed('arm-passphrase')) {
+        showStatus('Type the passphrase a second time to confirm it before printing.', 'error');
+        return;
+    }
+    var ppFpEl = document.getElementById('arm-pp-fp');
+    var ppActive = ppFpEl && ppFpEl.parentElement && ppFpEl.parentElement.style.display !== 'none'
+                   && ppFpEl.textContent && ppFpEl.textContent !== '--------';
+    var fp = ppActive ? ppFpEl.textContent : (document.getElementById('arm-fingerprint').textContent || '');
+    try { await _armBuildPrintDoc(fp); } catch (_) {}
+    var $t = function (id) { var el = document.getElementById(id); return el ? el.textContent.trim() : ''; };
+    var cells = document.querySelectorAll('#arm-seed-grid .bip85-out-word');
+    var finalWord = cells.length ? cells[cells.length - 1].textContent.trim() : $t('arm-checksum-word');
+    var pp = (document.getElementById('arm-passphrase') || {}).value || '';
+    var xpub = $t('arm-xpub'), path = $t('arm-path');
+    if (!_usbpExactOk([pp])) return;
+    var addrs = [];
+    document.querySelectorAll('#arm-addr-body tr').forEach(function (tr) {
+        var tds = tr.querySelectorAll('td');
+        if (tds.length >= 2) addrs.push([tds[0].textContent.trim(), tds[1].textContent.trim()]);
+    });
+    usbp_open({
+        name: 'Seed Management backup',
+        holds: 'the last word of your seed' + (pp ? ' and your passphrase' : ''),
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep Cold Storage Backup', subtitle: 'Master key fingerprint: ' + (fp || '--------'),
+                                                   footer: 'SafeKeep Cold Storage Backup  -  ' + new Date().toLocaleString() });
+            S.section('Final seed word (checksum)', function () {
+                S.text(finalWord ? cells.length + '  ' + finalWord : 'No seed loaded.', { pt: 12, bold: true });
+                S.text('This is only the last word of your recovery phrase, used to verify the seed you wrote down by hand. The full seed is never printed.', { pt: 7.5 });
+            });
+            S.section('BIP-39 passphrase (25th word)', function () {
+                S.text((pp ? '[ ]' : '[x]') + ' No passphrase used      ' + (pp ? '[x]' : '[ ]') + ' Passphrase required');
+                if (pp) S.mono(pp, { pt: 10, bold: true });
+            });
+            S.section('Extended public key (watch-only)', function () {
+                S.text('Derivation path: ' + path);
+                S.mono(xpub);
+            });
+            if (xpub && xpub.indexOf('Calculating') !== 0) S.qr(xpub, { size: 50, caption: 'Extended public key (' + (xpub.slice(0, 4) || 'xpub') + ')' });
+            S.section('First receive addresses', function () { S.pairs(addrs.length ? addrs : [['', 'No addresses.']], { pt: 8.5 }); });
+            return S.build();
+        }
+    });
 }
 
 async function arm_print() {
@@ -49814,6 +50356,37 @@ function s39_validatePassphrase(pp) {
  *   - Master Seed Fingerprint
  * No word of the master seed: one share must not reveal any of it.
  */
+/* One SLIP-39 share, for a USB printer (usbp_*). */
+function s39_printShareUsb(index) {
+    var mnemonic = s39_state.generatedShares[index];
+    if (!mnemonic) { showStatus('Share data not found.', 'error'); return; }
+    var m = s39_state.threshold, n = s39_state.totalShares;
+    var words = mnemonic.trim().split(/\s+/);
+    var session = window.SeedSession ? window.SeedSession.get() : null;
+    var fp = (session && session.fingerprint) || window.SafeKeepOS?.getFingerprint() || '--------';
+    usbp_open({
+        name: 'SLIP-39 share ' + (index + 1) + ' of ' + n,
+        holds: 'one of your seed shares',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep SLIP-39 Share Backup', subtitle: 'Share ' + (index + 1) + ' of ' + n + ' - Shamir Backup (SLIP-39)',
+                                                   footer: 'SafeKeep SLIP-39 Share Backup  -  ' + new Date().toLocaleString() });
+            S.section('', function () {
+                S.text('ANY ' + m + ' OF ' + n + ' SHARES REQUIRED FOR RECOVERY', { pt: 11, bold: true, center: true });
+                S.text('EACH SHARE ALONE REVEALS NOTHING - STORE EACH IN A SEPARATE SECURE LOCATION', { pt: 7.5, bold: true, center: true });
+            });
+            S.section('Master identity', function () { S.pairs([['Master fingerprint', fp], ['Threshold', m + ' of ' + n]]); });
+            S.section('Share ' + (index + 1) + ' words (' + words.length + ')', function () { S.words(words); });
+            S.qr(mnemonic, { size: 50, caption: 'Share ' + (index + 1) + ' of ' + n + ' QR payload' });
+            S.section('Recovery', function () {
+                S.text('This is one piece of a Shamir secret-sharing split. Any ' + m + ' of the ' + n + ' total shares reconstruct your BIP-39 master seed. The fingerprint identifies which master these shares belong to.', { pt: 7.5 });
+                S.text('How to recover: use SafeKeepVault\'s Shamir Recovery tool, which rebuilds your original seed words. Do NOT restore these shares directly on a Trezor or other SLIP-39 wallet - that opens a different, empty wallet (your funds are not lost).', { pt: 7.5, bold: true });
+                S.text('Without SafeKeepVault: any SLIP-39 tool that outputs the raw "master secret" will work - that secret IS your BIP-39 entropy; convert it to words with any offline BIP-39 tool and confirm the fingerprint above.', { pt: 7.5 });
+            });
+            return S.build();
+        }
+    });
+}
+
 async function s39_printShare(index) {
     var mnemonic = s39_state.generatedShares[index];
     if (!mnemonic) { showStatus('Share data not found.', 'error'); return; }
@@ -50108,6 +50681,7 @@ function _s39StartFlow() {
         schemeLine: 'Any ' + m + ' of these ' + n + ' shares recover your seed' + (s39_state.hasPassphrase ? ', with the share passphrase' : '') + '. On each paper, note which share it is and the fingerprint.',
         fingerprint: s39_state.fingerprint,
         print: function(i) { s39_printShare(i); },
+        usbPrint: function(i) { s39_printShareUsb(i); },
         drawQR: function(canvas, i) {
             // Upper case fits QR alphanumeric mode (a smaller code).
             window.QRCode.toCanvas(canvas, s39_state.generatedShares[i].toUpperCase(), { width: 260, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
@@ -50644,6 +51218,37 @@ function tfa_closeQR() {
  * after printing so the secrets don't linger in the DOM. Matches the Wallet
  * Record tool's JS-assisted print philosophy (body.printing-* + @media print).
  */
+/* The 2FA backup, for a USB printer (usbp_*): each account's details and its QR code. */
+function tfa_printUsb() {
+    var committed = _tfaAccounts.filter(function (a) { return a.committed; });
+    if (!committed.length) {
+        tfa_setStatus('Nothing committed to print yet — save accounts to the vault first.', 'error');
+        return;
+    }
+    if (!window.TwoFA || typeof window.TwoFA.buildOtpauthUri !== 'function') {
+        tfa_setStatus('Print prerequisites unavailable (TwoFA library).', 'error');
+        return;
+    }
+    var dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    usbp_open({
+        name: '2FA backup',
+        holds: 'your 2FA secrets',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: '2FA / Authenticator Backup', subtitle: committed.length + ' account(s) - ' + dateStr,
+                                                   footer: 'SafeKeep 2FA backup  -  ' + dateStr });
+            committed.forEach(function (a, i) {
+                S.section('Account ' + (i + 1), function () {
+                    S.pairs([['Issuer', a.issuer || '-'], ['Account', a.account || '-'],
+                             ['Type', a.otpType + ' - ' + (a.digits || 6) + ' digits - ' + (a.algorithm || 'SHA1')],
+                             ['Secret', a.secret || '-']], { pt: 8.5 });
+                    S.qr(window.TwoFA.buildOtpauthUri(a), { size: 32 });
+                });
+            });
+            return S.build();
+        }
+    });
+}
+
 function tfa_print() {
     var committed = _tfaAccounts.filter(function (a) { return a.committed; });
     if (!committed.length) {

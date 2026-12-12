@@ -93,7 +93,7 @@ def rows01(m):
 # ---- a small PCL reader: raster rows at their position, and text at its position
 def read_pcl(data):
     i, x, y = 0, 0, 0
-    raster, texts, cmds, rects = None, [], [], []
+    raster, texts, cmds, rects, rasters = None, [], [], [], []
     cw = ch = 0
     pjl = []
     width = None
@@ -120,7 +120,7 @@ def read_pcl(data):
                 elif key == '*cA': cw = int(val)
                 elif key == '*cB': ch = int(val)
                 elif key == '*cP': rects.append((x, y, cw, ch, int(val)))
-                elif key == '*rA': raster = {'x': x, 'y': y, 'rows': [], 'width': width}
+                elif key == '*rA': raster = {'x': x, 'y': y, 'rows': [], 'width': width}; rasters.append(raster)
                 elif key == '*bW':
                     n = int(val); raster['rows'].append(data[j:j + n]); j += n
                 if term.isupper(): break
@@ -133,7 +133,7 @@ def read_pcl(data):
             j += 1
         texts.append((data[i:j].decode('latin-1'), x, y))
         i = j
-    return {'raster': raster, 'texts': texts, 'cmds': cmds, 'pjl': pjl, 'rects': rects}
+    return {'raster': raster, 'texts': texts, 'cmds': cmds, 'pjl': pjl, 'rects': rects, 'rasters': rasters}
 
 def pixel(r, px, py):
     row = r['rows'][py]
@@ -204,6 +204,51 @@ ck('the space is limited to 0.5–30 mm, 3 mm if not given', P.field_box_margin(
 B14 = P.layout(21, 14, 'ABCDEF01', True)['bounds']
 pg14 = read_pcl(P.build_pcl(m, 14, 'ABCDEF01', True)[0])
 ck('…and the code itself is unchanged', all(pixel(pg14['raster'], (B14[c] + B14[c + 1]) // 2, (B14[rr2] + B14[rr2 + 1]) // 2) == m[rr2][c] for rr2 in range(21) for c in range(21)))
+
+print('\n1c. A sheet (the "page" action: Seed Management, child seeds, shares…)')
+q25 = sample_modules(25, seed=3)
+sheet = {'pages': [
+    {'items': [{'k': 't', 'x': 20, 'y': 30, 'pt': 16, 'b': True, 's': 'SafeKeep Cold Storage Backup'},
+               {'k': 't', 'x': 20, 'y': 40, 'pt': 9, 's': "Derivation path: m/84'/0'/0'"},
+               {'k': 'r', 'x': 20, 'y': 45, 'w': 170, 'h': 0.3},
+               {'k': 'q', 'x': 70, 'y': 60, 'size': 50, 'm': rows01(q25)}]},
+    {'items': [{'k': 't', 'x': 20, 'y': 30, 'pt': 10, 's': 'Page 2'}]}]}
+pages = P.field_pages(sheet)
+sd = read_pcl(P.build_sheet(pages))
+ck('PCL job: UEL, PJL ENTER LANGUAGE=PCL only, reset; one form feed per page; reset, UEL',
+   sd['cmds'][0] == 'UEL' and sd['pjl'] == ['@PJL ENTER LANGUAGE=PCL'] and sd['cmds'].count('FF') == 2 and sd['cmds'][-2:] == ['E', 'UEL'], sd['pjl'])
+ck('line wrap is off (text can never run on past the edge)', '&sC1' in sd['cmds'])
+tx = [(t, x, y) for (t, x, y) in sd['texts']]
+ck('the text, in order, at its place (x from the paper\'s left edge, less PCL\'s 1/4 inch)',
+   [t for t, _, _ in tx] == ['SafeKeep Cold Storage Backup', "Derivation path: m/84'/0'/0'", 'Page 2'] and tx[0][1] == P.mm(20 - 6.35) and tx[0][2] == P.mm(30), tx)
+ck('bold for the title, medium for the rest', any(c.startswith('(sB3') for c in sd['cmds']) and any(c.startswith('(sB0') for c in sd['cmds']), [c for c in sd['cmds'] if c.startswith('(s')])
+ck('the rule: one black rectangle, 170 × 0.3 mm', len(sd['rects']) == 1 and sd['rects'][0][2] == P.mm(170) and sd['rects'][0][3] == P.mm(0.3) and sd['rects'][0][4] == 0, sd['rects'])
+qr = sd['rasters'][0] if sd['rasters'] else None
+side = P.mm(50)
+Bq = [int(round(k * side / 25)) for k in range(26)]
+ck('the QR code: 50 mm, every square matches', qr and qr['width'] == side and len(qr['rows']) == side and qr['x'] == P.mm(70 - 6.35) and qr['y'] == P.mm(60)
+   and all(pixel(qr, (Bq[c] + Bq[c + 1]) // 2, (Bq[r_] + Bq[r_ + 1]) // 2) == q25[r_][c] for r_ in range(25) for c in range(25)))
+def bad_sheet(sh):
+    try:
+        P.field_pages(sh); return False
+    except P.Fail:
+        return True
+T = lambda **k: {'pages': [{'items': [dict({'k': 't', 'x': 20, 'y': 30, 'pt': 10, 's': 'ok'}, **k)]}]}
+ck('refused: no pages, or more than 12', bad_sheet({'pages': []}) and bad_sheet({'pages': [{'items': []}] * 13}) and not bad_sheet({'pages': [{'items': []}] * 12}))
+ck('refused: text that isn\'t plain printable ASCII (escape codes, accents, curly quotes, new lines)',
+   bad_sheet(T(s='a\x1bE')) and bad_sheet(T(s='caf\u00e9')) and bad_sheet(T(s='don\u2019t')) and bad_sheet(T(s='a\nb')) and bad_sheet(T(s='')) and bad_sheet(T(s='x' * 141)))
+ck('refused: text size outside 6–28 pt, bold not true/false, positions not numbers', bad_sheet(T(pt=5)) and bad_sheet(T(pt=29)) and bad_sheet(T(b='yes')) and bad_sheet(T(x='20')) and bad_sheet(T(x=True)) and bad_sheet(T(y=float('nan'))))
+ck('refused: anything outside the printable area (8 mm in from the edges of Letter and A4)',
+   bad_sheet(T(x=5)) and bad_sheet(T(y=8)) and bad_sheet(T(y=275)) and bad_sheet(T(x=190, s='x' * 20)) and not bad_sheet(T(x=8, y=12)))
+R = lambda **k: {'pages': [{'items': [dict({'k': 'r', 'x': 20, 'y': 30, 'w': 10, 'h': 1}, **k)]}]}
+ck('refused: a rectangle off the paper or thinner than 0.1 mm', bad_sheet(R(w=200)) and bad_sheet(R(h=260)) and bad_sheet(R(h=0.05)) and bad_sheet(R(w=-3)))
+Q = lambda **k: {'pages': [{'items': [dict({'k': 'q', 'x': 20, 'y': 30, 'size': 40, 'm': rows01(q25)}, **k)]}]}
+ck('refused: a QR code of the wrong shape, with other characters, too small, too big or off the paper',
+   bad_sheet(Q(m=rows01(q25)[:24])) and bad_sheet(Q(m=rows01(sample_modules(23)))) and bad_sheet(Q(m=['2' * 25] * 25)) and bad_sheet(Q(size=5)) and bad_sheet(Q(size=160)) and bad_sheet(Q(x=180)))
+ck('refused: an unknown piece, too many pieces, or too much text on a page',
+   bad_sheet({'pages': [{'items': [{'k': 'img', 'x': 20, 'y': 30}]}]}) and bad_sheet({'pages': [{'items': [{'k': 'r', 'x': 20, 'y': 30, 'w': 1, 'h': 1}] * 601}]})
+   and bad_sheet({'pages': [{'items': [{'k': 't', 'x': 10, 'y': 20 + i * 0.1, 'pt': 6, 's': 'x' * 140} for i in range(120)]}]}))
+ck('a large QR code (version 40, 177 squares) is accepted', not bad_sheet({'pages': [{'items': [{'k': 'q', 'x': 20, 'y': 30, 'size': 120, 'm': rows01(sample_modules(177))}]}]}))
 
 print('\n2. Requests are checked')
 def bad(d):
@@ -285,6 +330,18 @@ rq, rs = os.path.join(tmp, 'R.json'), os.path.join(tmp, 'S.json')
 open(rq, 'w').write(json.dumps({'action': 'detect', 'request_id': RID}))
 subprocess.run([sys.executable, '-I', HELPER, rq, rs], env=env, capture_output=True)
 ck('without libusb1: not_installed', json.load(open(rs))['status'] == 'not_installed')
+
+res, sent, claimed, left = run(dict(sheet, action='page', request_id=RID), [scanner, samsung])
+sp = read_pcl(sent)
+ck('page: the sheet reaches the printer (2 pages, its text and QR code)', res.get('ok') and res['status'] == 'printed' and res['pages'] == 2 and sp['cmds'].count('FF') == 2
+   and [t for t, _, _ in sp['texts']][0] == 'SafeKeep Cold Storage Backup' and len(sp['rasters']) == 1, res)
+ck('…only the printer interface was claimed; the request is deleted; the result holds none of the sheet', claimed.strip() == '0' and not left and 'Cold Storage' not in json.dumps(res) and 'Derivation' not in json.dumps(res), res)
+res, sent, _, _ = run(dict(T(s='don\u2019t'), action='page', request_id=RID), [samsung])
+ck('page: a bad sheet is refused before anything is sent', res['status'] == 'bad_request' and not sent, res)
+res, sent, _, _ = run(None, [samsung], raw=json.dumps({'action': 'page', 'request_id': RID, 'pages': [{'items': []}], 'pad': 'A' * (1024 * 1024)}))
+ck('page: a request over 1 MB is refused', res['status'] == 'bad_request' and not sent, res)
+res, sent, _, _ = run(None, [samsung], raw=json.dumps({'action': 'print', 'request_id': RID, 'modules': rows01(m), 'size_mm': 40, 'pad': 'A' * 20000}))
+ck('a SeedQR or detect request over 16 KB is still refused', res['status'] == 'bad_request' and not sent, res)
 
 print('\n4. The Print Watcher in safekeep-boot.sh, run for real')
 import time, signal

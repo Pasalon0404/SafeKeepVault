@@ -2216,12 +2216,15 @@ SSPYEOF
     echo "Trezor watcher daemon started (PID $TREZOR_WATCHER_PID)"
 
     # -------------------------------------------------------------------
-    # PRINT WATCHER — PRINT A SEEDQR ON A USB LASER PRINTER
+    # PRINT WATCHER — PRINT ON A USB LASER PRINTER (SEEDQR AND SHEETS)
     # -------------------------------------------------------------------
     # Same request / RAM result / ack pattern as the Trezor watcher above.
     # The web app downloads
-    #   PRINT_REQUEST.json  { "action": "detect" | "print", "request_id": ...,
-    #                         print: "modules", "size_mm", "style", "fingerprint" }
+    #   PRINT_REQUEST.json  { "action": "detect" | "print" | "page", "request_id": ...,
+    #                         print: "modules", "size_mm", "fingerprint", "cut_box", ...
+    #                         page: "pages" (a sheet the app laid out: text,
+    #                         black rectangles and QR codes, checked piece by
+    #                         piece by the helper) }
     # into $CHROMIUM_DOWNLOAD_DIR (the encrypted vault's seeds/ normally, RAM
     # in a temporary session). The helper (/usr/local/lib/safekeep/
     # safekeep-print.py, run with the Python in /opt/safekeep-hwi, which has

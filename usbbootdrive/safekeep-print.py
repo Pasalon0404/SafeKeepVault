@@ -22,7 +22,7 @@ SECURITY MODEL
   * The request file is UNTRUSTED DATA written by the browser. It is read
     once, deleted at once, size-limited and validated field by field.
     Nothing in it is run.
-  * Only two actions:
+  * Only three actions:
       detect -> list the USB printers: name and whether they say they
                 understand PCL (from their IEEE 1284 Device ID).
       print  -> print ONE page: the SeedQR given as rows of 0/1, at the size
@@ -30,6 +30,18 @@ SECURITY MODEL
                 (8 hex digits) under it, and optionally a square cutting
                 line around both, with the white space inside it the user
                 chose. No job name or other text is sent.
+      page   -> print a sheet the app laid out (Seed Management, child
+                seeds, descriptors, shares, notes and so on): 1–12 pages,
+                each a list of pieces placed in millimetres from the
+                paper's top-left corner, and nothing else:
+                  text  {"k":"t","x","y","pt","b","s"}  one line of printable
+                        ASCII in the printer's Courier, x = left, y = baseline
+                  rect  {"k":"r","x","y","w","h"}  a black rectangle (lines,
+                        box edges)
+                  qr    {"k":"q","x","y","size","m"}  a QR code given as rows
+                        of 0/1 (21–177 squares across), size mm wide
+                Every piece must lie inside the printable area of both US
+                Letter and A4 (8 mm from each edge). No job name is sent.
   * The page is never written to disk: it's built in memory and sent.
   * The result goes to RAM (/tmp/safekeep-signals) and holds no seed data.
   * The printer keeps the page in its own memory until it's overwritten or
@@ -47,6 +59,7 @@ import signal
 import sys
 
 MAX_REQUEST_BYTES = 16384
+MAX_PAGE_REQUEST_BYTES = 1024 * 1024   # a 'page' request: a sheet of text and QR codes
 DPI = 600
 DOTS_PER_MM = DPI / 25.4
 MIN_SIZE_MM = 10.0
@@ -79,7 +92,7 @@ def write_result(path, obj):
 def load_request(path):
     try:
         with open(path, 'rb') as f:
-            raw = f.read(MAX_REQUEST_BYTES + 1)
+            raw = f.read(MAX_PAGE_REQUEST_BYTES + 1)
     except OSError:
         raise Fail('bad_request', 'Could not read the print request.')
     finally:
@@ -87,7 +100,7 @@ def load_request(path):
             os.remove(path)
         except OSError:
             pass
-    if len(raw) > MAX_REQUEST_BYTES:
+    if len(raw) > MAX_PAGE_REQUEST_BYTES:
         raise Fail('bad_request', 'The print request is too large.')
     try:
         data = json.loads(raw.decode('utf-8'))
@@ -95,6 +108,9 @@ def load_request(path):
         raise Fail('bad_request', 'The print request is not valid JSON.')
     if not isinstance(data, dict):
         raise Fail('bad_request', 'The print request has the wrong format.')
+    # Only a sheet ('page') may be large; a SeedQR or detect request is small.
+    if data.get('action') != 'page' and len(raw) > MAX_REQUEST_BYTES:
+        raise Fail('bad_request', 'The print request is too large.')
     return data
 
 
@@ -164,11 +180,12 @@ def pt_to_dots(p):
     return p * DPI / 72.0
 
 
-def _font(pt):
-    # Courier (typeface 4099), fixed pitch, upright, medium. For a fixed-pitch
-    # font the size is set by its pitch: 120 / points characters per inch.
+def _font(pt, bold=False):
+    # Courier (typeface 4099), fixed pitch, upright, medium (or bold). For a
+    # fixed-pitch font the size is set by its pitch: 120 / points characters
+    # per inch.
     pitch = 120.0 / pt
-    return b'\x1b(8U\x1b(s0p%.2fh0s0b4099T' % pitch
+    return b'\x1b(8U\x1b(s0p%.2fh0s%db4099T' % (pitch, 3 if bold else 0)
 
 
 def _text_width(text, pt):
@@ -284,6 +301,137 @@ def build_pcl(modules, size_mm, fingerprint, cut_box=False, box_margin_mm=BOX_MA
     out += b'\x1bE'
     out += b'\x1b%-12345X'
     return bytes(out), lay
+
+
+# ---------------------------------------------------------------- a sheet ('page')
+
+PAGE_MAX_PAGES = 12
+PAGE_MAX_ITEMS = 600            # pieces on one page
+PAGE_MAX_TEXT = 140             # characters in one line of text
+PAGE_MAX_CHARS = 16000          # characters of text on one page
+PAGE_EDGE_MM = 8.0              # printable area: 8 mm in from every edge
+PAGE_W_MM = 210.0               # the narrower of A4 (210) and Letter (215.9)
+PAGE_H_MM = 279.4               # the shorter of Letter (279.4) and A4 (297)
+PT_MIN, PT_MAX = 6.0, 28.0
+QR_SIZES = tuple(range(21, 178, 4))   # QR versions 1–40
+QR_MM_MIN, QR_MM_MAX = 10.0, 150.0
+
+
+def _num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float('inf'), float('-inf')):
+        raise Fail('bad_request', 'The sheet has a %s that is not a number.' % what)
+    return float(v)
+
+
+def _inside(x0, y0, x1, y1):
+    e = PAGE_EDGE_MM
+    if x0 < e - 1e-6 or y0 < e - 1e-6 or x1 > PAGE_W_MM - e + 1e-6 or y1 > PAGE_H_MM - e + 1e-6:
+        raise Fail('bad_request', 'Part of the sheet is outside the printable area of the paper.')
+
+
+def text_width_mm(text, pt):
+    return len(text) * 0.6 * pt * 25.4 / 72.0
+
+
+def field_pages(data):
+    """The sheet, checked piece by piece. Returns a list of pages, each a
+    list of ('t', x, y, pt, bold, text) / ('r', x, y, w, h) /
+    ('q', x, y, size, modules) in millimetres."""
+    pages = data.get('pages')
+    if not isinstance(pages, list) or not 1 <= len(pages) <= PAGE_MAX_PAGES:
+        raise Fail('bad_request', 'A sheet must have 1 to %d pages.' % PAGE_MAX_PAGES)
+    out = []
+    for page in pages:
+        items = page.get('items') if isinstance(page, dict) else None
+        if not isinstance(items, list) or len(items) > PAGE_MAX_ITEMS:
+            raise Fail('bad_request', 'A page of the sheet has the wrong format.')
+        chars, got = 0, []
+        for it in items:
+            if not isinstance(it, dict):
+                raise Fail('bad_request', 'A page of the sheet has the wrong format.')
+            k = it.get('k')
+            if k == 't':
+                x, y, pt = _num(it.get('x'), 'position'), _num(it.get('y'), 'position'), _num(it.get('pt'), 'text size')
+                text, bold = it.get('s'), it.get('b', False)
+                if not isinstance(text, str) or not text or len(text) > PAGE_MAX_TEXT or not re.fullmatch(r'[\x20-\x7e]+', text):
+                    raise Fail('bad_request', 'The sheet has text the printer can\'t print (only plain letters, digits and punctuation).')
+                if not isinstance(bold, bool) or not PT_MIN <= pt <= PT_MAX:
+                    raise Fail('bad_request', 'The sheet has text of the wrong size.')
+                ptmm = pt * 25.4 / 72.0
+                _inside(x, y - ptmm * 0.8, x + text_width_mm(text, pt), y + ptmm * 0.25)
+                chars += len(text)
+                got.append(('t', x, y, pt, bold, text))
+            elif k == 'r':
+                x, y, w, h = (_num(it.get(n), 'size') for n in ('x', 'y', 'w', 'h'))
+                if w < 0.1 or h < 0.1:
+                    raise Fail('bad_request', 'The sheet has a line that is too thin.')
+                _inside(x, y, x + w, y + h)
+                got.append(('r', x, y, w, h))
+            elif k == 'q':
+                x, y, size = _num(it.get('x'), 'position'), _num(it.get('y'), 'position'), _num(it.get('size'), 'size')
+                rows = it.get('m')
+                if not isinstance(rows, list) or len(rows) not in QR_SIZES:
+                    raise Fail('bad_request', 'A QR code on the sheet has the wrong number of squares.')
+                n = len(rows)
+                if not all(isinstance(r, str) and len(r) == n and re.fullmatch(r'[01]+', r) for r in rows):
+                    raise Fail('bad_request', 'A QR code on the sheet is not valid.')
+                if not QR_MM_MIN <= size <= QR_MM_MAX or size / n < 0.3:
+                    raise Fail('bad_request', 'A QR code on the sheet is too small or too large to print.')
+                _inside(x, y, x + size, y + size)
+                got.append(('q', x, y, size, [[c == '1' for c in r] for r in rows]))
+            else:
+                raise Fail('bad_request', 'The sheet has a piece the printer doesn\'t know.')
+            if chars > PAGE_MAX_CHARS:
+                raise Fail('bad_request', 'A page of the sheet has too much text.')
+        out.append(got)
+    return out
+
+
+def _px(x_mm):
+    # PCL's x = 0 is the left edge of its logical page, 1/4 inch in.
+    return mm(x_mm - LOGICAL_LEFT_MM)
+
+
+def build_sheet(pages):
+    """PCL for a checked sheet (field_pages). Pure, for tests."""
+    out = bytearray()
+    out += b'\x1b%-12345X@PJL ENTER LANGUAGE=PCL\r\n'   # no job name, no other PJL
+    out += b'\x1bE'
+    out += b'\x1b&l0O'                 # portrait
+    out += b'\x1b&l0E'                 # no top margin: y = 0 is the top of the page
+    out += b'\x1b&u600D'               # positions in 1/600 inch
+    out += b'\x1b*t600R'               # raster at 600 dpi
+    out += b'\x1b*r0F'                 # raster follows the page orientation
+    out += b'\x1b&s1C'                 # line wrap off: text never runs on past the edge
+    for items in pages:
+        font = None
+        for it in items:
+            if it[0] == 't':
+                _, x, y, pt, bold, text = it
+                if font != (pt, bold):
+                    out += _font(pt, bold)
+                    font = (pt, bold)
+                out += _at(_px(x), mm(y)) + text.encode('ascii')
+            elif it[0] == 'r':
+                _, x, y, w, h = it
+                out += _rect(_px(x), mm(y), max(1, mm(w)), max(1, mm(h)))
+            else:
+                _, x, y, size, modules = it
+                n = len(modules)
+                side = max(2 * n, mm(size))
+                lay = {'n': n, 'side': side, 'bounds': [int(round(k * side / n)) for k in range(n + 1)]}
+                rows, row_bytes = bitmap(modules, lay)
+                out += b'\x1b*r%dS' % side
+                out += _at(_px(x), mm(y))
+                out += b'\x1b*b0M'
+                out += b'\x1b*r1A'
+                for r in rows:
+                    out += b'\x1b*b%dW' % row_bytes + r
+                out += b'\x1b*rC'
+        out += b'\x0c'                  # form feed: print the page
+    out += b'\x1bE'
+    out += b'\x1b%-12345X'
+    return bytes(out)
 
 
 # ---------------------------------------------------------------- USB
@@ -423,6 +571,24 @@ def do_print(ctx, data):
             'box_mm': lay['box']['size_mm'] if lay['box'] else None}
 
 
+def do_page(ctx, data):
+    pages = field_pages(data)
+    printers = find_printers(ctx)
+    if not printers:
+        raise Fail('no_printer', 'No USB printer found. Connect the printer with a USB cable and switch it on.')
+    if len(printers) > 1:
+        raise Fail('multiple_printers', 'More than one USB printer is connected. Unplug all but the one to use.')
+    info = describe(printers[0])
+    count = len(pages)
+    sheet = build_sheet(pages)
+    pages = None
+    try:
+        send(printers[0], sheet)
+    finally:
+        sheet = None
+    return {'ok': True, 'status': 'printed', 'printer': info['name'], 'pcl': info['pcl'], 'pages': count}
+
+
 def main(argv):
     if len(argv) != 3:
         print('usage: safekeep-print.py REQUEST.json RESULT.json', file=sys.stderr)
@@ -441,14 +607,17 @@ def main(argv):
         data = load_request(req_path)
         rid = field_request_id(data)
         action = data.get('action')
-        if action not in ('detect', 'print'):
+        if action not in ('detect', 'print', 'page'):
             raise Fail('bad_request', 'Unknown print action.')
+        if action == 'page':
+            field_pages(data)   # a bad sheet is refused before any USB access
         try:
             import usb1
         except Exception:
             raise Fail('not_installed', 'Printing is not installed on this SafeKeep build.')
         with usb1.USBContext() as ctx:
-            result = do_detect(ctx, data) if action == 'detect' else do_print(ctx, data)
+            result = (do_detect(ctx, data) if action == 'detect'
+                      else do_page(ctx, data) if action == 'page' else do_print(ctx, data))
     except Fail as e:
         result = {'ok': False, 'status': e.status, 'error': e.message}
     except Exception as e:
