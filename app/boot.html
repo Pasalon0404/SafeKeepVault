@@ -30,7 +30,7 @@
       window._skbVaultDeviceSettings = null;
       if (window.location.protocol === 'file:' && window.location.hash !== '#ephemeral=true') {
         try {
-          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet'];
+          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet', 'safekeepBackupPause'];
           var _skbDsXhr = new XMLHttpRequest();
           _skbDsXhr.open('GET', 'file:///media/.safekeep-vault/settings/device-settings.json', false);
           _skbDsXhr.send(null);
@@ -13661,6 +13661,33 @@ function _dashv2BackupChanges(items) {
     var s = parts.join(', ');
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Something changed';
 }
+// "Not now" on "Changes since your last backup": pauses the reminder for the
+// changes already shown. It comes back by itself when something else changes
+// (the signature differs), after 7 days, or after a backup (the last backup's
+// date is part of the signature). Settings are left out of the signature:
+// saving the pause itself changes the settings file. Kept in the vault's
+// saved settings (safekeepBackupPause), so it survives a restart.
+var _BACKUP_PAUSE_KEY = 'safekeepBackupPause';
+var _BACKUP_PAUSE_MS = 7 * 86400000;
+function _dashv2PauseSig(items, lastBackup) {
+    var o = {};
+    Object.keys(items || {}).sort().forEach(function (k) { if (k !== 'settings') o[k] = items[k]; });
+    return String(lastBackup || '') + '|' + JSON.stringify(o);
+}
+function _dashv2PauseActive(sig) {
+    try {
+        var p = JSON.parse(localStorage.getItem(_BACKUP_PAUSE_KEY) || 'null');
+        if (!p || p.sig !== sig) return false;
+        var at = Date.parse(p.at);
+        return !isNaN(at) && Date.now() >= at && Date.now() - at < _BACKUP_PAUSE_MS;
+    } catch (_) { return false; }
+}
+function dashv2_pauseBackupReminder() {
+    var sig = window._dashv2BackupSig;
+    if (!sig) return;
+    try { localStorage.setItem(_BACKUP_PAUSE_KEY, JSON.stringify({ sig: sig, at: new Date().toISOString() })); } catch (_) {}
+    dashv2_renderHealth();
+}
 async function dashv2_renderHealth() {
     var list = document.getElementById('dashv2-health-list');
     if (!list) return;
@@ -13697,8 +13724,15 @@ async function dashv2_renderHealth() {
         var detail = fmtDate(recDate) + (what ? ' · ' + what : '') +
             (onDrive ? ' · on the Transfer Drive' : ' · no longer on the Transfer Drive: make sure you kept a copy');
         if (changes && changes.tracked && changes.changed) {
-            html += _dashv2HealthItem('warn', 'Changes since your last backup',
-                _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + ', ' + detail, backupBtn);
+            var sig = _dashv2PauseSig(changes.items, rec.date);
+            window._dashv2BackupSig = sig;
+            html += _dashv2PauseActive(sig)
+                ? _dashv2HealthItem('ok', 'Changes since your last backup \u00b7 reminder paused',
+                    _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + '. The reminder comes back if something else changes, or in a week.', backupBtn)
+                : _dashv2HealthItem('warn', 'Changes since your last backup',
+                    _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + ', ' + detail,
+                    '<div class="dashv2-health-actions">' + backupBtn +
+                    '<button type="button" class="skb-btn dashv2-health-btn" onclick="dashv2_pauseBackupReminder()">Not now</button></div>');
         } else if (changes && changes.tracked) {
             html += days > 30
                 ? _dashv2HealthItem('warn', 'Last backup is ' + days + ' days old', 'No changes since · ' + detail, backupBtn)
@@ -40305,7 +40339,8 @@ var _RLQ_APP_SETTINGS_KEYS = [
     'safekeepSeedQrSize',    // Draw my SeedQR light box: remembered Size in % ("104.3")
     'safekeepBrightness',    // Screen Brightness: software dimming % ("70"), set again at start
     'safekeepSeedQrPrint',   // SeedQR printing: { size, fingerprint, cutBox, boxMargin } last printed with
-    'safekeepPsbtWallet'     // PSBT Signer: the wallet the signed PSBT is scanned with ("sparrow", ...)
+    'safekeepPsbtWallet',    // PSBT Signer: the wallet the signed PSBT is scanned with ("sparrow", ...)
+    'safekeepBackupPause'    // Health: "Not now" on the backup-changes reminder: { sig, at }
 ];
 
 /**
@@ -51039,6 +51074,7 @@ function tfa_renderTable() {
     .dashv2-health { padding: 1.1rem 1.1rem 0.4rem; }
     .dashv2-health-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.65rem 0; border-top: 1px solid var(--skb-border); }
     .dashv2-health-item:first-child { border-top: 0; }
+    .dashv2-health-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
     .dashv2-health-item b { display: block; font-size: 0.875rem; color: var(--skb-text); }
     .dashv2-health-item span { display: block; color: var(--skb-text-muted); font-size: 0.8rem; }
     .dashv2-dot { width: 10px; height: 10px; border-radius: 50%; }

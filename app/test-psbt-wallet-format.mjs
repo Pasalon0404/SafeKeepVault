@@ -130,7 +130,7 @@ console.log('7. The saved-settings key is allowed everywhere it must be');
 const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
 const boot = readFileSync(new URL('../usbbootdrive/safekeep-boot.sh', import.meta.url), 'utf8');
 ck('in the app\'s save list, its boot-time loader, and the OS\'s allowlist',
-    /'safekeepPsbtWallet'\s+\/\/ PSBT Signer/.test(html) && /_skbDsKeys = \[[^\]]*'safekeepPsbtWallet'\]/.test(html) && /ALLOWED = \([^)]*'safekeepPsbtWallet'\)/.test(boot));
+    /'safekeepPsbtWallet',?\s+\/\/ PSBT Signer/.test(html) && /_skbDsKeys = \[[^\]]*'safekeepPsbtWallet'[^\]]*\]/.test(html) && /ALLOWED = \([^)]*'safekeepPsbtWallet'[^)]*\)/.test(boot));
 
 ck('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
