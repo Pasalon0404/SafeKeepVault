@@ -87,6 +87,8 @@ print('3. Changes')
 write(os.path.join(V, 'seeds', 'RELIQUARY_TRIGGER.json'), '{}')
 write(os.path.join(V, 'seeds', 'POWER_ACTION.txt'), 'reboot')
 ck('requests in seeds/ are not changes', compare()['changed'] is False)
+write(os.path.join(V, 'settings', 'signature-history.json'), '{"version": 1, "sigs": []}')
+ck('the PSBT Signer\'s signature history is not a change', compare()['changed'] is False)
 
 p = os.path.join(V, 'passphrases', 'p1.json')
 write(p, '{"passphrase": "a"}')

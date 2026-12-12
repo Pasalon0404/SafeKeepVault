@@ -20,6 +20,8 @@ import * as btcSigner from '@scure/btc-signer';
 // witness *shape* and cannot prove the signature actually binds to the
 // supplied plaintext message.
 import { secp256k1, schnorr } from '@noble/curves/secp256k1.js';
+// Encrypted descriptor backups (BIP-138, DESCRIPTOR_BACKUP_DESIGN.md).
+import * as bip138 from './shared/bip138.js';
 
 // QR code generation and scanning
 import QRCode from 'qrcode';
@@ -88,6 +90,7 @@ const slip39ShareInfo = (mnemonic) => {
              groupCount: x.groupCount, index: x.index, memberThreshold: x.memberThreshold };
 };
 window.SLIP39 = { generateMnemonics, combineMnemonics, shareInfo: slip39ShareInfo };
+window.BIP138 = Object.freeze({ ...bip138 });
 window.Miniscript = Miniscript;
 // Every QR code drawn on screen asks the page to bring it into view
 // (skui_onQrDrawn in boot.html), for both the promise and callback styles.
@@ -230,6 +233,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     subtle: window.crypto && window.crypto.subtle,
     getRandomValues: (u8) => window.crypto.getRandomValues(u8),
     sp: { selfTestDleqOfficialVector },
+    bip138,
   }));
   if (failed.length) {
     console.error('[SELF-TEST] Start-up self-check failed; boot halted:', failed);

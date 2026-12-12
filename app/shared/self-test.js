@@ -41,11 +41,16 @@ const SCHNORR_PUB = 'f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce
 const toHex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
 const scalar = (n) => { const k = new Uint8Array(32); k[31] = n; return k; };
+// BIP-138 test vector "Single key, no derivation paths, BIP380 content".
+const BIP138_VECTOR = '4249503133380100050000000000000000000000000000000000000000000000000000000000000001' +
+    'c000000000000000000000000000000000000000000000000000000000000000c14d5bfeb7f9709e996c6696959107d4c57d367d2aee207d5361f116e3c4708b' +
+    'c200000000000000000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+    '01a1b2c3d4e5f607080910a1b216a42cdae8b34bb573f5cd678ef6a25c29a214abbf52de';
 
 /**
  * Build the test list against a crypto library bundle shaped like
  * window.BtcMath: { bip39, wordlist, HDKey, btcSigner, secp256k1, schnorr }.
- * `env` supplies the browser primitives: { subtle, getRandomValues, sp }.
+ * `env` supplies the browser primitives: { subtle, getRandomValues, sp, bip138 }.
  * Names are plain text; the failure screen renders them with textContent.
  */
 export function buildSelfTests(lib, env = {}) {
@@ -151,6 +156,23 @@ export function buildSelfTests(lib, env = {}) {
                 const b = env.getRandomValues(new Uint8Array(32));
                 const zero = (u8) => u8.every((x) => x === 0);
                 return (!zero(a) && !zero(b) && toHex(a) !== toHex(b)) ? 'ok' : 'stuck';
+            },
+        },
+        {
+            // The cipher behind encrypted descriptor backups (BIP-138's own vector).
+            name: 'ChaCha20-Poly1305 encryption',
+            expected: '7df9cb9a0ac5851cc054b14d05f781127b2b0d31fa',
+            run: () => toHex(env.bip138.encrypt(new TextEncoder().encode('Hello'), new Uint8Array(32), fromHex('000102030405060708090a0b'))),
+        },
+        {
+            // Open BIP-138's first official backup with its key, and only with it.
+            name: 'Encrypted descriptor backup (BIP-138)',
+            expected: 'opened:00 stranger:none',
+            run: () => {
+                const b = fromHex(BIP138_VECTOR);
+                const r = env.bip138.openBackup(b, [fromHex('e6642fd69bd211f93f7f1f36ca51a26a5290eb2dd1b0d8279a87bb0d480c8443')]);
+                const x = env.bip138.openBackup(b, [scalar(7)]);
+                return `opened:${r ? new TextDecoder().decode(r.items[0].content) : 'no'} stranger:${x ? 'opened' : 'none'}`;
             },
         },
         {
