@@ -30,7 +30,7 @@ console.log('\n1. Device Options: Coldcard features together, then Trezor');
 ck('Coldcard (pair, passphrase, seed), then Import from a COLDCARD backup, then Trezor',
   at('settings-coldcard-section') < at('ccpp-block') && at('ccpp-block') < at('ccsd-block') && at('ccsd-block') < at('settings-ccb-section') && at('settings-ccb-section') < at('settings-trezor-section'));
 ck('nothing COLDCARD-related after the Trezor section', !/ccb_|ccpp_|ccsd_|ccSettings/.test(html.slice(at('settings-trezor-section'), at('settings-seed-section'))));
-ck('the Import button keeps its id (the online demo hides it by id)', html.includes('<div id="settings-ccb-section"') && html.includes("['welcome-opt-coldcard', 'settings-ccb-section'].forEach"));
+ck('the Import button keeps its id (the online demo test finds it by id)', html.includes('<div id="settings-ccb-section"') && html.includes('id="welcome-opt-coldcard"'));
 
 console.log('\n2. 12, 18 or 24 words only');
 const re = /^(?:[0-9a-f]{32}|[0-9a-f]{48}|[0-9a-f]{64})$/;

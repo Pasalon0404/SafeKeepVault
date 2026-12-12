@@ -96,6 +96,16 @@ jobs:
           cmp "$RUNNER_TEMP/boot-first.html" dist/boot.html
           echo "Two builds produced identical bytes."
 
+      - name: Build the demo file twice and require identical bytes
+        run: |
+          npm run build:demo-file
+          demo="SafeKeep-Demo-v$(cat VERSION).html"
+          cp "dist-demo-file/$demo" "$RUNNER_TEMP/demo-first.html"
+          rm -rf dist-demo-file
+          npm run build:demo-file
+          cmp "$RUNNER_TEMP/demo-first.html" "dist-demo-file/$demo"
+          echo "Two demo file builds produced identical bytes."
+
       - name: Test seed generation in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-built.mjs
 
@@ -132,10 +142,12 @@ jobs:
       - name: Check the version stamp
         run: |
           for mark in '+ local changes' '+ shallow clone'; do
-            if grep -qF "$mark" dist/boot.html; then
-              echo "::error::boot.html is stamped '$mark'."
-              exit 1
-            fi
+            for f in dist/boot.html dist-demo-file/SafeKeep-Demo-v*.html; do
+              if grep -qF "$mark" "$f"; then
+                echo "::error::$f is stamped '$mark'."
+                exit 1
+              fi
+            done
           done
           grep -o "v$(cat VERSION) · build [0-9]* · $(git rev-parse --short=7 HEAD) · [0-9-]*" dist/boot.html
 
@@ -143,13 +155,17 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/release"
           cp dist/boot.html "$GITHUB_WORKSPACE/release/boot.html"
+          demo="SafeKeep-Demo-v$(cat VERSION).html"
+          cp "dist-demo-file/$demo" "$GITHUB_WORKSPACE/release/$demo"
           cd "$GITHUB_WORKSPACE/release"
-          sha256sum boot.html > SHA256SUMS
+          sha256sum boot.html "$demo" > SHA256SUMS
           cat SHA256SUMS
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/boot.html
+          subject-path: |
+            release/boot.html
+            release/SafeKeep-Demo-v*.html
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -170,17 +186,21 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cd "$GITHUB_WORKSPACE/release"
-          sha=$(cut -d' ' -f1 SHA256SUMS)
+          sha=$(grep ' boot.html$' SHA256SUMS | cut -d' ' -f1)
+          demo=$(ls SafeKeep-Demo-v*.html)
+          demosha=$(grep " $demo\$" SHA256SUMS | cut -d' ' -f1)
           stamp=$(grep -o "v[0-9.]* · build [0-9]* · [0-9a-f]* · [0-9-]*" boot.html | head -1)
           {
             echo "**Build:** \`$stamp\`"
             echo
             echo "**SHA-256 (boot.html):** \`$sha\`"
             echo
+            echo "**SHA-256 ($demo):** \`$demosha\` (the demo file: the full app for trying on an ordinary computer, never for real funds)"
+            echo
             echo "Verify before use — see [VERIFYING.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/VERIFYING.md):"
             echo
             echo '```sh'
-            echo 'sha256sum -c SHA256SUMS'
+            echo 'sha256sum -c --ignore-missing SHA256SUMS'
             echo "gh attestation verify boot.html -R $GITHUB_REPOSITORY"
             echo 'gpg --verify SHA256SUMS.asc SHA256SUMS   # once the maintainer has signed'
             echo '```'
@@ -189,7 +209,7 @@ jobs:
               echo "_The OpenTimestamps proof was not created; it will be added by the OTS upgrade workflow._"
             fi
           } > notes.md
-          files=(boot.html SHA256SUMS)
+          files=(boot.html "$demo" SHA256SUMS)
           if [ -f boot.html.ots ]; then files+=(boot.html.ots); fi
           gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SafeKeepVault $TAG" --notes-file notes.md

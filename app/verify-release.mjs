@@ -2,6 +2,10 @@
  * verify-release.mjs — rebuild a released boot.html from source and compare
  *
  *   npm run verify-release -- <path/to/boot.html> [--sums <SHA256SUMS>]
+ *   npm run verify-release -- <path/to/SafeKeep-Demo-vX.YY.html> [--sums <SHA256SUMS>]
+ *
+ * A file named SafeKeep-Demo-v….html is the demo file: it is rebuilt with
+ * `npm run build:demo-file` and compared with dist-demo-file/<same name>.
  *
  * 1. Hashes the file and, with --sums, checks it against the release's
  *    SHA256SUMS.
@@ -36,12 +40,13 @@ if (!target) fail('usage: npm run verify-release -- <path/to/boot.html> [--sums 
 const file = resolve(process.env.INIT_CWD || process.cwd(), target);
 const bytes = readFileSync(file);
 const digest = sha256Hex(bytes);
+const isDemoFile = /^SafeKeep-Demo-v[\d.]+\.html$/.test(basename(file));
 console.log(`File:     ${file}`);
 console.log(`SHA-256:  ${digest}`);
 
 if (sumsPath) {
     const sums = parseSums(readFileSync(resolve(process.env.INIT_CWD || process.cwd(), sumsPath), 'utf8'));
-    const want = sums.get(basename(file)) || sums.get('boot.html');
+    const want = sums.get(basename(file)) || (isDemoFile ? null : sums.get('boot.html'));
     if (!want) fail(`${sumsPath} has no entry for ${basename(file)}`);
     if (want !== digest) fail(`SHA-256 does not match ${sumsPath} (expected ${want})`, 1);
     console.log(`Checksum: matches ${sumsPath}`);
@@ -71,8 +76,16 @@ try {
     const app = existsSync(join(work, 'app', 'package.json')) ? join(work, 'app') : join(work, 'seed-xor-tool');
     const run = (cmd, args) => execFileSync(cmd, args, { cwd: app, stdio: ['ignore', 'inherit', 'inherit'] });
     run('npm', ['ci', '--no-audit', '--no-fund']);
-    run('npm', ['run', 'build']);
-    rebuilt = readFileSync(join(app, 'dist', 'boot.html'));
+    if (isDemoFile) {
+        if (!existsSync(join(app, 'build-offline.mjs')) || !readFileSync(join(app, 'package.json'), 'utf8').includes('build:demo-file')) {
+            throw new Error(`commit ${stamp.commit} has no demo file build`);
+        }
+        run('npm', ['run', 'build:demo-file']);
+        rebuilt = readFileSync(join(app, 'dist-demo-file', basename(file)));
+    } else {
+        run('npm', ['run', 'build']);
+        rebuilt = readFileSync(join(app, 'dist', 'boot.html'));
+    }
 } catch (e) {
     fail(`rebuild failed: ${e.message}`);
 } finally {

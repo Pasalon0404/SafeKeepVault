@@ -24,9 +24,9 @@ const catcher = html.slice(html.indexOf('// Catch every file input before the sy
 ck('one capturing click listener for all file inputs', /document\.addEventListener\('click', function \(e\) \{[\s\S]*t\.type !== 'file'[\s\S]*e\.preventDefault\(\);[\s\S]*skfp_chooseFor\(t\);[\s\S]*\}, true\);/.test(catcher));
 ck('in-app only from the flash drive (file://) or the dev server\'s Transfer Drive', fn('function skfp_inApp').includes("window.location.protocol === 'file:'") && fn('function skfp_inApp').includes('_mockLabel'));
 const inputs = [...html.matchAll(/<input type="file"[^>]*>/g)].map((m) => m[0]);
-ck('the five file inputs are known', inputs.length === 5, inputs.length);
+ck('the seven file inputs are known', inputs.length === 7, inputs.length);
 ck('each has a picker title', inputs.every((i) => /data-skfp-title="[^"]+"/.test(i)), inputs.filter((i) => !/data-skfp-title/.test(i)).join(' | '));
-for (const id of ['ccb-file-input', 'psbt-file-input', 'desc-verify-file-input', 'xfr-file-input', 'dbk-file-input']) ck(`  ${id} is one of them`, inputs.some((i) => i.includes(`id="${id}"`)));
+for (const id of ['ccb-file-input', 'psbt-file-input', 'desc-verify-file-input', 'xfr-file-input', 'dbk-file-input', 'archive-add-input', 'rlq-demo-file-input']) ck(`  ${id} is one of them`, inputs.some((i) => i.includes(`id="${id}"`)));
 
 console.log('\n2. The picker');
 const list = fn('async function _skfpList');

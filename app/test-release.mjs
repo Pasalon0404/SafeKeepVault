@@ -113,11 +113,13 @@ else {
     ck('npm ci', run.includes('npm ci'));
     ck('runs every test-*.mjs', run.includes('for f in test-*.mjs') && run.includes('node "$f"'));
     ck('builds twice and compares bytes', (run.match(/npm run build/g) || []).length >= 2 && run.includes('cmp "$RUNNER_TEMP/boot-first.html" dist/boot.html'));
-    ck('refuses "+ local changes" and "+ shallow clone"', run.includes("for mark in '+ local changes' '+ shallow clone'") && run.includes('grep -qF "$mark" dist/boot.html'));
+    ck('refuses "+ local changes" and "+ shallow clone"', run.includes("for mark in '+ local changes' '+ shallow clone'") && run.includes('for f in dist/boot.html dist-demo-file/SafeKeep-Demo-v*.html') && run.includes('grep -qF "$mark" "$f"'));
+    ck('builds the demo file twice and compares bytes', (run.match(/npm run build:demo-file/g) || []).length >= 2 && run.includes('cmp "$RUNNER_TEMP/demo-first.html" "dist-demo-file/$demo"'));
     ck('stamp must name VERSION and HEAD', run.includes('$(git rev-parse --short=7 HEAD)'));
-    ck('writes SHA256SUMS with sha256sum', run.includes('sha256sum boot.html > SHA256SUMS'));
+    ck('writes SHA256SUMS with sha256sum (boot.html and the demo file)', run.includes('sha256sum boot.html "$demo" > SHA256SUMS'));
+    ck('publishes the demo file', run.includes('files=(boot.html "$demo" SHA256SUMS)'));
     const attest = job.steps.find((s) => s.uses?.startsWith('actions/attest-build-provenance@'));
-    ck('attests release/boot.html', attest?.with?.['subject-path'] === 'release/boot.html');
+    ck('attests release/boot.html and the demo file', String(attest?.with?.['subject-path']).split('\n').map((l) => l.trim()).filter(Boolean).join(',') === 'release/boot.html,release/SafeKeep-Demo-v*.html');
     ck('attestation comes after the checksums', job.steps.indexOf(attest) > job.steps.findIndex((s) => s.name === 'Checksums'));
     ck('OTS client installed with --require-hashes', run.includes('--require-hashes -r "$GITHUB_WORKSPACE/.github/ots-requirements.txt"'));
     ck('stamps boot.html', run.includes('ots stamp "$GITHUB_WORKSPACE/release/boot.html"'));
