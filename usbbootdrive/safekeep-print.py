@@ -30,8 +30,8 @@ SECURITY MODEL
                 (8 hex digits) under it, and optionally a square cutting
                 line around both, with the white space inside it the user
                 chose. No job name or other text is sent.
-      page   -> print a sheet the app laid out (Seed Management, child
-                seeds, descriptors, shares, notes and so on): 1–12 pages,
+      page   -> print a sheet the app laid out (a BIP-85 child seed, a
+                Seed XOR or SLIP-39 share): 1–12 pages,
                 each a list of pieces placed in millimetres from the
                 paper's top-left corner, and nothing else:
                   text  {"k":"t","x","y","pt","b","s"}  one line of printable

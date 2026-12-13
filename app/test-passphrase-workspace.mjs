@@ -67,7 +67,7 @@ function makeEnv({ amnesia = false } = {}) {
         'cipher_onConfirmInput', 'cipher_useGenerated', 'cipher_save', 'cipher_new', '_cipherReady', '_cipherUpdateUseBtn', 'cipher_useNow',
         '_ppFingerprint', '_applySessionPassphrase', 'dash_applyPassphrase', 'dash_confirmPassphrase', 'dash_cancelPassphraseConfirm',
         '_dash_hidePassphraseConfirm', '_dash_setConfirmError', '_dash_applyConfirmedPassphrase', '_dash_onPassphraseInput',
-        'dash_loadFromCipher', 'dash_clearPassphrase', '_ppFillPrint', 'pp_print'].map(extract),
+        'dash_loadFromCipher', 'dash_clearPassphrase', 'pp_print'].map(extract),
   ].join('\n'), ctx);
   return { ctx, el, statuses, saved, last: () => statuses[statuses.length - 1] || '', active: () => activePass };
 }

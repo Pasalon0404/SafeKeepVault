@@ -254,8 +254,6 @@ export function createSheet(opts = {}) {
             items = null;
             return { pages: out };
         },
-        /** Raw access for special layouts (the SeedQR blank grid). */
-        raw(item) { items.push(item); return sheet; },
         get y() { return y; },
         set y(v) { y = v; },
     };

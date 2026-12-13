@@ -1,19 +1,19 @@
 /**
- * test-usb-sheets.mjs — every print place can print on a USB printer, in the BUILT app.
+ * test-usb-sheets.mjs — sheets that hold seed words can print on a USB printer, in the BUILT app.
  *
- * Each of the 11 places that prints a sheet has a "Print on a USB Printer"
- * button next to its Print button. It opens the shared printer panel (usbp_*),
- * which shows the sheet, finds the printer and sends the sheet to the helper
- * as a "page" request (pieces of text, black boxes and QR codes, in mm).
+ * Only sheets that print seed words get "Print on a USB Printer" (besides the
+ * SeedQR tool, which has its own panel): the BIP-85 child seed, Seed XOR
+ * shares and SLIP-39 shares. Every other place prints a PDF only.
  *
- * For each place this fills in the tool the way a user would leave it, opens
- * the panel, prints on the dev build's pretend printer, and then:
- *   - checks what the sheet says (the words, the fingerprint, the passphrase…);
+ * The button opens the shared printer panel (usbp_*), which shows the sheet,
+ * finds the printer and sends the sheet to the helper as a "page" request
+ * (pieces of text, black boxes and QR codes, in mm). For each sheet this
+ * prints on a pretend printer, then:
+ *   - checks what the sheet says (the words, the fingerprint, the share number);
  *   - decodes every QR code on it and compares it with what it must hold;
  *   - hands the whole request to the helper's own checker (field_pages in
  *     usbbootdrive/safekeep-print.py), which is what the printer would get.
- * Plus: a passphrase the printer's font can't print exactly is refused, and
- * the panel is wiped when it closes.
+ * Plus: no other print place has a USB button, and the panel is wiped when it closes.
  *
  * Needs `npm run build` first, python3, and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-usb-sheets.mjs
@@ -37,7 +37,6 @@ if (!executablePath) { console.error('No Chromium-family browser found. Set CHRO
 const HELPER_DIR = fileURLToPath(new URL('../usbbootdrive/', import.meta.url));
 
 const SEED = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
-const DESC = "wpkh([b8688df1/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/0/*)#abcd1234";
 
 const { chromium } = await import('playwright-core');
 const browser = await chromium.launch({ executablePath, headless: true, args: ['--allow-file-access-from-files'] });
@@ -96,28 +95,7 @@ async function qrsOf(sheet) {
 }
 const sheets = {};
 
-console.log('\n1. Seed Management');
-{
-    const sh = await printIt('Seed Management', async () => {
-        showState('state-armory');
-        await new Promise((r) => setTimeout(r, 1200));
-        try { await arm_deriveWallet(); } catch (_) {}
-        await new Promise((r) => setTimeout(r, 1500));
-        arm_printUsb();
-    });
-    if (sh) {
-        sheets.arm = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        const xpub = await page.evaluate(() => document.getElementById('arm-xpub').textContent.trim());
-        ck('…the last word, never the whole seed', t.includes('12  yellow') && !t.includes('legal winner'), t.slice(0, 300));
-        ck('…the xpub in full, and its QR code holds it', t.replace(/\n/g, '').includes(xpub) && q.includes(xpub), JSON.stringify(q));
-        const addrs = await page.evaluate(() => [...document.querySelectorAll('#arm-addr-body tr td:nth-child(2)')].map((td) => td.textContent.trim()));
-        ck('…first receive addresses, each one in full', addrs.length >= 5 && addrs.every((a) => t.includes(a)), JSON.stringify(addrs));
-        ck('…the button sits next to Print PDF', await page.evaluate(() => !!document.getElementById('arm-usb-print-btn')));
-    }
-}
-
-console.log('\n2. BIP-85 child seed');
+console.log('\n1. BIP-85 child seed');
 {
     const child = 'girl mad pet galaxy egg matter matrix prison refuse sense ordinary nose';
     const sh = await printIt('BIP-85', (c) => {
@@ -133,113 +111,7 @@ console.log('\n2. BIP-85 child seed');
     }
 }
 
-console.log('\n3. Passphrase');
-{
-    const pp = 'correct  horse battery staple';   // two spaces: printed exactly
-    const sh = await printIt('Passphrase', (p) => {
-        document.getElementById('cipher-passphrase').value = p;
-        pp_printUsb();
-    }, pp);
-    if (sh) {
-        sheets.pp = sh;
-        const t = textOf(sh);
-        ck('…the passphrase exactly, both spaces kept', t.includes(pp), t.slice(0, 300));
-        ck('…the seed identity', t.includes('B8688DF1') || t.toLowerCase().includes('b8688df1'), t);
-    }
-    const mirror = await page.evaluate(() => {
-        const a = document.getElementById('pp-print-btn'), b = document.getElementById('pp-usb-print-btn');
-        a.style.display = 'inline-block';
-        return new Promise((r) => setTimeout(() => { const on = b.style.display; a.style.display = 'none'; setTimeout(() => r([on, b.style.display]), 50); }, 50));
-    });
-    ck('…the USB button shows and hides with Print PDF', mirror[0] === 'inline-block' && mirror[1] === 'none', JSON.stringify(mirror));
-    await page.evaluate(() => { window._devLastSheet = null; usbp_close(); document.getElementById('cipher-passphrase').value = 'café au lait'; pp_printUsb(); });
-    await page.waitForTimeout(400);
-    const refused = await page.evaluate(() => ({ open: !!document.getElementById('usbp-overlay'), status: document.body.innerText.includes('can’t print exactly') || document.body.innerText.includes("can't print exactly") }));
-    ck('…a passphrase with "é" is refused (it would print as a different passphrase)', !refused.open && refused.status, JSON.stringify(refused));
-    await page.evaluate(() => { document.getElementById('cipher-passphrase').value = ''; });
-}
-
-console.log('\n4. Output Descriptor');
-{
-    const sh = await printIt('Output Descriptor', async (d) => {
-        showState('state-descriptor');
-        desc_state.mode = 'multi';
-        desc_state.imported = { isMulti: true };
-        desc_state.currentDescriptor = d;
-        document.getElementById('desc-address-list').innerHTML =
-            '<div><span>m/0/0</span> &nbsp; bc1qaddress0</div><div><span>m/0/1</span> &nbsp; bc1qaddress1</div>';
-        await desc_printUsb();
-    }, DESC);
-    if (sh) {
-        sheets.desc = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        ck('…the descriptor in full, and its QR code holds it', t.replace(/\n/g, '').includes(DESC) && q.includes(DESC), JSON.stringify(q));
-        ck('…the receive addresses, with their paths', t.includes('m/0/0') && t.includes('bc1qaddress1'), t);
-        ck('…no seed or passphrase box for an imported multisig', !/CHECKSUM|PASSPHRASE APPLIED/.test(t), t);
-    }
-    await page.evaluate(() => { desc_state.imported = null; desc_state.mode = 'single'; });
-}
-
-console.log('\n5. Encrypted backup (BIP-138)');
-{
-    const b64 = 'QklQMTM4' + 'A'.repeat(600);
-    const sh = await printIt('BIP-138', (b) => { _dbk = { name: 'Family 2-of-3', fps: ['b8688df1', '0c0ffee0'], b64: b }; dbk_printUsb(); }, b64);
-    if (sh) {
-        sheets.dbk = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        ck('…the wallet name, the fingerprints, the text and its QR code', t.includes('Family 2-of-3') && t.includes('b8688df1, 0c0ffee0') && t.replace(/\n/g, '').includes(b64) && q.includes(b64));
-        ck('…no "this sheet holds" vault note (it holds no secret)', await page.evaluate(() => document.getElementById('usbp-vault-note')?.hidden !== false));
-    }
-}
-
-console.log('\n6. Wallet Record');
-{
-    const sh = await printIt('Wallet Record', (d) => {
-        document.getElementById('wrec-title').value = 'Cold savings';
-        document.getElementById('wrec-purpose').value = 'Long-term';
-        document.getElementById('wrec-descriptor').value = d;
-        wrec_printUsb();
-    }, DESC);
-    if (sh) {
-        sheets.wrec = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        ck('…the title, the purpose and the import notes', t.includes('Wallet Record: Cold savings') && t.includes('Long-term') && t.includes('Use the QR code to import'), t.slice(0, 400));
-        ck('…the descriptor in full, and its QR code holds it', t.replace(/\n/g, '').includes(DESC) && q.includes(DESC), JSON.stringify(q));
-    }
-}
-
-console.log('\n7. SeedQR blank grid');
-for (const n of [21, 25]) {
-    const sh = await printIt(`Blank ${n}x${n} grid`, (g) => { sqr_state.lastGridSize = g; sqr_printBlankGridUsb(); }, n);
-    if (sh) {
-        sheets['grid' + n] = sh;
-        const it = sh.pages[0].items, t = textOf(sh);
-        const lines = it.filter((i) => i.k === 'r' && (i.w < 0.5 || i.h < 0.5));
-        ck(`…${n + 1} lines each way, numbers on all four sides, the fill-in lines`, lines.length >= 2 * (n + 1) && it.filter((i) => i.k === 't' && i.s === String(n)).length === 4 && t.includes('Fingerprint') && t.includes('Seed phrase final word'), `${lines.length} lines`);
-        ck('…one page, no QR code', sh.pages.length === 1 && !it.some((i) => i.k === 'q'));
-    }
-}
-
-console.log('\n8. 2FA');
-{
-    const sh = await printIt('2FA', () => {
-        _tfaAccounts = [
-            { committed: true, issuer: 'Example', account: 'me@example.com', otpType: 'totp', digits: 6, algorithm: 'SHA1', secret: 'JBSWY3DPEHPK3PXP', period: 30 },
-            { committed: true, issuer: 'Bank', account: 'alice', otpType: 'totp', digits: 8, algorithm: 'SHA256', secret: 'GEZDGNBVGY3TQOJQ', period: 30 },
-            { committed: false, issuer: 'Unsaved', account: 'x', otpType: 'totp', digits: 6, algorithm: 'SHA1', secret: 'AAAA' },
-        ];
-        tfa_printUsb();
-    });
-    if (sh) {
-        sheets.tfa = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        ck('…each saved account with its secret, never an unsaved one', t.includes('JBSWY3DPEHPK3PXP') && t.includes('GEZDGNBVGY3TQOJQ') && !t.includes('Unsaved'), t);
-        const want = await page.evaluate(() => _tfaAccounts.filter((a) => a.committed).map((a) => window.TwoFA.buildOtpauthUri(a)));
-        ck('…a QR code per account holding its otpauth link', want.length === 2 && want.every((u) => q.includes(u)), JSON.stringify({ q, want }));
-    }
-}
-
-console.log('\n9. Seed XOR share');
+console.log('\n2. Seed XOR share');
 {
     const shares = ['abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about', SEED];
     const sh = await printIt('XOR share', (s) => { xor_state.generatedShares = s; xor_state.targetBip32FP = 'b8688df1'; xor_printShareUsb(1); }, shares);
@@ -258,7 +130,7 @@ console.log('\n9. Seed XOR share');
     ck('…the shares screen has a "Print on a USB Printer" button for each share', btn);
 }
 
-console.log('\n10. SLIP-39 share');
+console.log('\n3. SLIP-39 share');
 {
     const share = 'academic acid acrobat romp chubby client grief judicial pulse domain flip elevator become spirit heat patent hesitate mustang crowd';
     const sh = await printIt('SLIP-39 share', (s) => { s39_state.generatedShares = [s, s, s]; s39_state.threshold = 2; s39_state.totalShares = 3; s39_printShareUsb(0); }, share);
@@ -270,25 +142,17 @@ console.log('\n10. SLIP-39 share');
     }
 }
 
-console.log('\n11. Notes');
+console.log('\n4. Every other print place prints a PDF only');
 {
-    const body = 'Safe deposit box 214 at the bank on Main Street.\nKey is with Mom.\n' + 'x'.repeat(500) + '\nCafé';
-    const sh = await printIt('Note', (b) => {
-        showState('state-securenote');
-        document.getElementById('codex-title').value = 'Where things are';
-        document.getElementById('codex-editor').innerText = b;
-        codex_printUsb();
-    }, body);
-    if (sh) {
-        sheets.codex = sh;
-        const t = textOf(sh), q = await qrsOf(sh);
-        const plain = body;   // what was typed into the note
-        ck('…the title and the text', t.includes('Where things are') && t.includes('Key is with Mom.'), t.slice(0, 300));
-        ck('…a note that "é" shows as "?", and the QR parts hold the exact text', t.includes('show as "?"') && q.length === Math.ceil(plain.length / 300) && q.join('') === plain, JSON.stringify({ q: q.map((x) => x && x.slice(-20)), want: plain.slice(-20), n: plain.length }));
-    }
+    const html = await (await import('node:fs/promises')).readFile(new URL('./boot.html', import.meta.url), 'utf8');
+    const usbCalls = [...html.matchAll(/(\w+)\(\)">[^<]*Print on a USB Printer</g)].map((m) => m[1]).sort();
+    ck('only the child seed has a USB button in the page (SeedQR has its own panel)', JSON.stringify(usbCalls) === '["bip85_printUsb"]', JSON.stringify(usbCalls));
+    const gone = ['arm_printUsb', 'pp_printUsb', 'desc_printUsb', 'dbk_printUsb', 'wrec_printUsb', 'sqr_printBlankGridUsb', 'tfa_printUsb', 'codex_printUsb'];
+    ck('Seed Management, Passphrase, Descriptor, BIP-138, Wallet Record, blank grid, 2FA and Notes: no USB printing', gone.every((f) => !html.includes(f)), gone.filter((f) => html.includes(f)).join(', '));
+    ck('…and their Print buttons are still there', ['onclick="arm_print()"', 'onclick="pp_print()"', 'onclick="desc_printPDF()"', 'onclick="dbk_print()"', 'onclick="wrec_print()"', 'onclick="sqr_printBlankGrid()"', 'onclick="tfa_print()"', 'onclick="codex_print()"'].every((t) => html.includes(t)));
 }
 
-console.log('\n12. The helper accepts every sheet');
+console.log('\n5. The helper accepts every sheet');
 {
     const dir = mkdtempSync(join(tmpdir(), 'usb-sheets-'));
     try {
@@ -311,14 +175,14 @@ for k, v in json.load(open(sys.argv[2])).items():
 print(json.dumps(out))
 `;
         const res = JSON.parse(execFileSync('python3', ['-I', '-c', py, HELPER_DIR, file], { encoding: 'utf8' }));
-        const names = ['arm', 'bip85', 'pp', 'desc', 'dbk', 'wrec', 'grid21', 'grid25', 'tfa', 'xor', 's39', 'codex'];
+        const names = ['bip85', 'xor', 's39'];
         for (const k of names) ck(`${k}: ${res[k] || 'not printed'}`, typeof res[k] === 'string' && res[k].startsWith('ok'));
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-console.log('\n13. Closing the panel');
+console.log('\n6. Closing the panel');
 {
-    await printIt('Seed Management again', () => arm_printUsb());
+    await printIt('Child seed again', () => bip85_printUsb());
     const r = await page.evaluate(() => { usbp_close(); return { gone: !document.getElementById('usbp-overlay'), sheet: usbp_state.sheet, build: usbp_state.build }; });
     ck('…removes it and forgets the sheet', r.gone && !r.sheet && !r.build, JSON.stringify(r));
 }
