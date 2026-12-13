@@ -5121,6 +5121,18 @@
       overflow: hidden;
       border: 2px solid var(--skb-border);
     }
+    /* Save to the Seed Vault, on the Entropy Generator's result. */
+    .eob-sv { margin: 0 0 1rem; padding: 0.85rem 1rem; border: 1px solid var(--skb-border); background: var(--skb-bg-input); }
+    .eob-sv-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .eob-sv-note { font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.6rem; line-height: 1.5; }
+    .eob-sv-label { display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.2rem; }
+    #eob-sv-name { width: 100%; max-width: 22rem; box-sizing: border-box; padding: 0.45rem 0.65rem; background: var(--skb-bg-card, var(--skb-bg)); border: 1px solid var(--skb-border); color: var(--skb-text); font-size: 0.875rem; }
+    .eob-sv-check { display: flex; gap: 0.45rem; align-items: center; font-size: 0.82rem; margin: 0.6rem 0; }
+    .eob-sv-msg { font-size: 0.82rem; margin: 0.5rem 0 0; }
+    .eob-sv-msg:empty { display: none; }
+    .eob-sv-msg.is-bad { color: var(--skb-danger); }
+    .eob-sv-msg.is-ok { color: var(--skb-success, #34d399); }
+    #eob-sv-switch { margin-top: 0.5rem; }
     /* The seed so far, under the meter (eob_updatePreview). */
     .eob-preview { margin-top: 0.5rem; user-select: none; -webkit-user-select: none; }
     .eob-preview-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.2rem 0.35rem; }
@@ -9877,8 +9889,20 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <div id="eob-result-words" class="bip85-out-grid"></div>
                     </div>
 
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
-                        <button type="button" class="skb-btn" style="flex: 1; min-width: 120px; background: var(--skb-primary); color: black; font-weight: 600;" onclick="eob_copyResult()">Copy Seed Words</button>
+                    <!-- Save to the Seed Vault: straight from here, so the words never
+                         go through the clipboard. Only once they're written down:
+                         a seed kept only on this flash drive is lost with it. -->
+                    <div class="eob-sv" id="eob-sv" hidden>
+                        <div class="eob-sv-title">Save to the Seed Vault</div>
+                        <p class="eob-sv-note">Keep this seed in the Seed Vault on this flash drive, to switch to it from the Dashboard. Write the words down first: if the flash drive fails or is lost, a seed kept only here is gone.</p>
+                        <div id="eob-sv-form">
+                            <label class="eob-sv-label" for="eob-sv-name">Name</label>
+                            <input type="text" id="eob-sv-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. Savings 2027" oninput="eob_svUpdate()">
+                            <label class="eob-sv-check"><input type="checkbox" id="eob-sv-written" onchange="eob_svUpdate()"> I’ve written these words down.</label>
+                            <button type="button" class="skb-btn skb-btn--primary" id="eob-sv-save" disabled onclick="eob_saveToVault()">Save to the Seed Vault</button>
+                        </div>
+                        <p class="eob-sv-msg" id="eob-sv-msg" role="status"></p>
+                        <button type="button" class="skb-btn" id="eob-sv-switch" hidden onclick="eob_svSwitch()">Switch to It Now</button>
                     </div>
 
                     <details id="eob-result-tech">
@@ -9886,6 +9910,10 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.6rem 0 0.75rem; line-height: 1.5;">
                             These are the same secret as your words, in other forms, for checking by hand: for example, comparing the SHA-256 of your dice rolls in Verifiable Dice, or working out each word from its 11 bits. They are not a backup: write down the words.
                         </p>
+                        <div style="margin-bottom: 1rem;">
+                            <button type="button" class="skb-btn" onclick="eob_copyResult()">Copy Seed Words</button>
+                            <p style="font-size: 0.72rem; color: var(--skb-text-muted); margin: 0.35rem 0 0;">Copying puts the words on the clipboard, where other programs can read them. Reset Tool clears it.</p>
+                        </div>
                         <div style="margin-bottom: 1rem;">
                             <div id="eob-result-hex-label" style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Raw Hex</div>
                             <div id="eob-result-hex" style="padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.78rem; color: var(--skb-text); word-break: break-all; user-select: all;"></div>
@@ -19789,6 +19817,8 @@ function eob_clearAll() {
     eob_cleanup();
 
     // Wipe JS state
+    _eobPreviewWipe();
+    _eobPreviewDoneKey = null;
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
@@ -48151,6 +48181,7 @@ async function _eobFinalizeEntropy(entropy) {
         _eobBadge.style.display = (_eobEntropyMode === 'hardened') ? 'flex' : 'none';
     }
 
+    _eobSvReset();
     document.getElementById('eob-forge-result').style.display = 'block';
     showStatus('Seed generated! Review your results below.', 'success');
     return true;
@@ -48355,6 +48386,64 @@ function eob_copyResult() {
     }).catch(function() {
         showStatus('Copy failed — please select and copy manually.', 'error');
     });
+}
+
+// --- Save to the Seed Vault (dashboard mode only) ---
+var _eobSvName = '';    // the name of the seed just saved to the Seed Vault
+
+function _eobSvReset() {
+    _eobSvName = '';
+    var box = document.getElementById('eob-sv');
+    if (!box) return;
+    box.hidden = !(eob_context === 'forge' && typeof _svAvailable === 'function' && _svAvailable());
+    document.getElementById('eob-sv-form').hidden = false;
+    document.getElementById('eob-sv-name').value = '';
+    document.getElementById('eob-sv-written').checked = false;
+    document.getElementById('eob-sv-switch').hidden = true;
+    _eobSvMsg('', '');
+    eob_svUpdate();
+}
+
+function _eobSvMsg(text, kind) {
+    var m = document.getElementById('eob-sv-msg');
+    if (!m) return;
+    m.textContent = text;
+    m.className = 'eob-sv-msg' + (kind ? ' is-' + kind : '');
+}
+
+function eob_svUpdate() {
+    var btn = document.getElementById('eob-sv-save');
+    if (!btn) return;
+    var name = (document.getElementById('eob-sv-name').value || '').trim();
+    btn.disabled = !_eobForgedMnemonic || !name || !document.getElementById('eob-sv-written').checked;
+}
+
+async function eob_saveToVault() {
+    var name = (document.getElementById('eob-sv-name').value || '').trim();
+    if (!_eobForgedMnemonic || !name || !document.getElementById('eob-sv-written').checked) return;
+    if (!_svAvailable()) { _eobSvMsg('The Seed Vault isn’t available here.', 'bad'); return; }
+    var btn = document.getElementById('eob-sv-save');
+    btn.disabled = true;
+    var r;
+    try {
+        await _svLoad();
+        r = await _svAddSeed(name, _eobForgedMnemonic);
+    } catch (e) { r = { error: 'The Seed Vault wasn’t saved: ' + (e && e.message ? e.message : e) }; }
+    if (r.error) { _eobSvMsg(r.error, 'bad'); eob_svUpdate(); return; }
+    _eobSvName = name;
+    document.getElementById('eob-sv-form').hidden = true;
+    _eobSvMsg(name + ' (' + r.fp + ') is now in the Seed Vault. Switch to it from the Dashboard, or now:', 'ok');
+    document.getElementById('eob-sv-switch').hidden = false;
+}
+
+// Switch to the seed just saved; the Entropy Generator is cleared, as the
+// seed now lives in the Seed Vault.
+function eob_svSwitch() {
+    var name = _eobSvName;
+    var i = _svList.findIndex(function (e) { return e.name === name; });
+    if (!name || i < 0) { _eobSvMsg('That seed isn’t in the Seed Vault any more.', 'bad'); return; }
+    eob_clearAll();
+    sv_use(i);
 }
 
 // --- Context-aware cancel/back ---
@@ -49794,6 +49883,27 @@ function sv_stopScan() {
     var sc = document.getElementById('sv-scan'); if (sc) sc.hidden = true;
 }
 
+/* Add a seed to the Seed Vault: the Seed Vault's own Add form and the Entropy
+   Generator's "Save to the Seed Vault" both come here. Returns { ok, fp, index }
+   or { error } (the Seed Vault list must be loaded: _svLoad). */
+async function _svAddSeed(name, mnemonic) {
+    var bad = _svNameOk(name, -1);
+    if (bad) return { error: bad };
+    mnemonic = String(mnemonic || '').normalize('NFKD').toLowerCase().trim().split(/\s+/).join(' ');
+    var btc = window.BtcMath;
+    if (!mnemonic || !btc || !btc.bip39.validateMnemonic(mnemonic, btc.wordlist)) return { error: 'Those words aren’t a valid seed: check them against your backup.' };
+    if (_svList.some(function (e) { return e.mnemonic === mnemonic; })) return { error: 'This seed is already in the Seed Vault.' };
+    var sess = window.SeedSession && window.SeedSession.get();
+    if (sess && sess.mnemonic === mnemonic && !sv_activeName() && !_vaultVolatile) return { error: 'That’s your master seed: it’s already kept in this vault.' };
+    var fp = await _recoveryFingerprint(mnemonic);
+    var list = _svList.concat([{ name: name, mnemonic: mnemonic, fingerprint: fp, added: new Date().toISOString().slice(0, 10) }]);
+    var res = await window.SafeKeepOS.saveSeedVault(list);
+    if (!res || !res.saved) return { error: (res && res.error) || 'The Seed Vault wasn’t saved.' };
+    _svList = list;
+    sv_refreshSwitcher();
+    return { ok: true, fp: fp, index: list.length - 1 };
+}
+
 async function sv_saveAdd() {
     var name = (document.getElementById('sv-add-name').value || '').trim();
     var bad = _svNameOk(name, -1);
@@ -49807,19 +49917,14 @@ async function sv_saveAdd() {
         if (!words.length || words.some(function (w) { return !w; })) { _svStatus('Fill in every word.', 'bad'); return; }
         mnemonic = words.join(' ');
     }
-    mnemonic = mnemonic.normalize('NFKD').toLowerCase().trim().split(/\s+/).join(' ');
-    var btc = window.BtcMath;
-    if (!mnemonic || !btc || !btc.bip39.validateMnemonic(mnemonic, btc.wordlist)) { _svStatus('Those words aren’t a valid seed: check them against your backup.', 'bad'); return; }
-    if (_svList.some(function (e) { return e.mnemonic === mnemonic; })) { _svStatus('This seed is already in the Seed Vault.', 'bad'); return; }
-    var sess2 = window.SeedSession && window.SeedSession.get();
-    if (sess2 && sess2.mnemonic === mnemonic && !sv_activeName() && !_vaultVolatile) { _svStatus('That’s your master seed: it’s already kept in this vault.', 'bad'); return; }
-    var fp = await _recoveryFingerprint(mnemonic);
     var btn = document.getElementById('sv-add-save');
     btn.disabled = true;
-    var list = _svList.concat([{ name: name, mnemonic: mnemonic, fingerprint: fp, added: new Date().toISOString().slice(0, 10) }]);
-    var ok = await _svSave(list, name + ' (' + fp + ') is now in the Seed Vault. Switch to it from the Dashboard.');
+    var r = await _svAddSeed(name, mnemonic);
     btn.disabled = false;
-    if (ok) { sv_closeAdd(); sv_render(); }
+    if (r.error) { _svStatus(r.error, 'bad'); return; }
+    _svStatus(name + ' (' + r.fp + ') is now in the Seed Vault. Switch to it from the Dashboard.', 'ok');
+    sv_closeAdd();
+    sv_render();
 }
 
 /* ---- Switching (Dashboard → Seed Vault button) ---- */

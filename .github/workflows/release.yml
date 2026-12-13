@@ -82,6 +82,7 @@ jobs:
             [ "$f" = test-print-scale.mjs ] && continue
             [ "$f" = test-usb-sheets.mjs ] && continue
             [ "$f" = test-entropy-preview-built.mjs ] && continue
+            [ "$f" = test-entropy-save-vault.mjs ] && continue
             echo "::group::$f"
             node "$f"
             echo "::endgroup::"
@@ -150,6 +151,9 @@ jobs:
 
       - name: Test the seed-so-far preview in the Entropy Generator in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-preview-built.mjs
+
+      - name: Test saving a new seed from the Entropy Generator to the Seed Vault in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-save-vault.mjs
 
       - name: Check the version stamp
         run: |
