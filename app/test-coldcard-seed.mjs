@@ -30,7 +30,7 @@ console.log('\n1. Device Options: Coldcard features together, then Trezor');
 ck('Coldcard (pair, passphrase, seed), then Import from a COLDCARD backup, then Trezor',
   at('settings-coldcard-section') < at('ccpp-block') && at('ccpp-block') < at('ccsd-block') && at('ccsd-block') < at('settings-ccb-section') && at('settings-ccb-section') < at('settings-trezor-section'));
 ck('nothing COLDCARD-related after the Trezor section', !/ccb_|ccpp_|ccsd_|ccSettings/.test(html.slice(at('settings-trezor-section'), at('settings-seed-section'))));
-ck('the Import button keeps its id (the online demo test finds it by id)', html.includes('<div id="settings-ccb-section"') && html.includes('id="welcome-opt-coldcard"'));
+ck('the Import button keeps its id (the demo test finds it by id)', html.includes('<div id="settings-ccb-section"') && html.includes('id="welcome-opt-coldcard"'));
 
 console.log('\n2. 12, 18 or 24 words only');
 const re = /^(?:[0-9a-f]{32}|[0-9a-f]{48}|[0-9a-f]{64})$/;
@@ -58,7 +58,7 @@ ck('…and say how the Coldcard goes back to its own seed', html.includes('until
 const verify = fn('async function ccsd_verify');
 ck('Check the Coldcard reads which wallet it is using, and tells the three cases apart', verify.includes('os.coldcardDetect()') && verify.includes('d.xfp === _ccsd.sentFp') && verify.includes('d.xfp === _ccsd.before') && verify.includes('not the seed you sent'));
 ck('the words are cleared once sent; closing clears everything and stops the camera', fn('async function ccsd_send').includes('_ccsd.boxes.clear()') && fn('function ccsd_close').includes('ccsd_stopScan();') && fn('function ccsd_close').includes('_ccsd.boxes.destroy()'));
-ck('not in the online demo', fn('async function ccsd_open').includes('if (_skvDemoActive())') && fn('async function ccSettingsRefresh').includes('ccsdBlock.hidden = _skvDemoActive()'));
+ck('not in the demo file', fn('async function ccsd_open').includes('if (_skvDemoActive())') && fn('async function ccSettingsRefresh').includes('ccsdBlock.hidden = _skvDemoActive()'));
 ck('the dev build has a pretend Coldcard for it', html.includes('coldcardSendSeed: async function (entropyHex)'));
 ck('American English: no "tick" in the Coldcard sections', !/\b[Tt]ick/.test(html.slice(at('settings-coldcard-section'), at('settings-trezor-section'))));
 

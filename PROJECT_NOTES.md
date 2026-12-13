@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 13, 2026, v1.74).**
+> **Start with the "Current state" section below (updated Dec 13, 2026, v1.74 + demo changes).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,33 @@
 
 ---
 
-## Current state (Dec 13, 2026) — v1.74
+## Current state (Dec 13, 2026) — v1.74, plus demo changes on `main`
+
+### On `main` since v1.74, not yet released
+
+No version bump. These need release notes at the next release.
+- **Demo wording** (#157): the warning screen and the red banner say to
+  take the computer offline ("turn off Wi-Fi and unplug any network
+  cable"), not just turn Wi-Fi off; a desktop on Ethernet stays online.
+- **No online demo** (owner's direction, Dec 13): demo.safekeepbitcoin.com
+  redirects to safekeepbitcoin.com/download.html#demo-file, so the demo
+  file is the only demo. `npm run build:demo` is gone (`--demo` refuses),
+  `demoKind()` knows only 'file', and the warning screen, banner, welcome
+  line and watermark have only the demo file's text. The release build
+  still refuses any marker (`DEMO_FLAG_RE`), the old `true` one included.
+- **Demo file opens files from the Transfer Drive**: every file input
+  shows SafeKeep's Transfer Drive list, as on the flash drive, so Load
+  PSBT from Transfer Drive offers a file brought in with Add files. The
+  list adds "From This Computer…" (the browser's picker for that input).
+  Add files and Choose a backup file (`data-skfp-native`) keep the
+  browser's picker, since they bring files in.
+- **No public test seeds in the demo file**: the dev mock's
+  `generateMasterSeed` (the BYOE Generate path) returned the abandon
+  test seeds; it now makes a real seed as shared/boot.js does (CSPRNG,
+  XORed with the user's bytes, else the hardened draw). The demo file
+  also ignores `?devMode=` (seeded loaded the test seed). The 24-word
+  test seed stays for the dev server's drawer and `?devMode=seeded`.
+- `test-demo-mode.mjs` now drives the demo file over file:// (60 checks).
 
 ### v1.74 (Dec 13, 2026)
 
@@ -33,7 +59,9 @@ Health "Not now", and the early boot log. Image `1ab2f049…805253`, app
   1.74` refused it, as designed. The released `boot.html` was fetched
   there with curl from the release page and checked against `SHA256SUMS`.
 - The website moves to the demo file as its main demo (prompts given to
-  the website session); the online demo stays as a quick look.
+  the website session). Later on Dec 13 the online demo was dropped
+  altogether: demo.safekeepbitcoin.com redirects to
+  download.html#demo-file, and `npm run build:demo` is gone (see below).
 - Tested on hardware: USB printing of the BIP-85 child seed sheet. The
   share sheets were tested only in the built-app tests.
 
@@ -1360,11 +1388,11 @@ GitHub attestation, OpenTimestamps; `ots-upgrade.yml` completes the
 proof). The maintainer adds the GPG signature by hand. `npm run
 verify-release` rebuilds a stamped commit and compares bytes. The OS
 image is not reproducible. A start-up self-check runs published vectors
-before the app accepts any input. An online demo (`npm run build:demo`,
-demo.safekeepbitcoin.com) and a downloadable demo file (`npm run
-build:demo-file`, attached to each release) run the full app with your
+before the app accepts any input. The demo file (`npm run
+build:demo-file`, attached to each release) runs the full app with your
 own seeds, in memory only, behind a warning screen; the release build
-refuses either demo marker.
+refuses any demo marker. There is no online demo (removed Dec 13, 2026;
+demo.safekeepbitcoin.com redirects to the download page).
 
 **First boot and factory reset.** `setup-vault.sh` takes the master
 passphrase by QR (30-second limit, then back to the choice) or typed

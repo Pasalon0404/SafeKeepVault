@@ -44,7 +44,7 @@ const win = (flag, protocol) => ({ SKV_DEMO: flag, location: { protocol } });
 check('the demo file: \'file\' on file:// is on', isDemoActive(win('file', 'file:')) && demoKind(win('file', 'file:')) === 'file');
 check('\'file\' served over http(s) is off', !isDemoActive(win('file', 'https:')) && !isDemoActive(win('file', 'http:')));
 check('the online flag (true) on file:// is off', !isDemoActive(win(true, 'file:')));
-check('the online page is still \'online\'', demoKind(win(true, 'https:')) === 'online');
+check('the old online marker (true over https) turns nothing on', demoKind(win(true, 'https:')) === '');
 check('no marker on file:// (the flash drive) is off', !isDemoActive(win(undefined, 'file:')));
 const bootJs = read('shared/boot.js');
 const fn = bootJs.slice(bootJs.indexOf('function isBootDrive()'), bootJs.indexOf('}', bootJs.indexOf('function isBootDrive()')) + 1);
@@ -121,7 +121,7 @@ r = await page.evaluate(async () => {
              welcome: (document.querySelector('.welcome-message p') || {}).textContent || '' };
 });
 check('the Transfer Drive is the in-memory one, not the daemon', /in this browser tab/.test(r.label) && r.memory, JSON.stringify(r));
-check('the browser\'s own file picker, not the flash drive\'s', r.inApp === false, JSON.stringify(r));
+check('file inputs list the in-memory Transfer Drive (as on the flash drive), not the browser\'s picker', r.inApp === true, JSON.stringify(r));
 check('the welcome line says demo file', /demo file/.test(r.welcome), r.welcome);
 await page.emulateMedia({ media: 'print' });
 g = await page.evaluate(() => getComputedStyle(document.body, '::after').content);

@@ -182,7 +182,7 @@ async function daemonBackend(opts) {
 }
 
 /**
- * In-memory backend for the localhost dev server, the online demo and tests.
+ * In-memory backend for the localhost dev server, the demo file and tests.
  * opts.onWrite(name, blob): called after every write by the app (the demo
  * downloads each file too). add(name, blob) brings a file in without it.
  */

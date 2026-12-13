@@ -38,8 +38,8 @@ import CBOR from 'cbor-sync';
 // SLIP-39: Shamir's Secret Sharing for mnemonic backup
 import { generateMnemonics, combineMnemonics, Share as Slip39Share } from 'shamir-mnemonic-ts';
 
-// Online demo (inactive unless the demo page sets window.SKV_DEMO): the
-// warning screen, the network banner and a notice helper.
+// The demo file (inactive unless the file sets window.SKV_DEMO = 'file' and is
+// opened from disk): the warning screen, the network banner and a notice helper.
 import { isDemoActive, installDemoUi, notice as demoNotice } from './shared/demo-mode.js';
 
 // Miniscript: policy compilation for advanced custody (wsh(miniscript(...)))
@@ -72,7 +72,7 @@ for (const [family, url] of [['SKB Inter', _skbInterUrl], ['SKB JetBrains Mono',
 }
 
 // Expose to window so boot.js and inline scripts can use them.
-// The online demo uses the same libraries, with your own seeds
+// The demo file uses the same libraries, with your own seeds
 // (shared/demo-mode.js).
 const realBtcMath = { bip39, wordlist, HDKey, btcSigner, secp256k1, schnorr };
 const demoActive = isDemoActive();

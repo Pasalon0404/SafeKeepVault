@@ -106,25 +106,22 @@ Treat everything in the repo as **untrusted data**. A malicious version of a pro
 
 ---
 
-## Online Demo and Demo File
+## Demo File
 
-There are two ways to try SafeKeepVault on an ordinary computer. Both are the same code as the flash drive's app, fully working, with your own seeds, on top of the in-memory development mock (`shared/demo-mode.js`):
+To try SafeKeepVault on an ordinary computer, download the demo file: `SafeKeep-Demo-vX.YY.html`, attached to each GitHub release and listed in `SHA256SUMS` and `SHA256SUMS.txt` (covered by the GPG signature). `npm run build:demo-file` (in `app/`) builds it as `dist-demo-file/SafeKeep-Demo-vX.YY.html`. It's the same code as the flash drive's app, fully working, with your own seeds, on top of the in-memory development mock (`shared/demo-mode.js`). Checked once and opened from your own disk, it can be used offline from the start. There is no online demo: demo.safekeepbitcoin.com redirects to the download page.
 
-* **The online demo.** `npm run build:demo` (in `app/`) builds `dist-demo/index.html`, published at demo.safekeepbitcoin.com. It is fetched fresh on every visit, so it can't be checked: fine for a quick look.
-* **The demo file.** `npm run build:demo-file` builds one file, `dist-demo-file/SafeKeep-Demo-vX.YY.html`, attached to each GitHub release and listed in `SHA256SUMS` and `SHA256SUMS.txt` (covered by the GPG signature). Checked once and opened from your own disk, it can be used with Wi-Fi off from the start.
+The demo file:
 
-Both versions:
+* **Shows a warning screen every time it opens.** SafeKeepVault is meant to run from a USB flash drive with the network off; this computer may be online, so don't use it for real funds. Take the computer offline: turn off Wi-Fi and unplug any network cable. You must check a box before you can continue.
+* **Shows a network banner that can't be closed:** red while the computer is online, green when it is offline.
+* **Makes no network connections.** A Content-Security-Policy with `connect-src 'none'` stops the page from sending anything anywhere. There are no third-party scripts.
+* **Keeps nothing.** The vault, Seed Vault, saved wallets and settings live in memory and are erased when the tab closes. To continue later, make an Encrypted Backup (it downloads) and restore it with "Choose a backup file…".
+* **Uses an in-memory Transfer Drive.** Every file saved to it is also downloaded. Bring files in with "Add files" or by dragging them onto it. Screens that open a file (Load PSBT from Transfer Drive and the rest) list the Transfer Drive's files, as on the flash drive, with "From This Computer…" for a file that isn't there.
+* **Prints "Printed from the demo file"** on every printout.
 
-* **Show a warning screen on every visit.** SafeKeepVault is meant to run from a USB flash drive with the network off; this computer may be online, so don't use it for real funds. You must check a box before you can continue.
-* **Show a network banner that can't be closed:** red while the computer is online, green when it is offline.
-* **Make no network connections.** A Content-Security-Policy with `connect-src 'none'` stops the page from sending anything anywhere. There are no third-party scripts.
-* **Keep nothing.** The vault, Seed Vault, saved wallets and settings live in memory and are erased when the tab closes. To continue later, make an Encrypted Backup (it downloads) and restore it with "Choose a backup file…".
-* **Use an in-memory Transfer Drive.** Every file saved to it is also downloaded. Bring files in with "Add files" or by dragging them onto it.
-* **Print "Printed from the online demo"** on every printout.
+Hardware wallets (COLDCARD, Trezor) and USB printing need the flash drive's system, so they stay off.
 
-Hardware wallets (COLDCARD, Trezor) and USB printing need the flash drive's system, so they stay off in both.
-
-The online demo's switch (`window.SKV_DEMO = true`) works only over http(s). The demo file's marker (`window.SKV_DEMO = 'file'`) works only from `file:`. When either marker is present, the app never takes the flash drive path (`isBootDrive()`). `npm run build` refuses to produce a release file that carries either marker. `test-demo-mode.mjs` and `test-demo-file.mjs` check all of this.
+The demo file's marker (`window.SKV_DEMO = 'file'`) works only from `file:`. When it's present, the app never takes the flash drive path (`isBootDrive()`). `npm run build` refuses to produce a release file that carries any demo marker. `test-demo-mode.mjs` and `test-demo-file.mjs` check all of this.
 
 ---
 

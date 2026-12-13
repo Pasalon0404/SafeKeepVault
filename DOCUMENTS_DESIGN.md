@@ -12,7 +12,7 @@ release. What the build does differently from the text below:
 - The OS side is one helper, `usbbootdrive/safekeep-documents.py`, run by
   the File Router; its index also carries any refusal for an ID, which is
   how the app learns the outcome.
-- The Documents tab isn't available in the online demo.
+- In the demo file, the Documents tab works in memory (nothing is kept after the tab closes).
 - **OpenDocument text (`.odt`) is shown too** (added Nov 19, 2026, after
   the owner asked): a reading view of the text, headings, bold, italic,
   underline, alignment, lists, tables, footnotes and embedded images, not

@@ -10629,10 +10629,10 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                             Selected: <span id="rlq-selected-file-name"></span>
                         </div>
 
-                        <!-- Online demo: pick a backup file saved earlier (it's downloaded when made). -->
+                        <!-- Demo file: pick a backup file saved earlier (it's downloaded when made). -->
                         <div class="skv-demo-only" hidden style="margin-bottom: 0.5rem;">
                             <button type="button" class="skb-btn" onclick="document.getElementById('rlq-demo-file-input').click()">Choose a backup file&hellip;</button>
-                            <input type="file" id="rlq-demo-file-input" hidden accept=".skdemo" data-skfp-title="Choose a backup file" onchange="rlq_demoAddBackup(this.files); this.value = '';">
+                            <input type="file" id="rlq-demo-file-input" hidden accept=".skdemo" data-skfp-native data-skfp-title="Choose a backup file" onchange="rlq_demoAddBackup(this.files); this.value = '';">
                             <span style="font-size: 0.75rem; color: var(--skb-text-muted); margin-left: 0.4rem;">A backup made in the demo, from your Downloads folder.</span>
                         </div>
 
@@ -11425,15 +11425,15 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         TRANSFER://
                     </span>
                     <span style="display: flex; gap: 0.5rem;">
-                        <!-- Online demo: bring files from this computer onto the in-memory Transfer Drive. -->
+                        <!-- Demo file: bring files from this computer onto the in-memory Transfer Drive. -->
                         <button type="button" class="skb-btn skv-demo-only" id="archive-add-btn" hidden onclick="document.getElementById('archive-add-input').click()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">Add files</button>
                         <button type="button" class="skb-btn archive-refresh-btn" onclick="archive_refresh()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">
                             &#8635; REFRESH
                         </button>
                     </span>
                 </div>
-                <input type="file" id="archive-add-input" multiple hidden data-skfp-title="Choose files to add to the Transfer Drive" onchange="archive_addFiles(this.files); this.value = '';">
-                <p class="skv-demo-only" id="archive-drop-hint" hidden style="font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">In the online demo the Transfer Drive lives in this browser tab. Add files with <b>Add files</b>, or drag them onto this page. Every file SafeKeep saves here is also downloaded.</p>
+                <input type="file" id="archive-add-input" multiple hidden data-skfp-native data-skfp-title="Choose files to add to the Transfer Drive" onchange="archive_addFiles(this.files); this.value = '';">
+                <p class="skv-demo-only" id="archive-drop-hint" hidden style="font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">In the demo file the Transfer Drive lives in this browser tab. Add files with <b>Add files</b>, or drag them onto this page. Every file SafeKeep saves here is also downloaded.</p>
             </div>
         </div>
 
@@ -12359,15 +12359,13 @@ window.addEventListener('DOMContentLoaded', () => {
              host === '0.0.0.0'   || host === '::1');
     } catch (e) { isLocalHost = false; }
 
-    // The online demo (demo.safekeepbitcoin.com) runs this same mock. Its
-    // build sets window.SKV_DEMO in <head>; the release build strips this
-    // whole block (build-offline.mjs), so the flag can't revive it there.
+    // The demo file (SafeKeep-Demo-vX.YY.html, opened from disk) runs this
+    // same mock. Its build sets the SKV_DEMO marker to 'file' in <head>; the
+    // release build strips this whole block (build-offline.mjs), so the
+    // marker can't revive it there.
     var isDemo = false;
     try {
-        isDemo = window.SKV_DEMO === true &&
-            (window.location.protocol === 'http:' || window.location.protocol === 'https:') ||
-            // The downloadable demo file, opened from disk.
-            (window.SKV_DEMO === 'file' && window.location.protocol === 'file:');
+        isDemo = window.SKV_DEMO === 'file' && window.location.protocol === 'file:';
     } catch (e) { isDemo = false; }
 
     if (!isLocalHost && !isDemo) {
@@ -12385,9 +12383,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
     var params = null;
     try { params = new URLSearchParams(window.location.search); } catch (e) { params = null; }
-    // The online demo starts like a new flash drive: create or restore a seed.
+    // The demo file starts like a new flash drive: create or restore a seed.
+    // It ignores ?devMode= (seeded would load the public test seed).
     var devMode = 'normal';
-    if (params) {
+    if (params && !isDemo) {
         var raw = (params.get('devMode') || '').toLowerCase();
         var ALLOWED = { normal: 1, seeded: 1, ephemeral: 1, amnesia: 1, seedfree: 1 };
         if (ALLOWED[raw]) devMode = raw;
@@ -12411,13 +12410,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // -----------------------------------------------------------
     // Well-known BIP-39 test vector — OK for dev because it is the
     // single most famous publicly-leaked mnemonic in existence. Any
-    // wallet shown this mnemonic will be empty.
+    // wallet shown this mnemonic will be empty. Dev server only: the dev
+    // drawer's seed button and ?devMode=seeded, neither of which the demo
+    // file has.
     var DUMMY_MN_24 = 'abandon abandon abandon abandon abandon abandon ' +
                       'abandon abandon abandon abandon abandon abandon ' +
                       'abandon abandon abandon abandon abandon abandon ' +
                       'abandon abandon abandon abandon abandon art';
-    var DUMMY_MN_12 = 'abandon abandon abandon abandon abandon abandon ' +
-                      'abandon abandon abandon abandon abandon about';
     var DUMMY_FP    = '5436d724';  // real master fingerprint of DUMMY_MN_24 (73c5da0a is the 12-word vector's)
 
     var _passphrase      = '';
@@ -12598,15 +12597,24 @@ window.addEventListener('DOMContentLoaded', () => {
             return { state: 'welcome', seed: null };
         },
 
-        generateMasterSeed: async function (strength /* , userBytes */) {
-            // NOTE: We deliberately don't call BtcMath.generateMnemonic
-            // here — the well-known abandon×N test vectors give every
-            // dev session a stable, predictable fingerprint that's easy
-            // to cross-check against external tools. If you want true
-            // randomness in dev, drive the real production path through
-            // amnesia mode (which patches generateMasterSeed to use
-            // BtcMath directly — see _installAmnesiaGatekeeper).
-            var mn = (strength === 128) ? DUMMY_MN_12 : DUMMY_MN_24;
+        generateMasterSeed: async function (strength, userBytes) {
+            // A real new seed, made as shared/boot.js makes it on the flash
+            // drive: a fresh CSPRNG draw XORed with the user's entropy when
+            // given, else the hardened CSPRNG draw. (It used to return the
+            // public abandon test seeds; the demo file runs this mock.)
+            var btc = window.BtcMath;
+            if (!btc || !btc.bip39 || !btc.wordlist) throw new Error('BtcMath library not loaded.');
+            var byteLen = (strength || 256) / 8;
+            var bytes = new Uint8Array(byteLen);
+            crypto.getRandomValues(bytes);
+            if (userBytes && userBytes.byteLength === byteLen) {
+                for (var bi = 0; bi < byteLen; bi++) bytes[bi] ^= userBytes[bi];
+            } else if (typeof window.generateHardenedEntropy === 'function') {
+                bytes.fill(0);
+                bytes = await window.generateHardenedEntropy(byteLen);
+            }
+            var mn = btc.bip39.entropyToMnemonic(bytes, btc.wordlist);
+            bytes.fill(0);
             var fp = await _devMasterFp(mn);   // REAL BIP-32 fp, not djb2
             var wc = mn.split(/\s+/).length;
             _fingerprint = fp;
@@ -13076,7 +13084,7 @@ window.addEventListener('DOMContentLoaded', () => {
     mockOS.load2fa = async function () { return { accounts: Array.from(_dev2fa.values()).map(function (a) { return JSON.parse(JSON.stringify(a)); }) }; };
 
     // -----------------------------------------------------------
-    // Encrypted Backup, in the browser (dev server and online demo).
+    // Encrypted Backup, in the browser (dev server and demo file).
     // The OS makes real backups with 7z; here the in-memory vault is
     // written as JSON, encrypted with AES-256-GCM under a key from the
     // password (PBKDF2-SHA256, 600,000 rounds, random salt), saved to the
@@ -17847,7 +17855,7 @@ function transitionToWelcome() {
             } else {
                 if (heading) heading.textContent = 'Welcome to SafeKeepVault';
                 if (subtitle) subtitle.textContent = _skvDemoActive()
-                    ? (window.SKV_DEMO === 'file' ? 'This is the demo file' : 'This is the online demo') + ': everything stays in this browser tab, and nothing is kept when you close it. Create a new wallet, or bring back one you already have, but not for real funds.'
+                    ? 'This is the demo file: everything stays in this browser tab, and nothing is kept when you close it. Create a new wallet, or bring back one you already have, but not for real funds.'
                     : 'Your keys stay on this flash drive and never touch the internet. Create a new wallet, or bring back one you already have.';
             }
         }
@@ -21233,8 +21241,8 @@ function psbtStopSeedScan() {
 // of truth for the sneakernet drive. Fall back to the native file picker
 // only when the handle is absent (Live Server / unmounted testing).
 async function psbtLoadFromTransfer() {
-    // On the flash drive this opens SafeKeep's own Transfer Drive picker
-    // (skfp_*, which catches every file input); elsewhere the browser's.
+    // On the flash drive and in the demo file this opens SafeKeep's own
+    // Transfer Drive list (skfp_*, which catches every file input).
     document.getElementById('psbt-file-input').click();
 }
 
@@ -28608,7 +28616,7 @@ async function ccSettingsRefresh() {
     if (!pairBtn) return;
     if (confirmEl) { confirmEl.style.display = 'none'; confirmEl.textContent = ''; }
     _ccPendingDetect = null;
-    // Send a passphrase: not in the online demo (no USB), nor without the bridge.
+    // Send a passphrase: not in the demo file (no USB), nor without the bridge.
     const ccppBlock = document.getElementById('ccpp-block');
     if (ccppBlock) ccppBlock.hidden = _skvDemoActive() || !(os && typeof os.coldcardSendPassphrase === 'function');
     const ccsdBlock = document.getElementById('ccsd-block');
@@ -29733,7 +29741,7 @@ async function tzSettingsRefresh() {
     if (!pairBtn) return;
     if (confirmEl) { confirmEl.style.display = 'none'; confirmEl.textContent = ''; }
     _tzPendingDetect = null;
-    // Trezor settings (passphrase protection, erase, recover): not in the online demo.
+    // Trezor settings (passphrase protection, erase, recover): not in the demo file.
     const tzxBlock = document.getElementById('tzx-block');
     if (tzxBlock) tzxBlock.hidden = _skvDemoActive() || !(os && typeof os.trezorRecover === 'function');
     if (!os || typeof os.trezorGetPairing !== 'function') {
@@ -38309,7 +38317,7 @@ function sqrp_set(change) {
     _sqrpRender();
 }
 
-// The online demo has no printer to reach: say so, and never print.
+// The demo file has no printer to reach: say so, and never print.
 var SKV_DEMO_PRINT_MSG = 'Printing works only on the offline vault: run it from its USB flash drive and connect a laser printer by USB. The demo doesn’t print.';
 
 async function sqrp_check() {
@@ -41189,7 +41197,7 @@ function rlq_classifyEntry(filename) {
     var name = String(filename || '');
     var lower = name.toLowerCase();
     if (lower.slice(-3) === '.7z')   return 'backup';
-    // Backups made in the browser (online demo, dev server): see the mock.
+    // Backups made in the browser (demo file, dev server): see the mock.
     if (lower.slice(-7) === '.skdemo' && window.SafeKeepOS && window.SafeKeepOS._mockLabel) return 'backup';
     if (lower.slice(-5) === '.json') return 'export';
     return 'unknown';
@@ -41823,7 +41831,7 @@ async function rlq_unlock() {
  * The internal wire-protocol call still passes 'overwrite' explicitly
  * to preserve the contract with the bash watcher daemon.
  */
-// Online demo: a backup file from this computer → the Transfer Drive → selected.
+// Demo file: a backup file from this computer → the Transfer Drive → selected.
 async function rlq_demoAddBackup(fileList) {
     var added = await archive_addFiles(fileList);
     if (!added.length) return;
@@ -41859,7 +41867,7 @@ async function rlq_commit() {
         var result = await os.commitReliquary('overwrite', fname, fpw);
 
         if (result.committed && result.inPlace) {
-            // In the browser (online demo): restored in memory. A reload would
+            // In the browser (demo file): restored in memory. A reload would
             // erase it, so go straight to the Dashboard instead.
             _rlqLastManifest = null;
             rlq_commit._busy = false;
@@ -42081,13 +42089,13 @@ function _dashSyncMountStatus() {
  * legacy showDirectoryPicker flow.
  */
 var _skxDevBackend = null;
-// Online demo: each file the app writes to the Transfer Drive is also
+// Demo file: each file the app writes to the Transfer Drive is also
 // downloaded, since the drive itself vanishes with the tab.
 function _skvDemoDownload(name, blob) {
     try { window.SKTransfer.download(name, blob); } catch (_) {}
     try { if (window.SKVDemo && window.SKVDemo.notice) window.SKVDemo.notice('Saved to the Transfer Drive and to your Downloads folder: ' + name); } catch (_) {}
 }
-// Online demo: bring files from this computer onto the in-memory Transfer
+// Demo file: bring files from this computer onto the in-memory Transfer
 // Drive (Add files, drag and drop, Choose a backup file). They aren't
 // downloaded back. Returns the names added.
 async function archive_addFiles(fileList) {
@@ -42095,7 +42103,7 @@ async function archive_addFiles(fileList) {
     if (!files.length) return [];
     if (!window.vaultTransferDriveHandle && typeof _transferAutoMount === 'function') { try { await _transferAutoMount(); } catch (_) {} }
     var h = window.vaultTransferDriveHandle;
-    if (!h || !h._backend || typeof h._backend.add !== 'function') { showStatus('Files can be added to the Transfer Drive only in the online demo.', 'error'); return []; }
+    if (!h || !h._backend || typeof h._backend.add !== 'function') { showStatus('Files can be added to the Transfer Drive only in the demo file.', 'error'); return []; }
     var added = [];
     for (var i = 0; i < files.length; i++) {
         var name = String(files[i].name || 'file').replace(/[\/\\\x00-\x1f\x7f]/g, '_').replace(/^\.+/, '') || 'file';
@@ -42136,7 +42144,7 @@ async function _transferBridgeHandle() {
         }
         // Localhost dev server with the SafeKeepOS mock: in-memory drive so
         // the prompt-free flow can be exercised without the daemon. In the
-        // online demo, every file written to it is also downloaded.
+        // demo file, every file written to it is also downloaded.
         if (window.SafeKeepOS && window.SafeKeepOS._mockLabel) {
             if (!_skxDevBackend) {
                 _skxDevBackend = _skvDemoActive()
@@ -48962,13 +48970,15 @@ async function s39r_restorePending() {
 // SafeKeep's own list of files on the Transfer Drive instead, filtered by
 // that input's `accept` extensions. The chosen file is handed to the input
 // (DataTransfer + a "change" event), so each screen's handler is unchanged.
-// The online demo (http/https) keeps the browser's normal picker.
+// The demo file uses the same list, for its in-memory Transfer Drive (so a
+// file brought in with Add files is offered), plus "From This Computer…".
+// Inputs marked data-skfp-native (the demo's Add files and Choose a backup
+// file, which bring files in from the computer) keep the browser's picker.
 var _skfpOpen = null;   // { resolve } while the picker is showing
+var _skfpNative = false; // true while handing one click to the browser's picker
 
 function skfp_inApp() {
-    // The online demo uses the browser's own file picker: your files are on
-    // this computer, not on a Transfer Drive.
-    if (_skvDemoActive()) return false;
+    if (_skvDemoActive()) return true;
     return (window.location.protocol === 'file:' && !window.SKV_DEMO) || !!(window.SafeKeepOS && window.SafeKeepOS._mockLabel);
 }
 
@@ -49030,6 +49040,7 @@ function skfp_open(opts) {
                 '<div class="skfp-head"><h3 class="skfp-title"></h3><p class="skfp-sub"></p></div>' +
                 '<div class="skfp-list" id="skfp-list"><p class="skfp-empty">Reading the Transfer Drive…</p></div>' +
                 '<div class="skfp-foot">' +
+                    (opts.native ? '<button type="button" class="skb-btn" id="skfp-native">From This Computer&hellip;</button>' : '') +
                     '<button type="button" class="skb-btn" id="skfp-refresh">Refresh</button>' +
                     '<button type="button" class="skb-btn" id="skfp-cancel">Cancel</button>' +
                 '</div>' +
@@ -49041,6 +49052,7 @@ function skfp_open(opts) {
         document.body.appendChild(ov);
         document.getElementById('skfp-cancel').onclick = function () { skfp_close(null); };
         document.getElementById('skfp-refresh').onclick = function () { _skfpRender(exts); };
+        if (opts.native) document.getElementById('skfp-native').onclick = function () { skfp_close(null); opts.native(); };
         document.addEventListener('keydown', _skfpKey, true);
         _skfpRender(exts);
     });
@@ -49062,7 +49074,9 @@ async function _skfpRender(exts) {
         list.appendChild(p); return;
     }
     if (!files.length) {
-        p.textContent = 'No ' + (exts.length ? exts.join(' or ') + ' ' : '') + 'files on the Transfer Drive. Copy the file onto the Transfer Drive, or receive it with the Courier, then press Refresh.';
+        p.textContent = 'No ' + (exts.length ? exts.join(' or ') + ' ' : '') + 'files on the Transfer Drive. ' + (_skvDemoActive()
+            ? 'Choose the file with From This Computer, or bring it onto the Transfer Drive with Add files on the Transfer Drive screen, then press Refresh.'
+            : 'Copy the file onto the Transfer Drive, or receive it with the Courier, then press Refresh.');
         list.appendChild(p); return;
     }
     files.forEach(function (f, i) {
@@ -49086,7 +49100,11 @@ async function _skfpRender(exts) {
 
 /* Open the picker for a file input and hand the chosen file to it. */
 async function skfp_chooseFor(input) {
-    var file = await skfp_open({ title: input.getAttribute('data-skfp-title') || 'Choose a file', exts: _skfpExts(input.accept) });
+    var file = await skfp_open({
+        title: input.getAttribute('data-skfp-title') || 'Choose a file', exts: _skfpExts(input.accept),
+        // The demo file: the computer's own files too, through the browser's picker.
+        native: _skvDemoActive() ? function () { _skfpNative = true; try { input.click(); } finally { _skfpNative = false; } } : null,
+    });
     if (!file) return;
     var dt = new DataTransfer();
     dt.items.add(file);
@@ -49098,6 +49116,7 @@ async function skfp_chooseFor(input) {
 document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || t.tagName !== 'INPUT' || t.type !== 'file' || !skfp_inApp()) return;
+    if (_skfpNative || (_skvDemoActive() && t.hasAttribute('data-skfp-native'))) return;
     e.preventDefault();
     e.stopPropagation();
     skfp_chooseFor(t);
