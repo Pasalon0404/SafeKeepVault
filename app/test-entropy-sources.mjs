@@ -302,13 +302,17 @@ console.log('\n8. Draw Your Own Words (final word)');
     ck('a word drawn twice is allowed', drawnWordsGate(['zoo', 'zoo', ...w11.slice(2)], WL).id === 'ok');
     ck('words in alphabetical order are refused', drawnWordsGate([...w11].sort(), WL).id === 'block');
     ck('the reason is given', drawnWordsGate(['zoo', 'zoo', 'zoo', ...w11.slice(3)], WL).reasons.join().includes('"zoo" is drawn 3 times'));
-    // A random draw is almost never refused.
+    // A fair draw is rarely refused: about 1 in 28,000 draws of 11 words has
+    // one word three times. The draws come from a fixed SHA-256 stream, so
+    // this check gives the same answer on every run (with truly random draws
+    // it failed about one run in 14).
     let refused = 0;
     for (let k = 0; k < 2000; k++) {
-        const ws = Array.from({ length: 11 }, () => WL[randomBytes(2).readUInt16BE() & 2047]);
+        const h = createHash('sha256').update('drawn-words-gate ' + k).digest();
+        const ws = Array.from({ length: 11 }, (_, j) => WL[h.readUInt16BE(2 * j) & 2047]);
         if (drawnWordsGate(ws, WL).id !== 'ok') refused++;
     }
-    ck('2000 random 11-word draws: none refused', refused === 0, refused + ' refused');
+    ck('2000 fair 11-word draws (fixed stream): none refused', refused === 0, refused + ' refused');
 
     console.log('   boot.html wiring');
     ck('mode button and panel exist', html.includes('id="eob-mode-words"') && html.includes("eob_setEntropyMode('words')") && html.includes('id="eob-mode-desc-words"'));

@@ -200,9 +200,10 @@ export function finalWordEntropy(drawn, flips, wordlist) {
 /**
  * Drawn words that someone could guess: a word drawn three or more times,
  * four or more words in a row that sit next to each other in the word list
- * (abandon ability able about), or every word in alphabetical order. A real
- * draw almost never does any of these (each is well under one in a million
- * for 11 words). Returns { id: 'ok' | 'block', reasons: [...] }.
+ * (abandon ability able about), or every word in alphabetical order. A fair
+ * draw rarely does any of these: for 11 words, one word three times happens
+ * about once in 28,000 draws, and the other two well under once in a million.
+ * Returns { id: 'ok' | 'block', reasons: [...] }.
  */
 export function drawnWordsGate(drawn, wordlist) {
     const idx = drawn.map((w) => wordlist.indexOf(String(w).trim().toLowerCase()));
