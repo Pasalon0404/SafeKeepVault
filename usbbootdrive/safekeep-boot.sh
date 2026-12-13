@@ -1388,6 +1388,17 @@ if action == 'create':
     if not isinstance(date_str, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_str):
         fail('Backup request has an invalid date.')
 
+    # The Master Seed item is the whole seeds/ folder: the master seed and
+    # the Seed Vault's seeds. "seedVault": false leaves the Seed Vault out
+    # (a multisig wallet's keys shouldn't all end up in one backup).
+    # Missing means true, as before.
+    seed_vault = data.get('seedVault', True)
+    if not isinstance(seed_vault, bool):
+        fail('Backup request has an invalid Seed Vault choice.')
+    excludes = []
+    if 'seed' in selections and not seed_vault:
+        excludes = ['-xr!seed-vault*.json', '-xr!SEED_VAULT*.json']
+
     name = 'Safekeep_backup_' + date_str + '.7z'
     out = os.path.join(usb_target, name)
     try:
@@ -1398,7 +1409,7 @@ if action == 'create':
         fail('Could not replace the existing backup file: ' + e.strerror)
 
     result = subprocess.run(
-        ['7z', 'a', '-t7z', '-m0=lzma2', '-mhe=on', '-p' + password, out] + sources,
+        ['7z', 'a', '-t7z', '-m0=lzma2', '-mhe=on', '-p' + password] + excludes + [out] + sources,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, errors='replace')
     password = None
@@ -1686,7 +1697,7 @@ RELIQUARY_PY
                     mkdir -p "$VAULT_MOUNT/settings" && chmod 700 "$VAULT_MOUNT/settings"
                     if python3 -I - "${DS_FILES[0]}" "$DEVICE_SETTINGS_SAVED.tmp" "$DATA_MOUNT/auto-off-minutes.tmp" <<'DSPYEOF'
 import json, sys
-ALLOWED = ('safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet')
+ALLOWED = ('safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet', 'safekeepBackupPause')
 src, dst, auto_off_dst = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(src, 'rb') as f:
     raw = f.read(8193)
@@ -2205,12 +2216,15 @@ SSPYEOF
     echo "Trezor watcher daemon started (PID $TREZOR_WATCHER_PID)"
 
     # -------------------------------------------------------------------
-    # PRINT WATCHER — PRINT A SEEDQR ON A USB LASER PRINTER
+    # PRINT WATCHER — PRINT ON A USB LASER PRINTER (SEEDQR AND SHEETS)
     # -------------------------------------------------------------------
     # Same request / RAM result / ack pattern as the Trezor watcher above.
     # The web app downloads
-    #   PRINT_REQUEST.json  { "action": "detect" | "print", "request_id": ...,
-    #                         print: "modules", "size_mm", "style", "fingerprint" }
+    #   PRINT_REQUEST.json  { "action": "detect" | "print" | "page", "request_id": ...,
+    #                         print: "modules", "size_mm", "fingerprint", "cut_box", ...
+    #                         page: "pages" (a sheet the app laid out: text,
+    #                         black rectangles and QR codes, checked piece by
+    #                         piece by the helper) }
     # into $CHROMIUM_DOWNLOAD_DIR (the encrypted vault's seeds/ normally, RAM
     # in a temporary session). The helper (/usr/local/lib/safekeep/
     # safekeep-print.py, run with the Python in /opt/safekeep-hwi, which has
@@ -4055,6 +4069,27 @@ fi
 # Diagnostic: show mount status and directory contents
 echo "Phase 2: mountpoint check = $(mountpoint "$DATA_MOUNT" 2>&1)"
 echo "Phase 2: ls $DATA_MOUNT = $(ls -la "$DATA_MOUNT" 2>&1 | head -10)"
+
+# Early boot log (Dec 2026). The log used to be saved to the data partition
+# only at shutdown and a few other moments, so a boot that hung before the
+# dashboard left no trace at all. Keep the previous session's log as
+# safekeep-boot.prev.log, then save this session's now and every 30 s for
+# its first 10 minutes. Read it from another computer: safekeep-data
+# partition, safekeep-boot.log. The log holds no secrets (it never has).
+if mountpoint -q "$DATA_MOUNT" 2>/dev/null; then
+    if [ -f "$DATA_MOUNT/safekeep-boot.log" ]; then
+        mv -f "$DATA_MOUNT/safekeep-boot.log" "$DATA_MOUNT/safekeep-boot.prev.log" 2>/dev/null || true
+    fi
+    (
+        for _skb_i in $(seq 1 21); do
+            if mountpoint -q "$DATA_MOUNT" 2>/dev/null; then
+                cp /tmp/safekeep-boot.log "$DATA_MOUNT/safekeep-boot.log" 2>/dev/null && sync -f "$DATA_MOUNT/safekeep-boot.log" 2>/dev/null
+            fi
+            [ "$_skb_i" -lt 21 ] && sleep 30
+        done
+    ) &
+    echo "Early boot log: saving to $DATA_MOUNT/safekeep-boot.log every 30 s for 10 minutes"
+fi
 
 WIPE_PENDING="$DATA_MOUNT/.wipe_pending"
 echo "Phase 2: checking for $WIPE_PENDING"

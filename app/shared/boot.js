@@ -1463,7 +1463,7 @@ const SafeKeepOS = (() => {
    * @param {string} password - Encryption password for the 7z archive
    * @returns {{ created: boolean, filename: string, command: string, error?: string }}
    */
-  async function createReliquary(selections, password) {
+  async function createReliquary(selections, password, payload, opts) {
     if (!selections || selections.length === 0) {
       return { created: false, filename: '', command: '', error: 'No items selected for backup.' };
     }
@@ -1556,6 +1556,8 @@ const SafeKeepOS = (() => {
       dateStr,
       selections: [...selections],
       password,
+      // false: the Master Seed item leaves the Seed Vault's seeds out.
+      seedVault: !(opts && opts.seedVault === false),
       timestamp: Date.now()
     });
 
@@ -3467,7 +3469,7 @@ const SafeKeepOS = (() => {
   }
 
   // ===================================================================
-  //  PRINT — a SeedQR on a USB laser printer (Print Watcher)
+  //  PRINT — a SeedQR or a sheet on a USB laser printer (Print Watcher)
   // ===================================================================
   // Same request / RAM result / ack pattern as the Trezor above:
   //   request : PRINT_REQUEST.json  → Chromium's download folder (the
@@ -3532,6 +3534,17 @@ const SafeKeepOS = (() => {
     const rows = (modules || []).map((r) => r.map((v) => (v ? '1' : '0')).join(''));
     return _printRequest({ action: 'print', modules: rows, size_mm: Number(sizeMm), fingerprint: fingerprint || '',
                            cut_box: !!cutBox, box_margin_mm: Number(boxMarginMm) || 3 }, 150000);
+  }
+
+  /**
+   * Print a sheet the app laid out (shared/usb-sheet.js): { pages: [{ items }] },
+   * each item a line of text, a black rectangle or a QR code, in millimetres.
+   * The helper checks every piece before anything reaches the printer.
+   * Resolves to { ok, printer, pages } or an error.
+   */
+  function printPage(sheet) {
+    const pages = sheet && Array.isArray(sheet.pages) ? sheet.pages : [];
+    return _printRequest({ action: 'page', pages }, 180000);
   }
 
   // ===================================================================
@@ -3951,6 +3964,7 @@ const SafeKeepOS = (() => {
     // Printing a SeedQR (Print Watcher)
     printDetect,
     printSeedQR,
+    printPage,
 
     // Seed Vault (Seed Management → Seed Vault; Dashboard → Switch seed)
     seedVaultAvailable,

@@ -78,6 +78,11 @@ jobs:
             [ "$f" = test-psbt-review-layout.mjs ] && continue
             [ "$f" = test-psbt-nonce-check.mjs ] && continue
             [ "$f" = test-descriptor-backup.mjs ] && continue
+            [ "$f" = test-backup-spend-warning.mjs ] && continue
+            [ "$f" = test-print-scale.mjs ] && continue
+            [ "$f" = test-usb-sheets.mjs ] && continue
+            [ "$f" = test-entropy-preview-built.mjs ] && continue
+            [ "$f" = test-entropy-save-vault.mjs ] && continue
             echo "::group::$f"
             node "$f"
             echo "::endgroup::"
@@ -134,6 +139,21 @@ jobs:
 
       - name: Test encrypted descriptor backups (BIP-138) in the built app
         run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-descriptor-backup.mjs
+
+      - name: Test the Encrypted Backup multisig warning in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-backup-spend-warning.mjs
+
+      - name: Test printouts at every Display Scaling setting in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-print-scale.mjs
+
+      - name: Test printing every sheet on a USB printer in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-usb-sheets.mjs
+
+      - name: Test the seed-so-far preview in the Entropy Generator in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-preview-built.mjs
+
+      - name: Test saving a new seed from the Entropy Generator to the Seed Vault in the built app
+        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-save-vault.mjs
 
       - name: Check the version stamp
         run: |

@@ -8,6 +8,10 @@
  * through a stand-in fetch, and checks what the Health card says:
  *
  *   1. Changes: a warning with what changed, and Back up now.
+ *   1b. "Not now" pauses that warning: a calm line instead, back when
+ *      something else changes, after 7 days, or after a new backup;
+ *      a settings change alone doesn't bring it back; kept in the saved
+ *      settings (safekeepBackupPause, allowed in all three places).
  *   2. No changes: green, "no changes since".
  *   3. Not tracked yet (a backup from before this): the usual line, plus a
  *      note that the next backup starts tracking.
@@ -43,9 +47,9 @@ await page.waitForFunction(() => typeof window.dashv2_renderHealth === 'function
 
 const DAY = 86400000;
 // Serve the vault's two record files; everything else as usual.
-async function health(changes, lastBackupDaysAgo = 11) {
-    return page.evaluate(async ({ changes, ago, DAY }) => {
-        const rec = { date: new Date(Date.now() - ago * DAY).toISOString(), filename: 'Safekeep_backup_2026-11-19.7z', items: ['codex', 'cipher', 'documents'] };
+async function health(changes, lastBackupDaysAgo = 11, backupStamp = '') {
+    return page.evaluate(async ({ changes, ago, DAY, stamp }) => {
+        const rec = { date: stamp || new Date(Math.floor((Date.now() - ago * DAY) / DAY) * DAY).toISOString(), filename: 'Safekeep_backup_2026-11-19.7z', items: ['codex', 'cipher', 'documents'] };
         const realFetch = window.__realFetch || (window.__realFetch = window.fetch.bind(window));
         window.fetch = async (url, opts) => {
             const u = String(url);
@@ -64,9 +68,10 @@ async function health(changes, lastBackupDaysAgo = 11) {
             text: first ? first.textContent.replace(/\s+/g, ' ').trim() : '',
             warn: !!(first && first.querySelector('.dashv2-dot--warn')),
             button: !!(first && /Back up now/.test(first.textContent)),
+            notNow: !!(first && [...first.querySelectorAll('button')].some((b) => b.textContent === 'Not now')),
             html: first ? first.innerHTML : '',
         };
-    }, { changes, ago: lastBackupDaysAgo, DAY });
+    }, { changes, ago: lastBackupDaysAgo, DAY, stamp: backupStamp });
 }
 
 console.log('1. Changes since the last backup');
@@ -79,6 +84,46 @@ ck('it says what changed, in words',
 ck('and when the last backup was', /last backup 11 days ago, /.test(h.text), h.text);
 h = await health({ tracked: true, changed: true, items: { codex: { added: 1, edited: 0, removed: 0 } } }, 0);
 ck('one change, backed up today', /1 new note · last backup today/.test(h.text) && h.warn, h.text);
+
+console.log('1b. Not now');
+await page.evaluate(() => localStorage.removeItem('safekeepBackupPause'));
+const CH = { tracked: true, changed: true, items: { codex: { added: 2, edited: 0, removed: 0 } } };
+h = await health(CH);
+ck('the warning offers "Not now" next to "Back up now"', h.warn && h.button && h.notNow, h.text);
+h = await page.evaluate(async () => {
+    window.__dsSaved = null;
+    window.SafeKeepOS.saveDeviceSettings = (s) => { window.__dsSaved = s; return true; };
+    dashv2_pauseBackupReminder();
+    window.__dsImmediate = window.__dsSaved && window.__dsSaved.safekeepBackupPause;
+    await new Promise((r) => setTimeout(r, 300));
+    const first = document.querySelector('#dashv2-health-list > *');
+    return { text: first.textContent.replace(/\s+/g, ' ').trim(), warn: !!first.querySelector('.dashv2-dot--warn'),
+             buttons: [...first.querySelectorAll('button')].map((b) => b.textContent), saved: localStorage.getItem('safekeepBackupPause') };
+});
+ck('Not now: a calm line saying the reminder is paused, Back up now still there', !h.warn && /Changes since your last backup · reminder paused/.test(h.text) && /2 new notes/.test(h.text) && /comes back if something else changes, or in a week/.test(h.text) && JSON.stringify(h.buttons) === '["Back up now"]', JSON.stringify(h));
+ck('sent to the vault at once, not on the next settings sync (a quick restart lost it)', await page.evaluate(() => !!window.__dsImmediate && /"sig":/.test(window.__dsImmediate)));
+ck('remembered in the saved settings (no note contents, just counts)', /"sig":/.test(h.saved) && /"at":/.test(h.saved) && h.saved.length < 1024, h.saved);
+h = await health(CH);
+ck('the same changes on the next visit (or after a restart): still paused', !h.warn && /reminder paused/.test(h.text), h.text);
+h = await health({ tracked: true, changed: true, items: { codex: { added: 2, edited: 0, removed: 0 }, settings: { added: 0, edited: 1, removed: 0 } } });
+ck('a settings change alone (saving the pause is one) doesn\'t bring it back', !h.warn && /reminder paused/.test(h.text), h.text);
+h = await health({ tracked: true, changed: true, items: { codex: { added: 3, edited: 0, removed: 0 } } });
+ck('something else changes (a third note): the warning is back, with Not now', h.warn && h.notNow && /3 new notes/.test(h.text), h.text);
+await health(CH); await page.evaluate(() => dashv2_pauseBackupReminder());
+await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('safekeepBackupPause')); p.at = new Date(Date.now() - 8 * 86400000).toISOString(); localStorage.setItem('safekeepBackupPause', JSON.stringify(p)); });
+h = await health(CH);
+ck('after a week: the warning is back', h.warn && h.notNow, h.text);
+await page.evaluate(() => dashv2_pauseBackupReminder());
+h = await health(CH, 0, new Date(Date.now() - 3600000).toISOString());
+ck('after a new backup, new changes: the warning again (a pause never outlives its backup)', h.warn && h.notNow, h.text);
+await page.evaluate(() => localStorage.removeItem('safekeepBackupPause'));
+{
+    const { readFileSync } = await import('node:fs');
+    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const boot = readFileSync(new URL('../usbbootdrive/safekeep-boot.sh', import.meta.url), 'utf8');
+    ck('safekeepBackupPause is allowed in all three places (head loader, app list, Settings Watcher)',
+        /_skbDsKeys = \[[^\]]*'safekeepBackupPause'/.test(html) && /_RLQ_APP_SETTINGS_KEYS = \[[\s\S]*?'safekeepBackupPause'[\s\S]*?\];/.test(html) && /ALLOWED = \([^)]*'safekeepBackupPause'/.test(boot));
+}
 
 console.log('2. No changes');
 h = await health({ tracked: true, changed: false, items: {} });

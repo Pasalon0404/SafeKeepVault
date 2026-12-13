@@ -30,7 +30,7 @@
       window._skbVaultDeviceSettings = null;
       if (window.location.protocol === 'file:' && !window.SKV_DEMO && window.location.hash !== '#ephemeral=true') {
         try {
-          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet'];
+          var _skbDsKeys = ['safekeepTheme', 'safekeepUiScale', 'safekeepUiAudio', 'safekeepIdleTimers', 'safekeepSeedQrSize', 'safekeepBrightness', 'safekeepSeedQrPrint', 'safekeepPsbtWallet', 'safekeepBackupPause'];
           var _skbDsXhr = new XMLHttpRequest();
           _skbDsXhr.open('GET', 'file:///media/.safekeep-vault/settings/device-settings.json', false);
           _skbDsXhr.send(null);
@@ -2409,6 +2409,15 @@
 .desc-saved-meta { font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.15rem; }
 .desc-saved-addr { font-family: var(--skb-mono); font-size: 0.7rem; color: var(--skb-text-dim); margin-top: 0.15rem; overflow-wrap: anywhere; }
 .desc-saved-row .skb-btn { font-size: 0.75rem; padding: 0.3rem 0.7rem; white-space: nowrap; }
+.rlq-seed-scope { margin: 0 0 1rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-size: 0.85rem; }
+.rlq-seed-scope label { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0; cursor: pointer; }
+.rlq-scope-title { font-weight: 600; margin-bottom: 0.25rem; }
+.rlq-scope-note { font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.4rem 0 0; line-height: 1.5; }
+.rlq-spend-warning { margin: 0 0 1rem; }
+.rlq-spend-warning p { margin: 0 0 0.6rem; line-height: 1.5; }
+.rlq-spend-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.rlq-spend-confirm input { flex: 1; min-width: 12rem; padding: 0.45rem 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-danger, #ff3c3c); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); }
+.rlq-spend-ok { font-weight: 600; }
 .dbk-panel { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); }
 .dbk-title { font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.4rem; }
 .dbk-badge { font-size: 0.7rem; font-weight: 600; color: var(--skb-text-muted); border: 1px solid var(--skb-border); border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.4rem; }
@@ -5112,6 +5121,33 @@
       overflow: hidden;
       border: 2px solid var(--skb-border);
     }
+    /* Save to the Seed Vault, on the Entropy Generator's result. */
+    .eob-sv { margin: 0 0 1rem; padding: 0.85rem 1rem; border: 1px solid var(--skb-border); background: var(--skb-bg-input); }
+    .eob-sv-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .eob-sv-note { font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.6rem; line-height: 1.5; }
+    .eob-sv-label { display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.2rem; }
+    #eob-sv-name { width: 100%; max-width: 22rem; box-sizing: border-box; padding: 0.45rem 0.65rem; background: var(--skb-bg-card, var(--skb-bg)); border: 1px solid var(--skb-border); color: var(--skb-text); font-size: 0.875rem; }
+    .eob-sv-check { display: flex; gap: 0.45rem; align-items: center; font-size: 0.82rem; margin: 0.6rem 0; }
+    .eob-sv-msg { font-size: 0.82rem; margin: 0.5rem 0 0; }
+    .eob-sv-msg:empty { display: none; }
+    .eob-sv-msg.is-bad { color: var(--skb-danger); }
+    .eob-sv-msg.is-ok { color: var(--skb-success, #34d399); }
+    #eob-sv-switch { margin-top: 0.5rem; }
+    /* The seed so far, under the meter (eob_updatePreview). */
+    .eob-preview { margin-top: 0.5rem; user-select: none; -webkit-user-select: none; }
+    .eob-preview-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.2rem 0.35rem; }
+    .eob-preview-word {
+      display: flex; gap: 0.3rem; align-items: baseline; min-width: 0;
+      font-family: var(--skb-mono); font-size: 0.75rem; line-height: 1.5;
+      padding: 0 0.3rem; border: 1px solid var(--skb-border); background: var(--skb-bg-input);
+      color: var(--skb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .eob-preview-word .n { color: var(--skb-text-dim, var(--skb-text-muted)); font-size: 0.65rem; min-width: 1.3em; text-align: right; }
+    .eob-preview-word.is-hidden .w { color: var(--skb-text-dim, var(--skb-text-muted)); letter-spacing: 0.1em; }
+    .eob-preview-word.is-new { animation: eobPreviewFlash 0.35s ease-out; }
+    @keyframes eobPreviewFlash { from { background: rgba(247, 147, 26, 0.35); } to { background: var(--skb-bg-input); } }
+    @media (prefers-reduced-motion: reduce) { .eob-preview-word.is-new { animation: none; } }
+    .eob-preview-note { font-size: 0.7rem; color: var(--skb-text-muted); margin: 0.3rem 0 0; }
     .eob-meter-fill {
       height: 100%;
       width: 0%;
@@ -5941,17 +5977,24 @@
          Step 3: Whitelist ONLY the active state container.
          ============================================================= */
 
-      /* Strip flex/grid from the outer wrappers */
+      /* Strip flex/grid from the outer wrappers. Also undo the screen's
+         window-sized layout (width: 100vw on .boot-content) and the
+         Display Scaling zoom on <body>, so the sheet is laid out for the
+         paper: at 125% it ran off the right edge, cutting off the QR code. */
       body[class*="printing-"],
       body[class*="printing-"] .boot-screen,
       body[class*="printing-"] .boot-content {
         display: block !important;
         position: static !important;
+        width: auto !important;
+        max-width: none !important;
         height: auto !important;
+        max-height: none !important;
         overflow: visible !important;
         margin: 0 !important;
         padding: 0 !important;
       }
+      body[class*="printing-"] { zoom: 1 !important; }
 
       /* Blackout: hide EVERYTHING inside .boot-content.
          Rule 1: Direct children (covers wrappers, orphan elements).
@@ -6015,6 +6058,7 @@
         margin: 0 !important; padding: 0 !important;
         visibility: visible !important;
       }
+      body.printing-armory #state-armory > .tool-hero,
       body.printing-armory #state-armory .tool-back-btn,
       body.printing-armory #state-armory .arm-no-print,
       body.printing-armory #state-armory button { display: none !important; }
@@ -8776,6 +8820,7 @@
                     <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
                         <button type="button" class="skb-btn" style="flex: 1;" onclick="bip85_copyResult()">Copy Child Seed</button>
                         <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_print()">Print Backup PDF</button>
+                        <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_printUsb()">&#128424; Print on a USB Printer</button>
                     </div>
                     <div style="margin-bottom: 1rem;">
                         <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Seed QR</label>
@@ -9680,6 +9725,13 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                     <div class="eob-meter-track">
                         <div class="eob-meter-fill" id="eob-meter-fill"></div>
                     </div>
+                    <!-- The seed so far: a share of its words as the meter fills,
+                         all changing with every addition. Never the last word
+                         (shared/entropy-preview.js). -->
+                    <div class="eob-preview" id="eob-preview" hidden aria-hidden="true">
+                        <div class="eob-preview-grid" id="eob-preview-grid"></div>
+                        <p class="eob-preview-note" id="eob-preview-note">Your seed so far. Every roll changes these words, and more appear as the meter fills. The last word appears once the seed is made.</p>
+                    </div>
                     <p class="eob-forge-hint" id="eob-forge-hint">
                         Collect enough entropy to enable the forge button.
                     </p>
@@ -9837,8 +9889,20 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <div id="eob-result-words" class="bip85-out-grid"></div>
                     </div>
 
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
-                        <button type="button" class="skb-btn" style="flex: 1; min-width: 120px; background: var(--skb-primary); color: black; font-weight: 600;" onclick="eob_copyResult()">Copy Seed Words</button>
+                    <!-- Save to the Seed Vault: straight from here, so the words never
+                         go through the clipboard. Only once they're written down:
+                         a seed kept only on this flash drive is lost with it. -->
+                    <div class="eob-sv" id="eob-sv" hidden>
+                        <div class="eob-sv-title">Save to the Seed Vault</div>
+                        <p class="eob-sv-note">Keep this seed in the Seed Vault on this flash drive, to switch to it from the Dashboard. Write the words down first: if the flash drive fails or is lost, a seed kept only here is gone.</p>
+                        <div id="eob-sv-form">
+                            <label class="eob-sv-label" for="eob-sv-name">Name</label>
+                            <input type="text" id="eob-sv-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. Savings 2027" oninput="eob_svUpdate()">
+                            <label class="eob-sv-check"><input type="checkbox" id="eob-sv-written" onchange="eob_svUpdate()"> I’ve written these words down.</label>
+                            <button type="button" class="skb-btn skb-btn--primary" id="eob-sv-save" disabled onclick="eob_saveToVault()">Save to the Seed Vault</button>
+                        </div>
+                        <p class="eob-sv-msg" id="eob-sv-msg" role="status"></p>
+                        <button type="button" class="skb-btn" id="eob-sv-switch" hidden onclick="eob_svSwitch()">Switch to It Now</button>
                     </div>
 
                     <details id="eob-result-tech">
@@ -9846,6 +9910,10 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.6rem 0 0.75rem; line-height: 1.5;">
                             These are the same secret as your words, in other forms, for checking by hand: for example, comparing the SHA-256 of your dice rolls in Verifiable Dice, or working out each word from its 11 bits. They are not a backup: write down the words.
                         </p>
+                        <div style="margin-bottom: 1rem;">
+                            <button type="button" class="skb-btn" onclick="eob_copyResult()">Copy Seed Words</button>
+                            <p style="font-size: 0.72rem; color: var(--skb-text-muted); margin: 0.35rem 0 0;">Copying puts the words on the clipboard, where other programs can read them. Reset Tool clears it.</p>
+                        </div>
                         <div style="margin-bottom: 1rem;">
                             <div id="eob-result-hex-label" style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Raw Hex</div>
                             <div id="eob-result-hex" style="padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.78rem; color: var(--skb-text); word-break: break-all; user-select: all;"></div>
@@ -10436,6 +10504,16 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         <button type="button" class="skb-btn" onclick="rlq_cancelSeed()">Cancel</button>
                     </div>
                 </div>
+
+                <!-- With the Master Seed: the Seed Vault's seeds too, or not; and the
+                     warning when the backup could spend from a saved multisig wallet. -->
+                <div id="rlq-seed-scope" class="rlq-seed-scope" style="display: none;">
+                    <div class="rlq-scope-title">With the Master Seed:</div>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-master" value="master" onchange="rlq_onSeedScope()"><span>Master seed only</span></label>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-all" value="all" onchange="rlq_onSeedScope()"><span>Master seed and the Seed Vault&rsquo;s seeds <span id="rlq-sv-count"></span></span></label>
+                    <p class="rlq-scope-note">SafeKeep checks your saved multisig wallets and warns if this backup could spend from one on its own. It can&rsquo;t check wallets you haven&rsquo;t saved in Output Descriptor &rarr; Saved Wallets, or keys used with a passphrase.</p>
+                </div>
+                <div id="rlq-spend-warning" class="psbt-alert error rlq-spend-warning" role="alert" style="display: none;"></div>
 
                 <!-- Encryption Password -->
                 <div class="skb-card" style="margin-bottom: 1rem;">
@@ -12641,6 +12719,11 @@ window.addEventListener('DOMContentLoaded', () => {
         printDetect: function () {
             return Promise.resolve({ ok: true, status: 'detected', printers: window._devNoPrinter ? [] : [{ name: 'Samsung M2070 Series (mock)', pcl: true }] });
         },
+        printPage: function (sheet) {
+            window._devLastSheet = JSON.parse(JSON.stringify(sheet));
+            _devAnnounce('Printed ' + sheet.pages.length + ' page(s) (mock)');
+            return new Promise(function (r) { setTimeout(function () { r({ ok: true, status: 'printed', printer: 'Samsung M2070 Series (mock)', pcl: true, pages: sheet.pages.length }); }, 300); });
+        },
         printSeedQR: function (opts) {
             window._devLastPrint = { rows: opts.modules.length, sizeMm: opts.sizeMm, fingerprint: opts.fingerprint, cutBox: !!opts.cutBox, boxMarginMm: opts.boxMarginMm };
             _devAnnounce('Printed ' + opts.sizeMm + ' mm (mock)');
@@ -13829,6 +13912,38 @@ function _dashv2BackupChanges(items) {
     var s = parts.join(', ');
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Something changed';
 }
+// "Not now" on "Changes since your last backup": pauses the reminder for the
+// changes already shown. It comes back by itself when something else changes
+// (the signature differs), after 7 days, or after a backup (the last backup's
+// date is part of the signature). Settings are left out of the signature:
+// saving the pause itself changes the settings file. Kept in the vault's
+// saved settings (safekeepBackupPause), so it survives a restart.
+var _BACKUP_PAUSE_KEY = 'safekeepBackupPause';
+var _BACKUP_PAUSE_MS = 7 * 86400000;
+function _dashv2PauseSig(items, lastBackup) {
+    var o = {};
+    Object.keys(items || {}).sort().forEach(function (k) { if (k !== 'settings') o[k] = items[k]; });
+    return String(lastBackup || '') + '|' + JSON.stringify(o);
+}
+function _dashv2PauseActive(sig) {
+    try {
+        var p = JSON.parse(localStorage.getItem(_BACKUP_PAUSE_KEY) || 'null');
+        if (!p || p.sig !== sig) return false;
+        var at = Date.parse(p.at);
+        return !isNaN(at) && Date.now() >= at && Date.now() - at < _BACKUP_PAUSE_MS;
+    } catch (_) { return false; }
+}
+function dashv2_pauseBackupReminder() {
+    var sig = window._dashv2BackupSig;
+    if (!sig) return;
+    try { localStorage.setItem(_BACKUP_PAUSE_KEY, JSON.stringify({ sig: sig, at: new Date().toISOString() })); } catch (_) {}
+    // Save to the vault now, not on the next settings sync (which waits for
+    // two quiet 2-second ticks): a restart right after "Not now" lost it.
+    try {
+        if (window.SafeKeepOS && typeof window.SafeKeepOS.saveDeviceSettings === 'function') window.SafeKeepOS.saveDeviceSettings(_rlqCollectAppSettings());
+    } catch (_) {}
+    dashv2_renderHealth();
+}
 async function dashv2_renderHealth() {
     var list = document.getElementById('dashv2-health-list');
     if (!list) return;
@@ -13865,8 +13980,15 @@ async function dashv2_renderHealth() {
         var detail = fmtDate(recDate) + (what ? ' · ' + what : '') +
             (onDrive ? ' · on the Transfer Drive' : ' · no longer on the Transfer Drive: make sure you kept a copy');
         if (changes && changes.tracked && changes.changed) {
-            html += _dashv2HealthItem('warn', 'Changes since your last backup',
-                _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + ', ' + detail, backupBtn);
+            var sig = _dashv2PauseSig(changes.items, rec.date);
+            window._dashv2BackupSig = sig;
+            html += _dashv2PauseActive(sig)
+                ? _dashv2HealthItem('ok', 'Changes since your last backup \u00b7 reminder paused',
+                    _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + '. The reminder comes back if something else changes, or in a week.', backupBtn)
+                : _dashv2HealthItem('warn', 'Changes since your last backup',
+                    _dashv2BackupChanges(changes.items) + ' · last backup ' + ago(days) + ', ' + detail,
+                    '<div class="dashv2-health-actions">' + backupBtn +
+                    '<button type="button" class="skb-btn dashv2-health-btn" onclick="dashv2_pauseBackupReminder()">Not now</button></div>');
         } else if (changes && changes.tracked) {
             html += days > 30
                 ? _dashv2HealthItem('warn', 'Last backup is ' + days + ' days old', 'No changes since · ' + detail, backupBtn)
@@ -19695,6 +19817,8 @@ function eob_clearAll() {
     eob_cleanup();
 
     // Wipe JS state
+    _eobPreviewWipe();
+    _eobPreviewDoneKey = null;
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
@@ -32154,6 +32278,7 @@ function _xorStartFlow() {
         schemeLine: 'All ' + n + ' shares are needed to recover your seed. On each paper, note which share it is and the fingerprint.',
         fingerprint: xor_state.targetBip32FP,
         print: (i) => xor_printShare(i),
+        usbPrint: (i) => xor_printShareUsb(i),
         drawQR: (canvas, i) => window.QRCode.toCanvas(canvas, xor_state.generatedShares[i], { width: 260, margin: 2, color: { dark: '#000000', light: '#ffffff' } }),
         scan: _xorScanShare,
         verifyAll: _xorVerifyTyped,
@@ -32299,6 +32424,36 @@ function _xorCheckShares(entropies, combined) {
  * fingerprint specifically (not SHA-256) so it is comparable against
  * every other wallet/signer the user might consult.
  */
+/* One XOR share, for a USB printer (usbp_*). */
+function xor_printShareUsb(index) {
+    var mnemonic = xor_state.generatedShares[index];
+    if (!mnemonic) return;
+    var n = xor_state.generatedShares.length, fp = xor_state.targetBip32FP || '--------';
+    var words = mnemonic.split(' ');
+    usbp_open({
+        name: 'XOR share ' + (index + 1) + ' of ' + n,
+        holds: 'one of your seed shares',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep XOR Share Backup', subtitle: 'Share ' + (index + 1) + ' of ' + n + ' - Seed XOR (BIP-39)',
+                                                   footer: 'SafeKeep XOR Share Backup  -  ' + new Date().toLocaleString() });
+            S.section('', function () {
+                S.text('ALL ' + n + ' SHARES REQUIRED FOR RECOVERY', { pt: 11, bold: true, center: true });
+                S.text('NO THRESHOLD RECOVERY - LOSING ANY ONE SHARE MEANS PERMANENT LOSS OF THE SEED', { pt: 7.5, bold: true, center: true });
+            });
+            S.section('Target master fingerprint', function () {
+                S.text(fp.toUpperCase(), { pt: 13, bold: true });
+                S.text('BIP-32 root fingerprint of the master mnemonic - confirm every share carries this same value before attempting recovery.', { pt: 7.5 });
+            });
+            S.section('Share ' + (index + 1) + ' seed words', function () { S.words(words); });
+            S.qr(mnemonic, { size: 45, caption: 'Share ' + (index + 1) + ' of ' + n + ' QR payload' });
+            S.section('Recovery', function () {
+                S.text('This paper is only one piece of the puzzle. Store each share in a separate, secure location. To recover the seed, ALL ' + n + ' shares must be combined via BIP-39 XOR - there is NO threshold recovery.', { pt: 7.5 });
+            });
+            return S.build();
+        }
+    });
+}
+
 async function xor_printShare(index) {
     var mnemonic = xor_state.generatedShares[index];
     if (!mnemonic) return;
@@ -32815,6 +32970,32 @@ function bip85_print() {
     } else {
         doPrint();
     }
+}
+
+/* The child seed sheet, for a USB printer (usbp_*). */
+function bip85_printUsb() {
+    var r = _bip85LastResult;
+    if (!r || !r.childMnemonic) { showStatus('Generate a child seed first.', 'error'); return; }
+    var words = r.childMnemonic.trim().split(/\s+/);
+    usbp_open({
+        name: 'BIP-85 child seed',
+        holds: 'your child seed words',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep Cold Storage Backup', subtitle: 'BIP-85 child seed',
+                                                   footer: 'SafeKeep Cold Storage Backup  -  ' + words.length + ' words  -  ' + new Date().toLocaleString() });
+            S.section('Parent identity', function () {
+                S.pairs([['Master fingerprint', r.parentFP || '--------'], ['Checksum word', r.checksum || '--------']]);
+                S.text('Derivation path: ' + (r.derivPath || '-') + ' - this child seed regenerates from the parent seed using this exact path.', { pt: 7.5 });
+            });
+            S.section('Child fingerprint', function () {
+                S.text(r.childFP || '--------', { pt: 12, bold: true });
+                S.text('Verify this fingerprint matches your wallet software after import.', { pt: 7.5 });
+            });
+            S.section('Child seed phrase', function () { S.words(words); });
+            S.qr(r.childMnemonic, { size: 45, caption: 'Child seed phrase QR' });
+            return S.build();
+        }
+    });
 }
 
 // ---- Tool 4: Output Descriptor (desc_*) — REBUILT with Multi-Sig ----
@@ -38322,6 +38503,158 @@ function _sqrpRender() {
 
 
 
+// ---- Print on a USB Printer: any sheet (usbp_*) ----
+// The same USB printing as SeedQR's (Print Watcher → safekeep-print.py), for
+// the sheets that hold seed words: BIP-85 child seeds, Seed XOR shares and
+// SLIP-39 shares. Every other sheet prints a PDF only. Each tool lays its
+// sheet out with window.UsbSheet (text, boxes and QR codes in millimetres);
+// the helper checks every piece and draws it in PCL. No print system, no
+// driver, never a network printer.
+//
+//   usbp_open({ name: 'Seed Management backup', build: () => sheet.build(),
+//               holds: 'your child seed words' })   // holds: '' if nothing secret
+var usbp_state = { sheet: null, page: 0, printers: null, busy: false, opts: null };
+
+function usbp_open(opts) {
+    usbp_close();
+    var sheet = null, err = '';
+    try { sheet = opts.build(); } catch (e) { err = e && e.message ? e.message : String(e); }
+    if (sheet && (!sheet.pages || !sheet.pages.length)) { sheet = null; err = 'There is nothing to print yet.'; }
+    if (!sheet) { showStatus('Couldn’t lay out the sheet for the printer: ' + err, 'error'); return; }
+    usbp_state = { sheet: sheet, page: 0, printers: null, busy: false, opts: opts };
+    var ov = document.createElement('div');
+    ov.id = 'usbp-overlay';
+    ov.className = 'sqrd-overlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', 'Print on a USB Printer');
+    ov.innerHTML =
+        '<div class="sqrd-bar">' +
+            '<span class="sqrd-bar-title" id="usbp-title"></span>' +
+            '<button type="button" class="skb-btn" onclick="usbp_close()">Done</button>' +
+        '</div>' +
+        '<div class="sqrp-view">' +
+            '<div><canvas id="usbp-page" class="sqrp-page"></canvas>' +
+                '<p class="sqrp-caption" id="usbp-caption"></p>' +
+                '<p class="sqrp-caption" id="usbp-nav" hidden><button type="button" class="skb-btn" onclick="usbp_turn(-1)">&larr; Previous page</button> ' +
+                    '<button type="button" class="skb-btn" onclick="usbp_turn(1)">Next page &rarr;</button></p></div>' +
+            '<div class="sqrp-side">' +
+                '<div class="sqrp-printer" id="usbp-printer"><span id="usbp-printer-text">Looking for a USB printer…</span><button type="button" class="skb-btn" onclick="usbp_check()">Check Again</button></div>' +
+                '<h4>Before you print</h4>' +
+                '<ul class="sqrp-safety">' +
+                    '<li>Use your own laser printer, connected by a USB cable. SafeKeep never prints over a network.</li>' +
+                    '<li>If the printer is also on Wi-Fi or a network, turn that off or unplug it first.</li>' +
+                    '<li>Stay with the printer and take the pages.</li>' +
+                    '<li>Afterwards, switch the printer off: it keeps the pages in its memory until then.</li>' +
+                '</ul>' +
+                '<p class="sqrp-caption">The printer uses its own Courier font, so the sheet looks plainer than the PDF, with the same information.</p>' +
+                '<p class="sqrp-vault-note" id="usbp-vault-note" hidden></p>' +
+                '<p style="margin: 1rem 0 0; display: flex; gap: 0.5rem; flex-wrap: wrap;"><button type="button" class="skb-btn skb-btn--primary" id="usbp-print" onclick="usbp_print()" disabled>Print</button></p>' +
+                '<p class="sqrp-msg" id="usbp-msg"></p>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', _usbpKey, true);
+    document.getElementById('usbp-title').textContent = 'Print on a USB Printer: ' + (opts.name || 'this sheet');
+    var note = _usbpVaultNotice(opts.holds);
+    var noteEl = document.getElementById('usbp-vault-note');
+    noteEl.textContent = note;
+    noteEl.hidden = !note;
+    _usbpRender();
+    usbp_check();
+}
+
+function _usbpKey(e) { if (e.key === 'Escape' && document.getElementById('usbp-overlay')) { e.preventDefault(); usbp_close(); } }
+
+function usbp_close() {
+    var ov = document.getElementById('usbp-overlay');
+    if (ov) {
+        ov.querySelectorAll('canvas').forEach(function (c) { c.width = 1; c.height = 1; });   // drop the drawn sheet
+        ov.remove();
+    }
+    document.removeEventListener('keydown', _usbpKey, true);
+    usbp_state = { sheet: null, page: 0, printers: null, busy: false, opts: null };   // the sheet may hold seed words
+}
+
+/* Same reasoning as SeedQR's note: the request passes through the download
+   folder, which is the encrypted vault except in a Temporary Session. */
+function _usbpVaultNotice(holds) {
+    if (!holds) return '';
+    if (typeof _isEphemeralBoot === 'function' && _isEphemeralBoot()) return '';
+    return 'This sheet holds ' + holds + '. To reach the printer, SafeKeep briefly saves it in the encrypted vault on this flash drive and deletes it within a second, but a trace can stay on the flash drive. To keep it off the flash drive entirely, print from a Temporary Session instead.';
+}
+
+function usbp_turn(d) {
+    var n = usbp_state.sheet ? usbp_state.sheet.pages.length : 0;
+    usbp_state.page = Math.max(0, Math.min(n - 1, usbp_state.page + d));
+    _usbpRender();
+}
+
+function _usbpPrinter(text, cls) {
+    var box = document.getElementById('usbp-printer');
+    if (!box) return;
+    box.className = 'sqrp-printer' + (cls ? ' ' + cls : '');
+    document.getElementById('usbp-printer-text').textContent = text;
+}
+
+function _usbpMsg(text, cls) {
+    var el = document.getElementById('usbp-msg');
+    if (!el) return;
+    el.className = 'sqrp-msg' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+}
+
+async function usbp_check() {
+    var os = window.SafeKeepOS;
+    usbp_state.printers = null;
+    if (_skvDemoActive()) { _usbpPrinter(SKV_DEMO_PRINT_MSG, 'warn'); _usbpRender(); return; }
+    _usbpPrinter('Looking for a USB printer…', '');
+    if (!os || typeof os.printDetect !== 'function' || typeof os.printPage !== 'function') { _usbpPrinter('Printing isn’t available here.', 'warn'); _usbpRender(); return; }
+    var res = null;
+    try { res = await os.printDetect(); } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
+    if (!document.getElementById('usbp-printer')) return;   // closed meanwhile
+    if (!res || !res.ok) { _usbpPrinter((res && res.error) || 'SafeKeep couldn’t look for printers.', 'warn'); _usbpRender(); return; }
+    var p = usbp_state.printers = res.printers || [];
+    if (!p.length) _usbpPrinter('No USB printer found. Connect it with a USB cable, switch it on, then press Check Again.', 'warn');
+    else if (p.length > 1) _usbpPrinter('More than one USB printer is connected. Unplug all but the one to use, then press Check Again.', 'warn');
+    else if (p[0].pcl === false) _usbpPrinter('✓ ' + p[0].name + '. It doesn’t say it speaks PCL, the printer language SafeKeep uses, but many printers do anyway. If the page comes out garbled, this printer can’t be used.', 'ok');
+    else _usbpPrinter('✓ ' + p[0].name + (p[0].pcl ? ', speaks PCL' : ''), 'ok');
+    _usbpRender();
+}
+
+async function usbp_print() {
+    var os = window.SafeKeepOS;
+    if (_skvDemoActive()) { _usbpPrinter(SKV_DEMO_PRINT_MSG, 'warn'); return; }
+    if (usbp_state.busy || !usbp_state.sheet || !os || typeof os.printPage !== 'function') return;
+    usbp_state.busy = true;
+    _usbpRender();
+    _usbpMsg('Sending the sheet to the printer…', '');
+    var res = null;
+    try { res = await os.printPage(usbp_state.sheet); } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
+    usbp_state.busy = false;
+    if (!document.getElementById('usbp-msg')) return;
+    if (res && res.ok) {
+        var n = res.pages || usbp_state.sheet.pages.length;
+        _usbpMsg('Sent ' + n + (n === 1 ? ' page' : ' pages') + ' to ' + res.printer + '. When the pages are out, check them, then switch the printer off to clear its memory.', 'ok');
+    } else {
+        _usbpMsg((res && res.error) || 'The sheet wasn’t printed.', 'err');
+    }
+    _usbpRender();
+}
+
+function _usbpRender() {
+    var st = usbp_state, cv = document.getElementById('usbp-page');
+    if (!st.sheet || !cv) return;
+    var n = st.sheet.pages.length;
+    window.UsbSheet.drawPage(cv, st.sheet.pages[st.page], 1.9);
+    document.getElementById('usbp-caption').textContent = 'Preview on US Letter' + (n > 1 ? ', page ' + (st.page + 1) + ' of ' + n : '') + '. It fits A4 too.';
+    document.getElementById('usbp-nav').hidden = n < 2;
+    var one = st.printers && st.printers.length === 1;
+    var btn = document.getElementById('usbp-print');
+    btn.disabled = st.busy || !one || _skvDemoActive();
+    btn.textContent = st.busy ? 'Printing…' : (n > 1 ? 'Print ' + n + ' pages' : 'Print');
+}
+
 // ---- Tool 6: The Forge — Unified Entropy Engine ----
 // ent_* functions removed. The advanced multi-source entropy engine (eob_*)
 // is now shared between onboarding and the dashboard Forge tool.
@@ -40106,6 +40439,7 @@ function rlq_onSelectAll() {
         _rlqSeedConfirmed = false;
         var modal = document.getElementById('rlq-seed-modal');
         if (modal) modal.style.display = 'none';
+        _rlqSeedScopeHide();
     }
     rlq_syncSelectAll();
 }
@@ -40195,6 +40529,7 @@ function rlq_onSeedClick(evt) {
         // Symmetric feedback: a transient banner confirmed inclusion when
         // the user typed "Yes"; emit the mirror message on deselection so
         // they get explicit acknowledgment that the change took effect.
+        _rlqSeedScopeHide();
         showStatus('Master Seed will not be included in backup.', 'info');
         return;
     }
@@ -40228,6 +40563,118 @@ function rlq_confirmSeed() {
     // and _rlqSeedConfirmed gates whether 'seed' enters the selections array.
     document.getElementById('rlq-seed-modal').style.display = 'none';
     showStatus('Seed export confirmed. The Master Seed will be included in the archive.', 'info');
+    _rlqSeedScopeShow();
+}
+
+// ---- A backup that holds enough keys to spend from a multisig wallet ----
+// The Master Seed item is the master seed plus the Seed Vault's seeds. If,
+// together, they are enough keys of a saved multisig wallet (by fingerprint),
+// one stolen backup and its password could spend from it. Offer "Master seed
+// only", and ask for a typed confirmation to go ahead anyway.
+var _rlqSv = [];                  // Seed Vault entries: [{ name, fingerprint }]
+var _rlqSpendConfirmed = false;
+var _RLQ_SPEND_PHRASE = 'this backup can spend';
+
+function _rlqIncludeSv() {
+    var all = document.getElementById('rlq-scope-all');
+    return _rlqSv.length ? !!(all && all.checked) : true;
+}
+
+/** Saved multisig wallets this backup could spend from: [{ name, have, need, n, held: [label] }]. */
+function _rlqSpendRisk(includeSv) {
+    var seeds = {};
+    try {
+        var m = window.SafeKeepOS && typeof window.SafeKeepOS.getFingerprint === 'function' ? window.SafeKeepOS.getFingerprint() : null;
+        if (m) seeds[String(m).toUpperCase()] = 'the master seed';
+    } catch (_) {}
+    if (includeSv) _rlqSv.forEach(function (e) {
+        var f = String(e.fingerprint || '').toUpperCase();
+        if (f && !seeds[f]) seeds[f] = 'Seed Vault: ' + e.name;
+    });
+    var out = [];
+    (typeof _savedWallets !== 'undefined' ? _savedWallets : []).forEach(function (w) {
+        var r = _savedWalletParse(w.descriptor);
+        if (!r.parsed || !r.parsed.isMulti) return;
+        var held = [];
+        r.parsed.keys.forEach(function (k) {
+            var f = String(k.fingerprint || '').toUpperCase();
+            if (f && seeds[f] && held.indexOf(f) < 0) held.push(f);
+        });
+        if (held.length >= r.parsed.msM) out.push({ name: w.name, have: held.length, need: r.parsed.msM, n: r.parsed.msN,
+            held: held.map(function (f) { return f + ', ' + seeds[f]; }) });
+    });
+    return out;
+}
+
+/** After the seed is confirmed: load the Seed Vault and saved wallets, pick the default, show the choice. */
+async function _rlqSeedScopeShow() {
+    _rlqSv = [];
+    try {
+        var os = window.SafeKeepOS;
+        if (os && typeof os.seedVaultAvailable === 'function' && os.seedVaultAvailable() && typeof os.loadSeedVault === 'function') {
+            _rlqSv = (await os.loadSeedVault() || []).map(function (e) { return { name: e.name, fingerprint: e.fingerprint }; });
+        }
+    } catch (_) { _rlqSv = []; }
+    try { if (typeof savedWallets_load === 'function') await savedWallets_load(); } catch (_) {}
+    _rlqSpendConfirmed = false;
+    var master = document.getElementById('rlq-scope-master'), all = document.getElementById('rlq-scope-all');
+    // Default: the Seed Vault goes along, unless that would let the backup spend.
+    var risky = _rlqSpendRisk(true).length > 0 && _rlqSpendRisk(false).length === 0;
+    if (master && all) { master.checked = risky; all.checked = !risky; }
+    rlq_renderSeedScope();
+}
+
+function rlq_renderSeedScope() {
+    var scope = document.getElementById('rlq-seed-scope'), warn = document.getElementById('rlq-spend-warning');
+    var chk = document.getElementById('rlq-chk-seed');
+    var on = !!(chk && chk.checked && _rlqSeedConfirmed);
+    if (scope) scope.style.display = on && _rlqSv.length ? 'block' : 'none';
+    var cnt = document.getElementById('rlq-sv-count');
+    if (cnt) cnt.textContent = '(' + _rlqSv.length + (_rlqSv.length === 1 ? ' seed)' : ' seeds)');
+    if (!warn) return;
+    var risk = on ? _rlqSpendRisk(_rlqIncludeSv()) : [];
+    if (!risk.length) { warn.style.display = 'none'; warn.innerHTML = ''; return; }
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var html = risk.map(function (r) {
+        return '<p><strong>&#9888; This backup could spend from &ldquo;' + esc(r.name) + '&rdquo; on its own.</strong> It would hold ' + r.have + ' of that wallet&rsquo;s ' + r.n +
+            ' keys (' + esc(r.held.join('; ')) + '), and ' + r.need + (r.need === 1 ? ' is' : ' are') + ' enough to spend. Anyone who gets this file and its password could take those coins. ' +
+            'Keep the keys of a multisig wallet in different places.</p>';
+    }).join('');
+    var masterOnlyHelps = _rlqIncludeSv() && _rlqSpendRisk(false).length === 0;
+    if (_rlqSpendConfirmed) {
+        html += '<p class="rlq-spend-ok">Confirmed: this backup will be able to spend on its own. Keep it, and its password, accordingly.</p>';
+    } else {
+        if (masterOnlyHelps) html += '<button type="button" class="skb-btn" onclick="rlq_backupMasterOnly()">Back up the master seed only</button>';
+        html += '<div class="rlq-spend-confirm"><label for="rlq-spend-input">To make it anyway, type &ldquo;' + _RLQ_SPEND_PHRASE + '&rdquo;:</label>' +
+            '<input type="text" id="rlq-spend-input" autocomplete="off" spellcheck="false">' +
+            '<button type="button" class="skb-btn" style="color: var(--skb-danger, #ff3c3c); border-color: var(--skb-danger, #ff3c3c);" onclick="rlq_spendConfirm()">Confirm</button></div>';
+    }
+    warn.innerHTML = html;
+    warn.style.display = 'block';
+}
+
+function rlq_onSeedScope() { _rlqSpendConfirmed = false; rlq_renderSeedScope(); }
+
+function rlq_backupMasterOnly() {
+    var master = document.getElementById('rlq-scope-master');
+    if (master) master.checked = true;
+    rlq_onSeedScope();
+    showStatus('The Seed Vault’s seeds will be left out of this backup.', 'info');
+}
+
+function rlq_spendConfirm() {
+    var input = document.getElementById('rlq-spend-input');
+    var v = input ? input.value.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+    if (v !== _RLQ_SPEND_PHRASE) { showStatus('Type “' + _RLQ_SPEND_PHRASE + '” to make this backup anyway.', 'error'); return; }
+    _rlqSpendConfirmed = true;
+    rlq_renderSeedScope();
+}
+
+function _rlqSeedScopeHide() {
+    _rlqSpendConfirmed = false;
+    var scope = document.getElementById('rlq-seed-scope'), warn = document.getElementById('rlq-spend-warning');
+    if (scope) scope.style.display = 'none';
+    if (warn) { warn.style.display = 'none'; warn.innerHTML = ''; }
 }
 
 /**
@@ -40462,7 +40909,8 @@ var _RLQ_APP_SETTINGS_KEYS = [
     'safekeepSeedQrSize',    // Draw my SeedQR light box: remembered Size in % ("104.3")
     'safekeepBrightness',    // Screen Brightness: software dimming % ("70"), set again at start
     'safekeepSeedQrPrint',   // SeedQR printing: { size, fingerprint, cutBox, boxMargin } last printed with
-    'safekeepPsbtWallet'     // PSBT Signer: the wallet the signed PSBT is scanned with ("sparrow", ...)
+    'safekeepPsbtWallet',    // PSBT Signer: the wallet the signed PSBT is scanned with ("sparrow", ...)
+    'safekeepBackupPause'    // Health: "Not now" on the backup-changes reminder: { sig, at }
 ];
 
 /**
@@ -40597,6 +41045,21 @@ async function rlq_export() {
         return;
     }
 
+    // The Seed Vault's seeds go with the Master Seed unless "Master seed
+    // only" is chosen; a backup that could spend from a saved multisig
+    // wallet needs the typed confirmation.
+    var seedVaultOpt = true;
+    if (selections.indexOf('seed') !== -1) {
+        seedVaultOpt = _rlqIncludeSv();
+        if (_rlqSpendRisk(seedVaultOpt).length && !_rlqSpendConfirmed) {
+            rlq_renderSeedScope();
+            showStatus('This backup could spend from a multisig wallet on its own. Back up the master seed only, or type the confirmation.', 'error');
+            var w = document.getElementById('rlq-spend-warning');
+            if (w) try { w.scrollIntoView({ block: 'center' }); } catch (_) {}
+            return;
+        }
+    }
+
     var password = document.getElementById('rlq-backup-password').value;
     if (!password) {
         showStatus('An encryption password is required.', 'error');
@@ -40650,7 +41113,7 @@ async function rlq_export() {
             payload.notes = await _rlqCollectNotes();
         }
 
-        var result = await os.createReliquary(selections, password, payload);
+        var result = await os.createReliquary(selections, password, payload, { seedVault: seedVaultOpt });
 
         var resultDiv = document.getElementById('rlq-export-result');
         if (result.created) {
@@ -41252,6 +41715,7 @@ function rlq_init() {
         seedChk.removeAttribute('disabled');
     }
     _rlqSeedConfirmed = false;
+    _rlqSeedScopeHide();
     // Seed not kept on this flash drive: there is no seed file to back up.
     var _rlqSeedKept = _seedKept() || (typeof _isEphemeralBoot === 'function' && _isEphemeralBoot());
     var _rlqSeedItem = document.getElementById('rlq-item-seed');
@@ -46788,6 +47252,13 @@ var _eobWordBoxes = null;     // word boxes for the drawn words (ShareFlow.creat
 var _eobCamPrevLsbs = null;   // previous camera frame's noise bits, to credit only changing frames
 var _eobDeckCards = [];       // cards drawn from the current deck, in order ("AS", "TH", ...)
 var _eobCardRank = null;      // rank typed, waiting for its suit
+// The seed-so-far preview (shared/entropy-preview.js). Mixed mode takes the
+// device's random draw once, when collecting starts, and the seed is made with
+// that same draw, so the preview shows the words you get. Wiped with the pool.
+var _eobPreviewDevice = null;
+var _eobPreviewTimer = null;
+var _eobPreviewSeq = 0;
+var _eobPreviewDoneKey = null; // the input a seed was just made from: no preview until it changes
 
 // Entropy credits live in shared/entropy-sources.js; the fallback mirrors it
 // for preview mode, where the module bundle isn't loaded.
@@ -46821,6 +47292,8 @@ function eob_init(context) {
     eob_context = context || 'forge';
 
     // Reset pool state
+    _eobPreviewWipe();
+    _eobPreviewDoneKey = null;
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
@@ -47122,7 +47595,85 @@ function _eobRenderMouse() {
     if (full) full.hidden = _eobMouseBits < cap;
 }
 
+// ---- The seed so far (shown under the meter) ----
+// Redrawn at most ten times a second: the mouse adds entropy very often.
+function eob_updatePreview() {
+    if (_eobPreviewTimer) return;
+    _eobPreviewTimer = setTimeout(function () { _eobPreviewTimer = null; _eobRenderPreview(); }, 100);
+}
+
+function _eobPreviewKey() {
+    return (_eobVerifiable ? 'v' : 'm') + ':' + _targetEntropyBits + ':' + _eobDiceRolls.join('') + ':' + _activeEntropyPool.length + ':' + _activeEntropyPool.slice(-24);
+}
+
+function _eobPreviewWipe() {
+    if (_eobPreviewDevice) _eobPreviewDevice.fill(0);
+    _eobPreviewDevice = null;
+    _eobPreviewSeq++;
+    var grid = document.getElementById('eob-preview-grid');
+    if (grid) grid.textContent = '';
+    var box = document.getElementById('eob-preview');
+    if (box) box.hidden = true;
+}
+
+async function _eobRenderPreview() {
+    var box = document.getElementById('eob-preview');
+    var grid = document.getElementById('eob-preview-grid');
+    var EP = window.EntropyPreview, bip39 = window.BtcMath && window.BtcMath.bip39, wl = window.BtcMath && window.BtcMath.wordlist;
+    if (!box || !grid) return;
+    var words = _targetEntropyBits === 128 ? 12 : 24;
+    var off = _eobWordsMode || !EP || !bip39 || !wl || _eobPreviewDoneKey === _eobPreviewKey()
+        || (_eobVerifiable ? !_eobDiceRolls.length : !_activeEntropyPool)
+        || (_eobVerifiable && _eobDiceRolls.length > _eobRollsNeeded());
+    if (off) { box.hidden = true; grid.textContent = ''; return; }
+    var pct = _eobVerifiable ? (_eobDiceRolls.length / _eobRollsNeeded()) * 100 : (_eobCountedBits() / _targetEntropyBits) * 100;
+    var seq = ++_eobPreviewSeq;
+    var res;
+    try {
+        var opts;
+        if (_eobVerifiable) {
+            opts = { mode: 'verifiable', rolls: _eobDiceRolls, words: words };
+        } else {
+            if (_activeEntropyPool && !_eobPreviewDevice) {
+                var draw = await window.SKEntropyMix.drawCheckedRandom(32);
+                if (seq !== _eobPreviewSeq || _eobPreviewDevice) draw.fill(0);
+                else _eobPreviewDevice = draw;
+            }
+            opts = { mode: 'mixed', pool: _activeEntropyPool, device: _eobPreviewDevice, words: words };
+        }
+        res = await EP.previewWords(opts, pct, function (e) { return bip39.entropyToMnemonic(e, wl); });
+    } catch (_) {
+        // No preview if the generator fails its check; Generate reports that itself.
+        if (seq === _eobPreviewSeq) { box.hidden = true; grid.textContent = ''; }
+        return;
+    }
+    if (seq !== _eobPreviewSeq) return;   // a newer redraw is on its way
+    if (grid.children.length !== words) {
+        grid.textContent = '';
+        for (var i = 0; i < words; i++) {
+            var cell = document.createElement('div');
+            cell.className = 'eob-preview-word is-hidden';
+            cell.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="w"></span>';
+            grid.appendChild(cell);
+        }
+    }
+    for (var j = 0; j < words; j++) {
+        var c = grid.children[j], w = res.words[j];
+        var text = w || '\u2022\u2022\u2022\u2022';
+        var el = c.querySelector('.w');
+        if (el.textContent !== text) {
+            el.textContent = text;
+            c.classList.remove('is-new');
+            if (w) { void c.offsetWidth; c.classList.add('is-new'); }
+        }
+        c.classList.toggle('is-hidden', !w);
+    }
+    res.words.fill(null);
+    box.hidden = false;
+}
+
 function eob_updateMeter() {
+    eob_updatePreview();
     if (_eobWordsMode) { _eobUpdateWordsMeter(); return; }
     _eobRenderMouse();
     var needed = _eobRollsNeeded();
@@ -47630,6 +48181,7 @@ async function _eobFinalizeEntropy(entropy) {
         _eobBadge.style.display = (_eobEntropyMode === 'hardened') ? 'flex' : 'none';
     }
 
+    _eobSvReset();
     document.getElementById('eob-forge-result').style.display = 'block';
     showStatus('Seed generated! Review your results below.', 'success');
     return true;
@@ -47723,7 +48275,9 @@ async function eob_forgeSeed() {
             // Verifiable dice: SHA-256 of the rolls and nothing else, so the
             // same rolls give the same words on SeedSigner and COLDCARD.
             var diceEntropy = await window.EntropySources.diceRollsToEntropy(_eobDiceRolls, _targetEntropyBits === 128 ? 12 : 24);
+            var diceKey = _eobPreviewKey();
             var diceCommitted = await _eobFinalizeEntropy(diceEntropy);
+            if (diceCommitted) { _eobPreviewWipe(); _eobPreviewDoneKey = diceKey; }
             if (!diceCommitted) {
                 if (forgeBtn) { forgeBtn.disabled = false; forgeBtn.textContent = 'Generate Master Seed'; }
                 return;
@@ -47755,7 +48309,8 @@ async function eob_forgeSeed() {
         poolBytes.fill(0);
 
         var entropyLength = _targetEntropyBits === 128 ? 16 : 32;
-        var entropy = await Mix.mixWithDeviceRandom(hashArray, entropyLength);
+        // The same device draw the preview used, so the seed is the words shown.
+        var entropy = await Mix.mixWithDeviceRandom(hashArray, entropyLength, _eobPreviewDevice ? { deviceBytes: _eobPreviewDevice } : undefined);
         hashArray.fill(0);
 
         // Hand the mixed entropy to the shared finalize path — the
@@ -47763,7 +48318,9 @@ async function eob_forgeSeed() {
         // so both produce the seed phrase + routing identically. See
         // _eobFinalizeEntropy for the mnemonic derivation, context routing,
         // and result display.
+        var previewKey = _eobPreviewKey();
         var committed = await _eobFinalizeEntropy(entropy);
+        if (committed) { _eobPreviewWipe(); _eobPreviewDoneKey = previewKey; }
         if (!committed) {
             // Onboarding disk-write verification failed — re-enable the
             // forge button so the user can retry.
@@ -47793,6 +48350,7 @@ async function eob_forgeSeed() {
 // Empty the Mixed-mode pool and its counters after a seed is made from it,
 // leaving the result and the chosen mode and word count alone.
 function _eobResetCollection() {
+    _eobPreviewWipe();
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
@@ -47828,6 +48386,64 @@ function eob_copyResult() {
     }).catch(function() {
         showStatus('Copy failed — please select and copy manually.', 'error');
     });
+}
+
+// --- Save to the Seed Vault (dashboard mode only) ---
+var _eobSvName = '';    // the name of the seed just saved to the Seed Vault
+
+function _eobSvReset() {
+    _eobSvName = '';
+    var box = document.getElementById('eob-sv');
+    if (!box) return;
+    box.hidden = !(eob_context === 'forge' && typeof _svAvailable === 'function' && _svAvailable());
+    document.getElementById('eob-sv-form').hidden = false;
+    document.getElementById('eob-sv-name').value = '';
+    document.getElementById('eob-sv-written').checked = false;
+    document.getElementById('eob-sv-switch').hidden = true;
+    _eobSvMsg('', '');
+    eob_svUpdate();
+}
+
+function _eobSvMsg(text, kind) {
+    var m = document.getElementById('eob-sv-msg');
+    if (!m) return;
+    m.textContent = text;
+    m.className = 'eob-sv-msg' + (kind ? ' is-' + kind : '');
+}
+
+function eob_svUpdate() {
+    var btn = document.getElementById('eob-sv-save');
+    if (!btn) return;
+    var name = (document.getElementById('eob-sv-name').value || '').trim();
+    btn.disabled = !_eobForgedMnemonic || !name || !document.getElementById('eob-sv-written').checked;
+}
+
+async function eob_saveToVault() {
+    var name = (document.getElementById('eob-sv-name').value || '').trim();
+    if (!_eobForgedMnemonic || !name || !document.getElementById('eob-sv-written').checked) return;
+    if (!_svAvailable()) { _eobSvMsg('The Seed Vault isn’t available here.', 'bad'); return; }
+    var btn = document.getElementById('eob-sv-save');
+    btn.disabled = true;
+    var r;
+    try {
+        await _svLoad();
+        r = await _svAddSeed(name, _eobForgedMnemonic);
+    } catch (e) { r = { error: 'The Seed Vault wasn’t saved: ' + (e && e.message ? e.message : e) }; }
+    if (r.error) { _eobSvMsg(r.error, 'bad'); eob_svUpdate(); return; }
+    _eobSvName = name;
+    document.getElementById('eob-sv-form').hidden = true;
+    _eobSvMsg(name + ' (' + r.fp + ') is now in the Seed Vault. Switch to it from the Dashboard, or now:', 'ok');
+    document.getElementById('eob-sv-switch').hidden = false;
+}
+
+// Switch to the seed just saved; the Entropy Generator is cleared, as the
+// seed now lives in the Seed Vault.
+function eob_svSwitch() {
+    var name = _eobSvName;
+    var i = _svList.findIndex(function (e) { return e.name === name; });
+    if (!name || i < 0) { _eobSvMsg('That seed isn’t in the Seed Vault any more.', 'bad'); return; }
+    eob_clearAll();
+    sv_use(i);
 }
 
 // --- Context-aware cancel/back ---
@@ -49267,6 +49883,27 @@ function sv_stopScan() {
     var sc = document.getElementById('sv-scan'); if (sc) sc.hidden = true;
 }
 
+/* Add a seed to the Seed Vault: the Seed Vault's own Add form and the Entropy
+   Generator's "Save to the Seed Vault" both come here. Returns { ok, fp, index }
+   or { error } (the Seed Vault list must be loaded: _svLoad). */
+async function _svAddSeed(name, mnemonic) {
+    var bad = _svNameOk(name, -1);
+    if (bad) return { error: bad };
+    mnemonic = String(mnemonic || '').normalize('NFKD').toLowerCase().trim().split(/\s+/).join(' ');
+    var btc = window.BtcMath;
+    if (!mnemonic || !btc || !btc.bip39.validateMnemonic(mnemonic, btc.wordlist)) return { error: 'Those words aren’t a valid seed: check them against your backup.' };
+    if (_svList.some(function (e) { return e.mnemonic === mnemonic; })) return { error: 'This seed is already in the Seed Vault.' };
+    var sess = window.SeedSession && window.SeedSession.get();
+    if (sess && sess.mnemonic === mnemonic && !sv_activeName() && !_vaultVolatile) return { error: 'That’s your master seed: it’s already kept in this vault.' };
+    var fp = await _recoveryFingerprint(mnemonic);
+    var list = _svList.concat([{ name: name, mnemonic: mnemonic, fingerprint: fp, added: new Date().toISOString().slice(0, 10) }]);
+    var res = await window.SafeKeepOS.saveSeedVault(list);
+    if (!res || !res.saved) return { error: (res && res.error) || 'The Seed Vault wasn’t saved.' };
+    _svList = list;
+    sv_refreshSwitcher();
+    return { ok: true, fp: fp, index: list.length - 1 };
+}
+
 async function sv_saveAdd() {
     var name = (document.getElementById('sv-add-name').value || '').trim();
     var bad = _svNameOk(name, -1);
@@ -49280,19 +49917,14 @@ async function sv_saveAdd() {
         if (!words.length || words.some(function (w) { return !w; })) { _svStatus('Fill in every word.', 'bad'); return; }
         mnemonic = words.join(' ');
     }
-    mnemonic = mnemonic.normalize('NFKD').toLowerCase().trim().split(/\s+/).join(' ');
-    var btc = window.BtcMath;
-    if (!mnemonic || !btc || !btc.bip39.validateMnemonic(mnemonic, btc.wordlist)) { _svStatus('Those words aren’t a valid seed: check them against your backup.', 'bad'); return; }
-    if (_svList.some(function (e) { return e.mnemonic === mnemonic; })) { _svStatus('This seed is already in the Seed Vault.', 'bad'); return; }
-    var sess2 = window.SeedSession && window.SeedSession.get();
-    if (sess2 && sess2.mnemonic === mnemonic && !sv_activeName() && !_vaultVolatile) { _svStatus('That’s your master seed: it’s already kept in this vault.', 'bad'); return; }
-    var fp = await _recoveryFingerprint(mnemonic);
     var btn = document.getElementById('sv-add-save');
     btn.disabled = true;
-    var list = _svList.concat([{ name: name, mnemonic: mnemonic, fingerprint: fp, added: new Date().toISOString().slice(0, 10) }]);
-    var ok = await _svSave(list, name + ' (' + fp + ') is now in the Seed Vault. Switch to it from the Dashboard.');
+    var r = await _svAddSeed(name, mnemonic);
     btn.disabled = false;
-    if (ok) { sv_closeAdd(); sv_render(); }
+    if (r.error) { _svStatus(r.error, 'bad'); return; }
+    _svStatus(name + ' (' + r.fp + ') is now in the Seed Vault. Switch to it from the Dashboard.', 'ok');
+    sv_closeAdd();
+    sv_render();
 }
 
 /* ---- Switching (Dashboard → Seed Vault button) ---- */
@@ -49617,6 +50249,37 @@ function s39_validatePassphrase(pp) {
  *   - Master Seed Fingerprint
  * No word of the master seed: one share must not reveal any of it.
  */
+/* One SLIP-39 share, for a USB printer (usbp_*). */
+function s39_printShareUsb(index) {
+    var mnemonic = s39_state.generatedShares[index];
+    if (!mnemonic) { showStatus('Share data not found.', 'error'); return; }
+    var m = s39_state.threshold, n = s39_state.totalShares;
+    var words = mnemonic.trim().split(/\s+/);
+    var session = window.SeedSession ? window.SeedSession.get() : null;
+    var fp = (session && session.fingerprint) || window.SafeKeepOS?.getFingerprint() || '--------';
+    usbp_open({
+        name: 'SLIP-39 share ' + (index + 1) + ' of ' + n,
+        holds: 'one of your seed shares',
+        build: function () {
+            var S = window.UsbSheet.createSheet({ title: 'SafeKeep SLIP-39 Share Backup', subtitle: 'Share ' + (index + 1) + ' of ' + n + ' - Shamir Backup (SLIP-39)',
+                                                   footer: 'SafeKeep SLIP-39 Share Backup  -  ' + new Date().toLocaleString() });
+            S.section('', function () {
+                S.text('ANY ' + m + ' OF ' + n + ' SHARES REQUIRED FOR RECOVERY', { pt: 11, bold: true, center: true });
+                S.text('EACH SHARE ALONE REVEALS NOTHING - STORE EACH IN A SEPARATE SECURE LOCATION', { pt: 7.5, bold: true, center: true });
+            });
+            S.section('Master identity', function () { S.pairs([['Master fingerprint', fp], ['Threshold', m + ' of ' + n]]); });
+            S.section('Share ' + (index + 1) + ' words (' + words.length + ')', function () { S.words(words); });
+            S.qr(mnemonic, { size: 50, caption: 'Share ' + (index + 1) + ' of ' + n + ' QR payload' });
+            S.section('Recovery', function () {
+                S.text('This is one piece of a Shamir secret-sharing split. Any ' + m + ' of the ' + n + ' total shares reconstruct your BIP-39 master seed. The fingerprint identifies which master these shares belong to.', { pt: 7.5 });
+                S.text('How to recover: use SafeKeepVault\'s Shamir Recovery tool, which rebuilds your original seed words. Do NOT restore these shares directly on a Trezor or other SLIP-39 wallet - that opens a different, empty wallet (your funds are not lost).', { pt: 7.5, bold: true });
+                S.text('Without SafeKeepVault: any SLIP-39 tool that outputs the raw "master secret" will work - that secret IS your BIP-39 entropy; convert it to words with any offline BIP-39 tool and confirm the fingerprint above.', { pt: 7.5 });
+            });
+            return S.build();
+        }
+    });
+}
+
 async function s39_printShare(index) {
     var mnemonic = s39_state.generatedShares[index];
     if (!mnemonic) { showStatus('Share data not found.', 'error'); return; }
@@ -49911,6 +50574,7 @@ function _s39StartFlow() {
         schemeLine: 'Any ' + m + ' of these ' + n + ' shares recover your seed' + (s39_state.hasPassphrase ? ', with the share passphrase' : '') + '. On each paper, note which share it is and the fingerprint.',
         fingerprint: s39_state.fingerprint,
         print: function(i) { s39_printShare(i); },
+        usbPrint: function(i) { s39_printShareUsb(i); },
         drawQR: function(canvas, i) {
             // Upper case fits QR alphanumeric mode (a smaller code).
             window.QRCode.toCanvas(canvas, s39_state.generatedShares[i].toUpperCase(), { width: 260, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
@@ -51255,6 +51919,7 @@ function tfa_renderTable() {
     .dashv2-health { padding: 1.1rem 1.1rem 0.4rem; }
     .dashv2-health-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.65rem 0; border-top: 1px solid var(--skb-border); }
     .dashv2-health-item:first-child { border-top: 0; }
+    .dashv2-health-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
     .dashv2-health-item b { display: block; font-size: 0.875rem; color: var(--skb-text); }
     .dashv2-health-item span { display: block; color: var(--skb-text-muted); font-size: 0.8rem; }
     .dashv2-dot { width: 10px; height: 10px; border-radius: 50%; }

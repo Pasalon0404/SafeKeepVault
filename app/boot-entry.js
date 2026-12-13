@@ -145,12 +145,18 @@ import './shared/dice-fairness.js';
 // entropy credits, Verifiable dice (SeedSigner/COLDCARD method) and camera
 // noise-bit sampling.
 import './shared/entropy-sources.js';
+// entropy-preview.js exposes window.EntropyPreview: the seed words so far,
+// shown a share at a time as the Entropy Generator's meter fills.
+import './shared/entropy-preview.js';
 // coldcard-backup.js exposes window.ColdcardBackup: reads a COLDCARD
 // backup.7z (welcome screen → I already have a backup → COLDCARD backup).
 import './shared/coldcard-backup.js';
 // qr-draw.js exposes window.QrDraw: the SeedQR tool's Draw my SeedQR
 // (light box at the template's real size, square by square).
 import './shared/qr-draw.js';
+// usb-sheet.js exposes window.UsbSheet: lays out a printed sheet (text, boxes,
+// QR codes in millimetres) for Print on a USB Printer, and draws its preview.
+import './shared/usb-sheet.js';
 // Documents in the vault (DOCUMENTS_DESIGN.md): the sealed viewer, and
 // pdf.js as text for it. pdf.js never runs in the app's own page: the
 // viewer hands its code to an opaque-origin sandboxed frame.
