@@ -142,7 +142,7 @@ export function mountShareFlow(container, opts) {
         const tools = el('div', 'sf-tools');
         let qrWrap = null;
         if (opts.print) tools.appendChild(button('Print', '', () => opts.print(k)));
-        if (opts.usbPrint) tools.appendChild(button('Print on a USB Printer', '', () => opts.usbPrint(k)));
+        if (opts.usbPrint) tools.appendChild(button('\u{1F5A8} Print on a USB Printer', '', () => opts.usbPrint(k)));
         if (opts.drawQR) {
             const qrBtn = button('Show QR', '', () => {
                 if (!qrWrap) {

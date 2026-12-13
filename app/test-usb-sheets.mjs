@@ -124,7 +124,7 @@ console.log('\n2. Seed XOR share');
     const btn = await page.evaluate((s) => {
         const host = document.createElement('div'); document.body.appendChild(host);
         const f = window.ShareFlow.mount(host, { idPrefix: 'tst', shares: [s.split(' '), s.split(' ')], wordlist: window.ShareFlow.wordlists.bip39, shareName: 'XOR share', fingerprint: 'x', print: () => {}, usbPrint: () => {}, onFinish() {}, onCancel() {} });
-        const has = [...host.querySelectorAll('button')].some((b) => b.textContent === 'Print on a USB Printer');
+        const has = [...host.querySelectorAll('button')].some((b) => b.textContent === '\u{1F5A8} Print on a USB Printer');
         f.destroy(); host.remove(); return has;
     }, SEED);
     ck('…the shares screen has a "Print on a USB Printer" button for each share', btn);
