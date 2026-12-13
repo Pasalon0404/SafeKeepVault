@@ -109,7 +109,7 @@ function renderNet(el, win) {
     const tag = '<span class="skv-net-tag">' + (demoKind(win) === 'file' ? 'DEMO FILE' : 'ONLINE DEMO') + '</span>';
     el.className = online ? 'is-online' : 'is-offline';
     el.innerHTML = online
-        ? tag + 'This computer is online, so don’t use real funds. Turn Wi-Fi off: this page keeps working offline.'
+        ? tag + 'This computer is online, so don’t use real funds. Turn off Wi-Fi and unplug any network cable: this page keeps working offline.'
         : tag + 'Offline';
 }
 
@@ -157,9 +157,9 @@ export function installWarningGate(win = window) {
               'This page runs in your browser, on a computer that may be online, so <strong>don’t use it for real funds</strong>. ' +
               'Anything you type here is your responsibility.</p>' +
               '<p>For anything beyond a quick look, <a href="' + DEMO_FILE_URL + '" target="_blank" rel="noopener">download the demo file</a> instead: ' +
-              'you check it once, it runs from your own computer, and it works with Wi-Fi off from the start. ' +
+              'you check it once, it runs from your own computer, and it works offline from the start. ' +
               'This page is fetched fresh on every visit, so it can’t be checked.</p>') +
-        '<p class="skv-gate-wifi"><strong>Turn Wi-Fi off now.</strong> This page keeps working offline, and the banner at the bottom shows whether you’re online.</p>' +
+        '<p class="skv-gate-wifi"><strong>Take this computer offline now:</strong> turn off Wi-Fi and unplug any network cable. This page keeps working offline, and the banner at the bottom shows whether you’re online.</p>' +
         '<p>Nothing is kept: closing this tab erases everything. To continue later, make an Encrypted Backup (it’s downloaded) and restore it next time.</p>' +
         '<label><input type="checkbox" id="skv-gate-ok"> I understand this is not the offline vault and I won’t use it for real funds.</label>' +
         '<button type="button" id="skv-gate-continue" disabled>Continue</button>' +

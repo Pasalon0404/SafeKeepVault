@@ -109,7 +109,7 @@ check('no network, file://, demo mode on with the \'file\' marker', !r.online &&
 check('storage is in memory', r.mem);
 let g = await page.evaluate(() => document.getElementById('skv-demo-gate').textContent.replace(/\s+/g, ' '));
 check('the warning: the demo file, running from this computer, not from a USB flash drive', /demo file/.test(g) && /running from this computer, not from a USB flash drive/.test(g), g);
-check('…same advice: turn Wi-Fi off, don\'t use it for real funds; the box to check', /Wi-Fi off/.test(g) && /real funds/.test(g) && /I understand this is not the offline vault and I won’t use it for real funds\./.test(g), g);
+check('…same advice: take the computer offline (Wi-Fi and any network cable), don\'t use it for real funds; the box to check', /Take this computer offline now: turn off Wi-Fi and unplug any network cable\./.test(g) && /real funds/.test(g) && /I understand this is not the offline vault and I won’t use it for real funds\./.test(g), g);
 check('…and it doesn\'t send you to download the demo file (you have it)', !/download the demo file instead/i.test(g), g);
 g = await page.evaluate(() => { const b = document.getElementById('skv-demo-net'); return { cls: b.className, text: b.textContent }; });
 check('the banner: green "Offline", labeled DEMO FILE', g.cls === 'is-offline' && /Offline/.test(g.text) && /DEMO FILE/.test(g.text), JSON.stringify(g));

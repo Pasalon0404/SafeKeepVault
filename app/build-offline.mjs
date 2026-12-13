@@ -314,7 +314,7 @@ function finishDemoFile(bootHtmlPath) {
     }
     const inject =
         '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + DEMO_CSP + '">\n' +
-        '    <meta name="description" content="SafeKeepVault demo file. The full app, running from this computer: turn Wi-Fi off, and don\u2019t use it for real bitcoin. Nothing is kept after the tab closes.">\n' +
+        '    <meta name="description" content="SafeKeepVault demo file. The full app, running from this computer: take it offline, and don\u2019t use it for real bitcoin. Nothing is kept after the tab closes.">\n' +
         "    <script>window.SKV_DEMO = 'file';" + DEMO_STORAGE_SHIM + '</script>';
     const out = html.replace(HEAD_RE, inject);
     let release = '0.0';
