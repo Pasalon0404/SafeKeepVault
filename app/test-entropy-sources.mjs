@@ -209,7 +209,9 @@ console.log('\n7. boot.html wiring');
     ck('forge gate uses _eobCanForge', forge.includes('if (!_eobCanForge()) return;'));
     ck('verifiable forge uses diceRollsToEntropy', verifiableBranch.includes('diceRollsToEntropy(_eobDiceRolls'));
     ck('verifiable forge skips the CSPRNG mix', !verifiableBranch.includes('getRandomValues') && !verifiableBranch.includes('^'));
-    ck('mixed forge hashes the pool with a checked device draw', forge.includes('Mix.mixWithDeviceRandom(hashArray, entropyLength)'));
+    ck('mixed forge hashes the pool with a checked device draw (the one the preview used, else a fresh one)',
+        forge.includes('Mix.mixWithDeviceRandom(hashArray, entropyLength, _eobPreviewDevice ? { deviceBytes: _eobPreviewDevice } : undefined)')
+        && html.includes('await window.SKEntropyMix.drawCheckedRandom(32)'));
     ck('mixed forge no longer XORs', !forge.includes('^ sysEntropy') && !forge.includes('getRandomValues'));
     ck('mixed forge empties the pool afterwards', forge.includes('_eobResetCollection();'));
     const resetFn = fn('function _eobResetCollection');

@@ -145,6 +145,9 @@ import './shared/dice-fairness.js';
 // entropy credits, Verifiable dice (SeedSigner/COLDCARD method) and camera
 // noise-bit sampling.
 import './shared/entropy-sources.js';
+// entropy-preview.js exposes window.EntropyPreview: the seed words so far,
+// shown a share at a time as the Entropy Generator's meter fills.
+import './shared/entropy-preview.js';
 // coldcard-backup.js exposes window.ColdcardBackup: reads a COLDCARD
 // backup.7z (welcome screen → I already have a backup → COLDCARD backup).
 import './shared/coldcard-backup.js';

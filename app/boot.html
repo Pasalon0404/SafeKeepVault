@@ -5121,6 +5121,21 @@
       overflow: hidden;
       border: 2px solid var(--skb-border);
     }
+    /* The seed so far, under the meter (eob_updatePreview). */
+    .eob-preview { margin-top: 0.5rem; user-select: none; -webkit-user-select: none; }
+    .eob-preview-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.2rem 0.35rem; }
+    .eob-preview-word {
+      display: flex; gap: 0.3rem; align-items: baseline; min-width: 0;
+      font-family: var(--skb-mono); font-size: 0.75rem; line-height: 1.5;
+      padding: 0 0.3rem; border: 1px solid var(--skb-border); background: var(--skb-bg-input);
+      color: var(--skb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .eob-preview-word .n { color: var(--skb-text-dim, var(--skb-text-muted)); font-size: 0.65rem; min-width: 1.3em; text-align: right; }
+    .eob-preview-word.is-hidden .w { color: var(--skb-text-dim, var(--skb-text-muted)); letter-spacing: 0.1em; }
+    .eob-preview-word.is-new { animation: eobPreviewFlash 0.35s ease-out; }
+    @keyframes eobPreviewFlash { from { background: rgba(247, 147, 26, 0.35); } to { background: var(--skb-bg-input); } }
+    @media (prefers-reduced-motion: reduce) { .eob-preview-word.is-new { animation: none; } }
+    .eob-preview-note { font-size: 0.7rem; color: var(--skb-text-muted); margin: 0.3rem 0 0; }
     .eob-meter-fill {
       height: 100%;
       width: 0%;
@@ -9697,6 +9712,13 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                     </div>
                     <div class="eob-meter-track">
                         <div class="eob-meter-fill" id="eob-meter-fill"></div>
+                    </div>
+                    <!-- The seed so far: a share of its words as the meter fills,
+                         all changing with every addition. Never the last word
+                         (shared/entropy-preview.js). -->
+                    <div class="eob-preview" id="eob-preview" hidden aria-hidden="true">
+                        <div class="eob-preview-grid" id="eob-preview-grid"></div>
+                        <p class="eob-preview-note" id="eob-preview-note">Your seed so far. Every roll changes these words, and more appear as the meter fills. The last word appears once the seed is made.</p>
                     </div>
                     <p class="eob-forge-hint" id="eob-forge-hint">
                         Collect enough entropy to enable the forge button.
@@ -47200,6 +47222,13 @@ var _eobWordBoxes = null;     // word boxes for the drawn words (ShareFlow.creat
 var _eobCamPrevLsbs = null;   // previous camera frame's noise bits, to credit only changing frames
 var _eobDeckCards = [];       // cards drawn from the current deck, in order ("AS", "TH", ...)
 var _eobCardRank = null;      // rank typed, waiting for its suit
+// The seed-so-far preview (shared/entropy-preview.js). Mixed mode takes the
+// device's random draw once, when collecting starts, and the seed is made with
+// that same draw, so the preview shows the words you get. Wiped with the pool.
+var _eobPreviewDevice = null;
+var _eobPreviewTimer = null;
+var _eobPreviewSeq = 0;
+var _eobPreviewDoneKey = null; // the input a seed was just made from: no preview until it changes
 
 // Entropy credits live in shared/entropy-sources.js; the fallback mirrors it
 // for preview mode, where the module bundle isn't loaded.
@@ -47233,6 +47262,8 @@ function eob_init(context) {
     eob_context = context || 'forge';
 
     // Reset pool state
+    _eobPreviewWipe();
+    _eobPreviewDoneKey = null;
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
@@ -47534,7 +47565,85 @@ function _eobRenderMouse() {
     if (full) full.hidden = _eobMouseBits < cap;
 }
 
+// ---- The seed so far (shown under the meter) ----
+// Redrawn at most ten times a second: the mouse adds entropy very often.
+function eob_updatePreview() {
+    if (_eobPreviewTimer) return;
+    _eobPreviewTimer = setTimeout(function () { _eobPreviewTimer = null; _eobRenderPreview(); }, 100);
+}
+
+function _eobPreviewKey() {
+    return (_eobVerifiable ? 'v' : 'm') + ':' + _targetEntropyBits + ':' + _eobDiceRolls.join('') + ':' + _activeEntropyPool.length + ':' + _activeEntropyPool.slice(-24);
+}
+
+function _eobPreviewWipe() {
+    if (_eobPreviewDevice) _eobPreviewDevice.fill(0);
+    _eobPreviewDevice = null;
+    _eobPreviewSeq++;
+    var grid = document.getElementById('eob-preview-grid');
+    if (grid) grid.textContent = '';
+    var box = document.getElementById('eob-preview');
+    if (box) box.hidden = true;
+}
+
+async function _eobRenderPreview() {
+    var box = document.getElementById('eob-preview');
+    var grid = document.getElementById('eob-preview-grid');
+    var EP = window.EntropyPreview, bip39 = window.BtcMath && window.BtcMath.bip39, wl = window.BtcMath && window.BtcMath.wordlist;
+    if (!box || !grid) return;
+    var words = _targetEntropyBits === 128 ? 12 : 24;
+    var off = _eobWordsMode || !EP || !bip39 || !wl || _eobPreviewDoneKey === _eobPreviewKey()
+        || (_eobVerifiable ? !_eobDiceRolls.length : !_activeEntropyPool)
+        || (_eobVerifiable && _eobDiceRolls.length > _eobRollsNeeded());
+    if (off) { box.hidden = true; grid.textContent = ''; return; }
+    var pct = _eobVerifiable ? (_eobDiceRolls.length / _eobRollsNeeded()) * 100 : (_eobCountedBits() / _targetEntropyBits) * 100;
+    var seq = ++_eobPreviewSeq;
+    var res;
+    try {
+        var opts;
+        if (_eobVerifiable) {
+            opts = { mode: 'verifiable', rolls: _eobDiceRolls, words: words };
+        } else {
+            if (_activeEntropyPool && !_eobPreviewDevice) {
+                var draw = await window.SKEntropyMix.drawCheckedRandom(32);
+                if (seq !== _eobPreviewSeq || _eobPreviewDevice) draw.fill(0);
+                else _eobPreviewDevice = draw;
+            }
+            opts = { mode: 'mixed', pool: _activeEntropyPool, device: _eobPreviewDevice, words: words };
+        }
+        res = await EP.previewWords(opts, pct, function (e) { return bip39.entropyToMnemonic(e, wl); });
+    } catch (_) {
+        // No preview if the generator fails its check; Generate reports that itself.
+        if (seq === _eobPreviewSeq) { box.hidden = true; grid.textContent = ''; }
+        return;
+    }
+    if (seq !== _eobPreviewSeq) return;   // a newer redraw is on its way
+    if (grid.children.length !== words) {
+        grid.textContent = '';
+        for (var i = 0; i < words; i++) {
+            var cell = document.createElement('div');
+            cell.className = 'eob-preview-word is-hidden';
+            cell.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="w"></span>';
+            grid.appendChild(cell);
+        }
+    }
+    for (var j = 0; j < words; j++) {
+        var c = grid.children[j], w = res.words[j];
+        var text = w || '\u2022\u2022\u2022\u2022';
+        var el = c.querySelector('.w');
+        if (el.textContent !== text) {
+            el.textContent = text;
+            c.classList.remove('is-new');
+            if (w) { void c.offsetWidth; c.classList.add('is-new'); }
+        }
+        c.classList.toggle('is-hidden', !w);
+    }
+    res.words.fill(null);
+    box.hidden = false;
+}
+
 function eob_updateMeter() {
+    eob_updatePreview();
     if (_eobWordsMode) { _eobUpdateWordsMeter(); return; }
     _eobRenderMouse();
     var needed = _eobRollsNeeded();
@@ -48135,7 +48244,9 @@ async function eob_forgeSeed() {
             // Verifiable dice: SHA-256 of the rolls and nothing else, so the
             // same rolls give the same words on SeedSigner and COLDCARD.
             var diceEntropy = await window.EntropySources.diceRollsToEntropy(_eobDiceRolls, _targetEntropyBits === 128 ? 12 : 24);
+            var diceKey = _eobPreviewKey();
             var diceCommitted = await _eobFinalizeEntropy(diceEntropy);
+            if (diceCommitted) { _eobPreviewWipe(); _eobPreviewDoneKey = diceKey; }
             if (!diceCommitted) {
                 if (forgeBtn) { forgeBtn.disabled = false; forgeBtn.textContent = 'Generate Master Seed'; }
                 return;
@@ -48167,7 +48278,8 @@ async function eob_forgeSeed() {
         poolBytes.fill(0);
 
         var entropyLength = _targetEntropyBits === 128 ? 16 : 32;
-        var entropy = await Mix.mixWithDeviceRandom(hashArray, entropyLength);
+        // The same device draw the preview used, so the seed is the words shown.
+        var entropy = await Mix.mixWithDeviceRandom(hashArray, entropyLength, _eobPreviewDevice ? { deviceBytes: _eobPreviewDevice } : undefined);
         hashArray.fill(0);
 
         // Hand the mixed entropy to the shared finalize path — the
@@ -48175,7 +48287,9 @@ async function eob_forgeSeed() {
         // so both produce the seed phrase + routing identically. See
         // _eobFinalizeEntropy for the mnemonic derivation, context routing,
         // and result display.
+        var previewKey = _eobPreviewKey();
         var committed = await _eobFinalizeEntropy(entropy);
+        if (committed) { _eobPreviewWipe(); _eobPreviewDoneKey = previewKey; }
         if (!committed) {
             // Onboarding disk-write verification failed — re-enable the
             // forge button so the user can retry.
@@ -48205,6 +48319,7 @@ async function eob_forgeSeed() {
 // Empty the Mixed-mode pool and its counters after a seed is made from it,
 // leaving the result and the chosen mode and word count alone.
 function _eobResetCollection() {
+    _eobPreviewWipe();
     _activeEntropyPool = '';
     _eobEstimatedBits = 0;
     _eobDiceCount = 0;
