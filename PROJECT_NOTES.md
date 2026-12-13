@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 12, 2026, v1.73).**
+> **Start with the "Current state" section below (updated Dec 13, 2026, v1.74).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,7 +9,33 @@
 
 ---
 
-## Current state (Dec 12, 2026) — v1.73
+## Current state (Dec 13, 2026) — v1.74
+
+### v1.74 (Dec 13, 2026)
+
+**v1.74** (`v1.74 · build 681 · e72c661`, #155): the first release with the
+demo file (`SafeKeep-Demo-v1.74.html`, from #154), USB printing for the
+sheets with seed words (BIP-85 child seed, Seed XOR and SLIP-39 shares),
+printing at any Display Scaling, the Entropy Generator's word preview and
+Save to the Seed Vault, the Encrypted Backup multisig warning, Dashboard
+Health "Not now", and the early boot log. Image `1ab2f049…805253`, app
+`5c61fff5…6d2c5a`, demo file `1be19801…494e24`. Release notes in
+`release-notes/v1.74.md`.
+- The first Release run failed in "Run tests": test-entropy-sources'
+  "2000 random 11-word draws: none refused" fails about one run in 14
+  (a fair 11-word draw has one word three times about once in 28,000
+  draws, which `drawnWordsGate` refuses). The failed job was re-run on
+  the same commit and passed; the tag never moved. The check now uses a
+  fixed SHA-256 stream (`109c7d1`, with these notes).
+- `SHA256SUMS.txt` now lists the image and the demo file (VERIFYING.md
+  step 6), so one signature covers both.
+- The build machine's `src/dist` still held v1.73; `build.sh --release
+  1.74` refused it, as designed. The released `boot.html` was fetched
+  there with curl from the release page and checked against `SHA256SUMS`.
+- The website moves to the demo file as its main demo (prompts given to
+  the website session); the online demo stays as a quick look.
+- Tested on hardware: USB printing of the BIP-85 child seed sheet. The
+  share sheets were tested only in the built-app tests.
 
 ### v1.73 (Dec 12, 2026)
 
