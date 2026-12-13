@@ -88,7 +88,7 @@ let g = await page.evaluate(() => {
 check('covers the app, which can\'t be reached until Continue', g.top && g.inert, JSON.stringify(g));
 check('says: fully working; meant for a USB flash drive with the network off; may be online; not for real funds; your responsibility',
     /fully working/.test(g.text) && /USB flash drive, on a computer with the network turned off/.test(g.text) && /may be online/.test(g.text) && /don’t use it for real funds/.test(g.text) && /your responsibility/.test(g.text), g.text);
-check('asks to turn Wi-Fi off now, and says the page keeps working offline', /Turn Wi-Fi off now/.test(g.text) && /keeps working offline/.test(g.text));
+check('asks to take the computer offline now (Wi-Fi and any network cable), and says the page keeps working offline', /Take this computer offline now: turn off Wi-Fi and unplug any network cable\./.test(g.text) && /keeps working offline/.test(g.text) && !/Turn Wi-Fi off/.test(g.text));
 check('the box: "I understand this is not the offline vault and I won\'t use it for real funds"', /I understand this is not the offline vault and I won’t use it for real funds\./.test(g.text));
 check('recommends the demo file for anything beyond a quick look, linking to the download page', /For anything beyond a quick look, download the demo file instead/.test(g.text) && /can’t be checked/.test(g.text) &&
     await page.evaluate(() => !!document.querySelector('#skv-demo-gate a[href="https://safekeepbitcoin.com/download.html"]')), g.text);
@@ -106,7 +106,7 @@ await pass_gate();
 console.log('4. The network banner');
 const net = () => page.evaluate(() => { const b = document.getElementById('skv-demo-net'); return { cls: b.className, text: b.textContent, buttons: b.querySelectorAll('button').length }; });
 let n = await net();
-check('online: red, "This computer is online, so don\'t use real funds"', n.cls === 'is-online' && /This computer is online, so don’t use real funds\./.test(n.text), JSON.stringify(n));
+check('online: red, "This computer is online, so don\'t use real funds", Wi-Fi off and any network cable unplugged', n.cls === 'is-online' && /This computer is online, so don’t use real funds\. Turn off Wi-Fi and unplug any network cable: this page keeps working offline\./.test(n.text), JSON.stringify(n));
 await context.setOffline(true); await page.waitForTimeout(300);
 n = await net();
 check('offline: green, "Offline"', n.cls === 'is-offline' && /Offline/.test(n.text) && !/online, so/.test(n.text), JSON.stringify(n));
