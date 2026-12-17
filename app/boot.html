@@ -5193,6 +5193,13 @@
     }
     .eob-verify-panel ul, .eob-verify-panel ol { margin: 0.5rem 0; padding-left: 1.2rem; }
     .eob-verify-panel li { margin: 0.2rem 0; }
+    .eob-verify-panel ol.eob-verify-steps { margin: 0.3rem 0 0.4rem; }
+    .eob-verify-key-step {
+        padding: 0.35rem 0.55rem;
+        border-left: 3px solid var(--skb-warning, #f59e0b);
+        background: rgba(245, 158, 11, 0.10);
+        border-radius: 2px;
+    }
     .eob-methods {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -9693,7 +9700,14 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                 <ul>
                     <li><strong>SeedSigner:</strong> Tools &rarr; New seed &rarr; Dice rolls, then pick the same word count.</li>
                     <li><strong>COLDCARD:</strong> New Seed Words &rarr; Advanced / Tools &rarr; Dice Rolls (wording varies by model and firmware).</li>
-                    <li><strong>Ian Coleman&rsquo;s BIP39 tool:</strong> check <em>Show entropy details</em>, choose entropy type <strong>Base 10</strong> (not Dice, which counts a 6 as 0 and gives different words), set Mnemonic Length to the same word count (not &ldquo;Use Raw Entropy&rdquo;), and type the rolls as digits 1&ndash;6.</li>
+                    <li><strong>Ian Coleman&rsquo;s BIP39 tool:</strong>
+                        <ol class="eob-verify-steps">
+                            <li>Check <em>Show entropy details</em>.</li>
+                            <li>Choose entropy type <strong>Base 10</strong> (not Dice, which counts a 6 as 0 and gives different words).</li>
+                            <li class="eob-verify-key-step"><strong>Set Mnemonic Length to <span id="eob-verify-words">12</span> words.</strong> Its default, &ldquo;Use Raw Entropy&rdquo;, does not hash the rolls and always gives different words. It is in the entropy details, below the entropy box, and is easy to miss.</li>
+                            <li>Type the rolls as digits 1&ndash;6.</li>
+                        </ol>
+                    </li>
                 </ul>
                 Enter the same rolls in the same order. If the words don't match exactly, don't use this seed. The security depends entirely on your dice: use a fair die, and never let anyone see or record the rolls.
                 <p class="eob-verify-warning"><strong>Check a website only with practice rolls.</strong> Your rolls <em>are</em> your seed: typing your real rolls into a web page on an online computer gives your seed to that computer. To check real rolls with Ian Coleman&rsquo;s tool, use its offline copy on a computer that never goes online again. SeedSigner and COLDCARD are offline devices, so they are safe for this.</p>
@@ -47707,6 +47721,8 @@ function eob_updateMeter() {
     if (wgate) wgate.hidden = true;
     var neededEl = document.getElementById('eob-verify-needed');
     if (neededEl) neededEl.textContent = needed;
+    var wordsEl = document.getElementById('eob-verify-words');
+    if (wordsEl) wordsEl.textContent = needed === 99 ? '24' : '12';
     var bitsEl = document.getElementById('eob-meter-bits');
     if (bitsEl) bitsEl.textContent = _eobVerifiable
         ? have + ' / ' + needed + ' rolls'
