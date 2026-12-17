@@ -83,7 +83,7 @@ ck('COLDCARD "123456" example uses the same method',
     ck('Verifiable Dice explains the Coleman check: Base 10, not Dice, not raw entropy',
         /Ian Coleman&rsquo;s BIP39 tool:<\/strong>[\s\S]{0,200}<em>Show entropy details<\/em>[\s\S]{0,120}entropy type <strong>Base 10<\/strong> \(not Dice/.test(ui) && ui.includes('Its default, &ldquo;Use Raw Entropy&rdquo;'));
     ck('the Mnemonic Length step is highlighted and shows the live word count',
-        /<li class="eob-verify-key-step"><strong>Set Mnemonic Length to <span id="eob-verify-words">12<\/span> words\.<\/strong>/.test(ui)
+        /<li class="eob-verify-key-step"><strong>Set Mnemonic Length to <span id="eob-verify-words">12<\/span> words<\/strong>, the word count you chose here \(12 or 24\)\./.test(ui)
         && /getElementById\('eob-verify-words'\)[\s\S]{0,120}needed === 99 \? '24' : '12'/.test(ui));
     ck('...with the warning to check websites only with practice rolls',
         ui.includes('Check a website only with practice rolls.') && ui.includes('use its offline copy on a computer that never goes online again'));
