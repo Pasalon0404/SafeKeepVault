@@ -85,6 +85,14 @@ ck('COLDCARD "123456" example uses the same method',
     ck('the Mnemonic Length step is highlighted and shows the live word count',
         /<li class="eob-verify-key-step"><strong>Set Mnemonic Length to <span id="eob-verify-words">12<\/span> words<\/strong>, the word count you chose here \(12 or 24\)\./.test(ui)
         && /getElementById\('eob-verify-words'\)[\s\S]{0,120}needed === 99 \? '24' : '12'/.test(ui));
+    ck('the dice and card inputs come first, outlined, and the rolls box hides until it has rolls',
+        /id="eob-dice-input" class="eob-entry"[\s\S]{0,800}id="eob-dice-display"/.test(ui)
+        && /id="eob-cards-input" class="eob-entry"[\s\S]{0,800}id="eob-cards-display"/.test(ui)
+        && ui.includes('.eob-dice-display:empty { display: none; }')
+        && ui.includes('input.eob-entry { max-width: none; }'));
+    ck('Verifiable Dice widens the dice card and puts the cursor in it',
+        ui.includes("diceCard.classList.toggle('eob-card-wide', _eobVerifiable)")
+        && /if \(_eobVerifiable\) \{\s*var diceInput = document\.getElementById\('eob-dice-input'\);[\s\S]{0,120}diceInput\.focus/.test(ui));
     ck('...with the warning to check websites only with practice rolls',
         ui.includes('Check a website only with practice rolls.') && ui.includes('use its offline copy on a computer that never goes online again'));
 }
@@ -323,7 +331,7 @@ console.log('\n8. Draw Your Own Words (final word)');
     ck('words card, flips input and confirm box exist', html.includes('id="eob-card-words"') && html.includes('onkeydown="eob_handleFlipKey(event)"') && html.includes('id="eob-words-confirm-check"'));
     const setMode = fn('function eob_setEntropyMode');
     ck('words mode hides the dice and Mixed cards and shows the words card',
-        setMode.includes("getElementById('eob-card-dice').hidden = _eobWordsMode") && setMode.includes("getElementById('eob-card-words').hidden = !_eobWordsMode") && setMode.includes('el.hidden = !mixed'));
+        setMode.includes("var diceCard = document.getElementById('eob-card-dice');") && setMode.includes('diceCard.hidden = _eobWordsMode') && setMode.includes("getElementById('eob-card-words').hidden = !_eobWordsMode") && setMode.includes('el.hidden = !mixed'));
     const canF = fn('function _eobCanForge');
     ck('forge needs every word, every flip, no pattern and the confirmation',
         canF.includes('st.filled !== st.needed') && canF.includes('st.flips !== st.flipsNeeded') && canF.includes("st.gate.id !== 'ok'") && canF.includes('eob-words-confirm-check'));
