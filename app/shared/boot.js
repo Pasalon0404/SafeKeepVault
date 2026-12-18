@@ -701,6 +701,12 @@ const SafeKeepOS = (() => {
     // System trigger files bypass this check (they're ephemeral protocol).
     if (isBootDrive() && !_isSystemFile(filename) && _vaultVerified !== true) {
       console.error(`SafeKeepOS: BLOCKED download of "${filename}" — vault not verified. Data would be lost on reboot.`);
+      // Check now, so a caller that tries again (the Device Options sync
+      // does every 2 s) gets through once the vault is confirmed. Without
+      // this, saves that don't check the vault themselves (Device Options,
+      // "Not now", deleting a note) were refused for the whole session
+      // unless something else had happened to check it first.
+      if (!_ccTemporarySession()) _isVaultMounted();
       return false;
     }
 
@@ -3862,6 +3868,12 @@ const SafeKeepOS = (() => {
     _showNetworkAlert(text);
     return text;
   }
+
+  // Confirm the vault at startup. Saves that don't check it themselves
+  // (Device Options, "Not now" on the backup reminder, deleting a note,
+  // passphrase or document) rely on this; before it, they were silently
+  // refused in any session where nothing else had checked the vault yet.
+  if (isBootDrive() && !_ccTemporarySession()) _isVaultMounted();
 
   if (isBootDrive() && typeof document !== 'undefined') {
     const start = () => { checkNetworkAlert(); setInterval(checkNetworkAlert, 5000); };

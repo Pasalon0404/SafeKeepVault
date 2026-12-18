@@ -5237,7 +5237,41 @@
       margin-bottom: 0.5rem;
       word-break: break-all;
       color: var(--skb-primary);
+      cursor: text;
     }
+    /* Empty until the first roll or card, so it can't be mistaken for the
+       place to type. */
+    .eob-dice-display:empty { display: none; }
+    .eob-entry {
+      display: block;
+      width: 100%;
+      max-width: none;
+      box-sizing: border-box;
+      margin-bottom: 0.5rem;
+      padding: 0.75rem 0.6rem;
+      background: rgba(247, 147, 26, 0.06);
+      border: 2px solid var(--skb-primary);
+      border-radius: 4px;
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      font-size: 0.95rem;
+      text-align: center;
+      caret-color: transparent;
+      cursor: pointer;
+    }
+    .eob-entry::placeholder { color: var(--skb-primary); opacity: 0.9; }
+    .eob-entry:focus {
+      outline: none;
+      cursor: text;
+      background: rgba(247, 147, 26, 0.12);
+      box-shadow: 0 0 0 3px rgba(247, 147, 26, 0.35);
+    }
+    .eob-entry:focus::placeholder { color: var(--skb-text); }
+    /* The tool-wide 600px cap on text inputs would leave it narrower than
+       its card. */
+    html.skb-sidebar-fits body.tool-active input.eob-entry { max-width: none; }
+    /* Verifiable Dice: the dice card is the only one, so give it the row. */
+    .eob-method-card.eob-card-wide { grid-column: 1 / -1; }
     .eob-dice-fairness {
       margin-top: 0.5rem;
       padding: 0.5rem;
@@ -9788,11 +9822,15 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                         Roll physical dice and press 1-6. Each roll adds ~2.58 bits.
                         Backspace removes the last roll.
                     </p>
-                    <div class="eob-dice-display" id="eob-dice-display"></div>
-                    <input type="text" id="eob-dice-input" placeholder="Tap here, then press 1-6..."
+                    <input type="text" id="eob-dice-input" class="eob-entry"
+                           placeholder="&#9998; Click here, then type your rolls (1&ndash;6)"
+                           data-idle="&#9998; Click here, then type your rolls (1&ndash;6)"
+                           data-typing="Type your rolls now: 1&ndash;6, Backspace to undo"
+                           aria-label="Type your dice rolls here, 1 to 6"
                            autocomplete="off" spellcheck="false"
-                           style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-border); border-radius: 4px; color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9rem; text-align: center;"
+                           onfocus="this.placeholder=this.dataset.typing" onblur="this.placeholder=this.dataset.idle"
                            onkeydown="eob_handleDiceKey(event)">
+                    <div class="eob-dice-display" id="eob-dice-display" onclick="document.getElementById('eob-dice-input').focus()"></div>
                     <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
                         <span id="eob-dice-count">0</span> rolls
                     </div>
@@ -9811,11 +9849,15 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                     <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
                         Shuffle a 52-card deck thoroughly (at least 7 riffle shuffles), then enter the cards from the top: rank, then suit. A full deck adds ~225 bits.
                     </p>
-                    <div class="eob-dice-display" id="eob-cards-display"></div>
-                    <input type="text" id="eob-cards-input" placeholder="e.g. AS, 0H (10&hearts;), KD..."
+                    <input type="text" id="eob-cards-input" class="eob-entry"
+                           placeholder="&#9998; Click here, then type the cards"
+                           data-idle="&#9998; Click here, then type the cards"
+                           data-typing="Type the cards now: rank, then suit"
+                           aria-label="Type the cards here, rank then suit"
                            autocomplete="off" spellcheck="false"
-                           style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-border); border-radius: 4px; color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9rem; text-align: center;"
+                           onfocus="this.placeholder=this.dataset.typing" onblur="this.placeholder=this.dataset.idle"
                            onkeydown="eob_handleCardKey(event)">
+                    <div class="eob-dice-display" id="eob-cards-display" onclick="document.getElementById('eob-cards-input').focus()"></div>
                     <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
                         Ranks A 2&ndash;9 T/0 J Q K &middot; suits S H D C &middot; Backspace undoes
                     </div>
@@ -47510,7 +47552,9 @@ function eob_setEntropyMode(mode) {
         var el = document.getElementById(id);
         if (el) el.hidden = !mixed;
     });
-    document.getElementById('eob-card-dice').hidden = _eobWordsMode;
+    var diceCard = document.getElementById('eob-card-dice');
+    diceCard.hidden = _eobWordsMode;
+    diceCard.classList.toggle('eob-card-wide', _eobVerifiable);
     document.getElementById('eob-card-words').hidden = !_eobWordsMode;
     if (_eobWordsMode && !_eobWordBoxes) _eobBuildWordBoxes();
     _eobRenderFlips();
@@ -47518,6 +47562,11 @@ function eob_setEntropyMode(mode) {
     if (!mixed) _eobStopCamera();
     eob_renderDiceFairness();   // pattern advice and the confirm box depend on the mode
     eob_updateMeter();
+    // Verifiable Dice has one place to type: put the cursor there.
+    if (_eobVerifiable) {
+        var diceInput = document.getElementById('eob-dice-input');
+        if (diceInput && diceInput.offsetParent) diceInput.focus({ preventScroll: true });
+    }
 }
 
 // Verifiable mode has nothing mixed in, so made-up rolls (123456123456…)
