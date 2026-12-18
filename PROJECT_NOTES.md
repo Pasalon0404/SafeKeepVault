@@ -36,6 +36,22 @@ No version bump. These need release notes at the next release.
   also ignores `?devMode=` (seeded loaded the test seed). The 24-word
   test seed stays for the dev server's drawer and `?devMode=seeded`.
 - `test-demo-mode.mjs` now drives the demo file over file:// (60 checks).
+- **Ian Coleman check** (#159): Verifiable Dice lists the Coleman steps
+  numbered, with "Set Mnemonic Length to 12/24 words" highlighted. Its
+  default, "Use Raw Entropy", doesn't hash the rolls and gives different
+  words (the owner's Dec 17 test: "apology lunch secret…" vs "stable
+  history allow…" for the same 50 rolls).
+- **Where to type rolls and cards**: the dice and card inputs come first,
+  outlined in orange ("Click here, then type your rolls (1–6)"); the rolls
+  box stays hidden until the first roll; in Verifiable Dice the dice card
+  is full width and gets the cursor.
+- **Device Options and "Not now" now survive a restart**: saves into the
+  vault wait for the vault check (`_vaultVerified`), and only some saves
+  (note, passphrase, receive index…) ran it, so in a session with no such
+  save, changing the volume or pressing "Not now" was refused every time.
+  boot.js now checks the vault at startup, and a refused save starts a
+  check so the next try works. `test-device-settings-save.mjs` runs the
+  whole chain (save, the real Settings Watcher code, restart).
 
 ### v1.74 (Dec 13, 2026)
 
