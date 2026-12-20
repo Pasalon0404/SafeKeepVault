@@ -52,6 +52,13 @@ No version bump. These need release notes at the next release.
   boot.js now checks the vault at startup, and a refused save starts a
   check so the next try works. `test-device-settings-save.mjs` runs the
   whole chain (save, the real Settings Watcher code, restart).
+- **FaceTime HD sources pinned** (review G1): `chroot-setup.sh` fetched
+  patjak/facetimehd-firmware and bcwc_pcie with `git clone --depth 1`
+  (whatever was newest). It now fetches fixed commits (`FWHD_COMMIT`,
+  `BCWC_COMMIT`, the upstream heads used for v1.74) and stops if the
+  checkout isn't that commit. The firmware's Makefile still checks
+  Apple's download against hashes in that pinned repo. Changes
+  `chroot-setup.sh`, so the next flash drive needs a full `build.sh`.
 
 ### v1.74 (Dec 13, 2026)
 
