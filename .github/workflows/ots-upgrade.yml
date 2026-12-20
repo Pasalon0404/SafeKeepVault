@@ -53,7 +53,10 @@ jobs:
           echo "Release: $tag"
           mkdir -p work && cd work
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern boot.html --pattern SHA256SUMS
-          sha256sum -c SHA256SUMS
+          # Check boot.html against its own line only: SHA256SUMS also lists
+          # files this job doesn't download (the demo file since v1.74).
+          line=$(grep -E '^[0-9a-f]{64}  boot\.html$' SHA256SUMS) || { echo "::error::boot.html is not listed in SHA256SUMS"; exit 1; }
+          printf '%s\n' "$line" | sha256sum -c -
           if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern boot.html.ots 2>/dev/null; then
             if ots info boot.html.ots | grep -q BitcoinBlockHeaderAttestation; then
               echo "Proof already complete."; exit 0

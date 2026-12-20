@@ -148,7 +148,11 @@ else {
     ck('scheduled and manual', Array.isArray(on.schedule) && 'workflow_dispatch' in on);
     ck('job may only write contents', JSON.stringify(up.jobs.upgrade.permissions) === JSON.stringify({ contents: 'write' }) && up.permissions.contents === 'read');
     ck('OTS client installed with --require-hashes', run.includes('--require-hashes -r .github/ots-requirements.txt'));
-    ck('checks SHA256SUMS before touching the proof', run.indexOf('sha256sum -c SHA256SUMS') !== -1 && run.indexOf('sha256sum -c SHA256SUMS') < run.indexOf('ots upgrade'));
+    const bootCheck = run.indexOf(`printf '%s\\n' "$line" | sha256sum -c -`);
+    ck('checks boot.html against its SHA256SUMS line before touching the proof',
+        run.includes("line=$(grep -E '^[0-9a-f]{64}  boot\\.html$' SHA256SUMS)") && bootCheck !== -1 && bootCheck < run.indexOf('ots upgrade'));
+    ck('doesn\'t check every SHA256SUMS line (the demo file isn\'t downloaded; that failed every run after v1.74)',
+        !/sha256sum -c (--ignore-missing )?SHA256SUMS/.test(run));
     ck('skips complete proofs', run.includes('BitcoinBlockHeaderAttestation'));
     ck('replaces the asset', run.includes('gh release upload "$tag" boot.html.ots') && run.includes('--clobber'));
     const { uses, ok } = usesPinned(up);
