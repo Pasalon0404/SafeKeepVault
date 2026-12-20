@@ -124,8 +124,14 @@ console.log('\n8. Random number generator health check');
     ck('a counter in steps of 37 refused', /sequence/.test(rngHealthProblem(new Uint8Array(1024).map((_, i) => (i * 37) & 255), draw()) || ''));
     const stuck = good(); for (let i = 0; i < 40; i++) stuck[i * 20] = 0x42;
     ck('one byte value far too often refused', /repeated/.test(rngHealthProblem(stuck, draw()) || ''));
-    const biased = good().map((v) => v & 0x7f);
-    ck('top bit always 0 refused', /uneven bits/.test(rngHealthProblem(biased, draw()) || ''));
+    // Top bit cleared: the share of 1 bits averages 0.4375, only about 2.4
+    // standard deviations under the 0.45 limit, so with live random bytes
+    // about one sample in 150 stayed above it and this check failed. The
+    // sample comes from a fixed SHA-256 stream, so it gives the same answer
+    // on every run.
+    const fixed = Buffer.concat(Array.from({ length: 32 }, (_, k) => createHash('sha256').update('rng-health top-bit ' + k).digest()));
+    const biased = new Uint8Array(fixed).map((v) => v & 0x7f);
+    ck('top bit always 0 refused (fixed stream)', /uneven bits/.test(rngHealthProblem(biased, draw()) || ''), rngHealthProblem(biased, draw()));
     const runDraw = draw(); runDraw.fill(9, 10, 15);
     ck('the same byte 5 times in the draw refused', /in a row/.test(rngHealthProblem(good(), runDraw) || ''));
     ck('a repeat of the previous draw refused', /previous output/.test(rngHealthProblem(good(), draw(), 'abc', 'abc') || ''));
