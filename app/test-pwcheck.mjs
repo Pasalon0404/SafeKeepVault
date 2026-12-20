@@ -209,10 +209,31 @@ try {
     // "@WORDS" answers with the numbered words the last screen showed.
     const bin2 = join(tmp, 'bin2');
     mkdirSync(bin2);
+    // When the answers run out it stops the whole run: every process from
+    // its parent up to the run's shell. Killing only the shell left the
+    // subshell running the dialog loop alive, and that loop went on to use
+    // up the next run's answers (about one run in 8 failed). Each run also
+    // has an ID: a dialog left over from an earlier run stops its own chain
+    // and never reads this run's answers.
     writeFileSync(join(bin2, 'zenity'), `#!/bin/bash
+stop_chain() {
+    local pids=() p=$PPID
+    # Only this run's own bash shells, never further: a process whose run has
+    # ended is handed to the nearest subreaper (a test runner, an IDE, a
+    # session manager), which must never be signalled.
+    local n=0
+    while [ -n "$p" ] && [ "$p" -gt 1 ] && [ "$p" != "$TESTPID" ] && [ "$n" -lt 10 ] \\
+          && [ "$(ps -o comm= -p "$p" 2>/dev/null)" = bash ]; do
+        pids+=("$p"); p=$(ps -o ppid= -p "$p" | tr -d ' '); n=$((n + 1))
+    done
+    [ "\${#pids[@]}" -gt 0 ] && kill -TERM "\${pids[@]}" 2>/dev/null
+    [ "$1" = run ] && kill -TERM "$TESTPID" 2>/dev/null
+    exit 1
+}
+[ "$(cat "$ZRUN" 2>/dev/null)" = "$RUNID" ] || stop_chain stale
 printf '%s\\n' "$*" >> "$ZLOG"
 line=$(head -n1 "$ZQUEUE"); sed -i 1d "$ZQUEUE"
-if [ -z "$line" ]; then echo "QUEUE EMPTY" >> "$ZLOG"; kill -TERM "$TESTPID"; exit 1; fi
+if [ -z "$line" ]; then echo "QUEUE EMPTY" >> "$ZLOG"; stop_chain run; fi
 rc=\${line%%$'\\t'*}; out=\${line#*$'\\t'}
 if [ "$out" = "@WORDS" ]; then
     out=$(grep -o "size='large'><b>[^<]*</b>" "$ZLOG" | tail -1 | sed -e 's/<[^>]*>//g' -e "s/size='large'>//" -e 's/\\\\n/ /g' -e 's/[0-9]\\. //g' | tr -s ' ' | sed -e 's/^ //' -e 's/ $//')
@@ -240,7 +261,10 @@ cat "$QRIN"; echo
     const cut = (from, to) => { const i = setupOnly.indexOf(from); return setupOnly.slice(i, setupOnly.indexOf(to, i)); };
     const loop = 'PWCHECK="$CHECKER"\n' + dialogs + '\n' + cut('    setup_not_finished() {', '    # --- Welcome dialog ---') +
         '\nchoose_new_passphrase setup_not_finished || true\n';
+    let runId = 0;
     const runLoop = (answers, camera = true, fakeQr = '', zbar = '') => {
+        const id = String(++runId);
+        writeFileSync(join(tmp, 'zrun'), id);
         writeFileSync(join(tmp, 'queue'), answers.map((a) => a.join('\t')).join('\n') + '\n');
         writeFileSync(join(tmp, 'zlog'), '');
         rmSync(join(tmp, 'qrin'), { force: true });
@@ -248,8 +272,9 @@ cat "$QRIN"; echo
             timeout: 20000,
             env: { PATH: bin2 + ':' + process.env.PATH, HAS_CAMERA: String(camera), QR_SCAN_TIMEOUT: '1', DATA_MOUNT: tmp,
                 CHECKER: PY, SAFEKEEP_PWCHECK_LISTS: LISTS_PATH.pathname, ZLOG: join(tmp, 'zlog'), ZQUEUE: join(tmp, 'queue'),
-                QRIN: join(tmp, 'qrin'), FAKE_QR: fakeQr, ZBAR_OUT: zbar },
+                QRIN: join(tmp, 'qrin'), FAKE_QR: fakeQr, ZBAR_OUT: zbar, ZRUN: join(tmp, 'zrun'), RUNID: id },
         });
+        writeFileSync(join(tmp, 'zrun'), '');   // anything still running from this run stops at its next dialog
         const log = readFileSync(join(tmp, 'zlog'), 'utf8');
         const m = r.stdout.toString().match(/PASSWORD=(.*)$/s);
         const qrin = existsSync(join(tmp, 'qrin')) ? readFileSync(join(tmp, 'qrin'), 'utf8') : null;
