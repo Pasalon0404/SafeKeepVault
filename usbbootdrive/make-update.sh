@@ -68,6 +68,13 @@ esac
 case "$CHROMIUM" in
     UNPINNED*) NOT_RELEASE_WHY="${NOT_RELEASE_WHY:+$NOT_RELEASE_WHY; }Chromium was not pinned (UC_ALLOW_UNPINNED=1)" ;;
 esac
+# A developer build (SAFEKEEP_DEV_SHELL=1: Terminal and File Explorer)
+# leaves /etc/safekeep-dev-shell in the OS; it is never a release.
+OS_FILES=$(unsquashfs -lc "$STAGING/filesystem.squashfs") || die "could not list the files in $STAGING/filesystem.squashfs."
+case $'\n'"$OS_FILES"$'\n' in
+    *$'\nsquashfs-root/etc/safekeep-dev-shell\n'*)
+        NOT_RELEASE_WHY="${NOT_RELEASE_WHY:+$NOT_RELEASE_WHY; }it is a developer build (SAFEKEEP_DEV_SHELL=1: Terminal and File Explorer)" ;;
+esac
 # --release <version>: the OS must hold that release's app (see build.sh).
 if [ -n "$RELEASE" ]; then
     case "$STAMP" in *"demo"*) NOT_RELEASE_WHY="${NOT_RELEASE_WHY:+$NOT_RELEASE_WHY; }the app is the online demo" ;; esac

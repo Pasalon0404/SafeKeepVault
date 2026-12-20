@@ -528,5 +528,13 @@ console.log('\n17. FaceTime HD driver and firmware sources are pinned by commit'
   }
 }
 
+console.log('\n18. Release builds: the right app, no developer build, the pinned Chromium (tests/test-release-check.py)');
+{
+  const r = spawnSync('python3', [join(OS, 'tests', 'test-release-check.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const skip = (r.stdout || '').split('\n').filter((l) => /SKIP/.test(l)).join(' ');
+  if (skip) console.log('  (' + skip.trim() + ')');
+  ck('build.sh --release and make-update.sh --release pass their tests', r.status === 0, (r.stdout || '').split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ') + (r.stderr || ''));
+}
+
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

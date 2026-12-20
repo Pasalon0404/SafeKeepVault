@@ -65,6 +65,12 @@ No version bump. These need release notes at the next release.
   and says to save the file and open it from the computer; boot-entry.js
   stops it too if a browser kept going, before any library is exposed.
   `test-demo-file.mjs` section 7 opens it over https both ways.
+- **Release gates refuse developer builds** (review G4): `build.sh
+  --release` stops before building if `SAFEKEEP_DEV_SHELL=1` or any
+  Chromium override (`UC_ALLOW_UNPINNED`, `UC_PIN_TAG`,
+  `UC_EXPECTED_SHA256`) is set; `make-update.sh --release` stops if the OS
+  holds `/etc/safekeep-dev-shell`. `tests/test-release-check.py` covers
+  them and now runs from `test-os-lockdown.mjs` (section 18).
 
 ### v1.74 (Dec 13, 2026)
 
