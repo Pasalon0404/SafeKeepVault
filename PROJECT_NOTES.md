@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 13, 2026, v1.74 + demo changes).**
+> **Start with the "Current state" section below (updated Dec 20, 2026, v1.75).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,11 +9,34 @@
 
 ---
 
-## Current state (Dec 13, 2026) — v1.74, plus demo changes on `main`
+## Current state (Dec 20, 2026) — v1.75
 
-### On `main` since v1.74, not yet released
+### On `main` since v1.75, not yet released
 
-No version bump. These need release notes at the next release.
+Nothing yet.
+
+### v1.75 (Dec 20, 2026)
+
+**v1.75** (`v1.75 · build 705 · 08b7a6e`, #163): Device Options and "Not
+now" survive a restart, the Entropy Generator's dice/card input and Ian
+Coleman steps, demo file changes, and the security review fixes G1, G4, G6
+and G8. Image `75a735d9…09a00e8`, app `1b813d1b…24011c`, demo file
+`35ca5311…6a48db`. Release notes in `release-notes/v1.75.md`.
+- The tag couldn't be pushed from the AI session (its git proxy and the
+  GitHub API both refuse tag writes); Dave pushed it from the Mac.
+- First release build with the pinned FaceTime HD sources and the new
+  release gates: `build.sh --release 1.75` and `make-update.sh --release
+  1.75` both passed (Chromium pinned 155.0.8059.84-1).
+- Checked after upload: `SHA256SUMS.asc`, `SHA256SUMS.txt.asc` and the
+  update file's `manifest.json.asc` verify; the zip's image hashes to the
+  ZBook's `safekeep.img`.
+- A first boot of the pre-release `e26a89b` build hung with "EXT4-fs
+  (sda3): shut down requested (2)": the flash drive dropped off that USB
+  port. Another port booted fine.
+- Still open: OpenTimestamps upgrade runs (fixed in #161) hadn't run on
+  the fixed code yet; v1.74's and v1.75's `boot.html.ots` are pending.
+
+The details of what shipped:
 - **Demo wording** (#157): the warning screen and the red banner say to
   take the computer offline ("turn off Wi-Fi and unplug any network
   cable"), not just turn Wi-Fi off; a desktop on Ethernet stays online.
