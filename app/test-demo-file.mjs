@@ -16,6 +16,8 @@
  *   5. With no network, it signs a transaction with the test seed
  *      "legal winner … yellow", and the signature checks out.
  *   6. After the tab closes, nothing is left in localStorage or IndexedDB.
+ *   7. Opened from a web address, it stops and says to open it from the
+ *      computer (the <head> script, and boot-entry.js if a browser kept going).
  *
  * Needs a Chromium-family browser (CHROMIUM_BINARY). Firefox and Safari
  * aren't covered here.
@@ -26,6 +28,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { WRONG_PLACE_GUARD } from './shared/demo-mode.js';
 import * as btc from '@scure/btc-signer';
 import * as bip39 from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
@@ -76,7 +79,7 @@ const html = readFileSync(new URL(NAME, outDir), 'utf8');
 const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
 check('CSP: connect-src \'none\', default-src \'none\', no remote sources', /connect-src 'none'/.test(csp) && /default-src 'none'/.test(csp) && !/https?:/.test(csp), csp);
 check('no <script src> and no stylesheet links: nothing to fetch', !/<script[^>]+\bsrc=/i.test(html) && !/<link[^>]+rel=["']?stylesheet/i.test(html));
-check('the marker (\'file\') and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';\(function\(\)\{function wipe/.test(html));
+check('the marker (\'file\') and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';if\(location\.protocol!=="file:"\)\{[^\n]*?throw new Error\("SafeKeep demo file: open it from your computer, not from a web address\."\);\}\(function\(\)\{function wipe/.test(html));
 check('it is not the online page: no `window.SKV_DEMO = true`', !/window\.SKV_DEMO\s*=\s*true/.test(html));
 check('stamped as the demo file', new RegExp(`v${VERSION.replace('.', '\\.')} · build \\d+ · [0-9a-f]{7} · \\d{4}-\\d{2}-\\d{2}[^<]* · demo file`).test(html));
 
@@ -192,6 +195,34 @@ r = await again.evaluate(async () => ({ seed: !!window.SeedSession.get(), theme:
 check('opening the demo file again: no seed, no settings, no documents; the warning again', !r.seed && r.theme === null && r.docs === 0, JSON.stringify(r));
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
+
+console.log('7. Opened from a web address: it stops and says to open it from the computer');
+{
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const served = { body: html };
+    await ctx.route('**/*', (route) => route.request().url() === 'https://demo.invalid/SafeKeep-Demo.html'
+        ? route.fulfill({ status: 200, contentType: 'text/html', body: served.body }) : route.abort());
+    // early: stopped by the <head> script, before any other script ran.
+    const open = async (label, early) => {
+        const pg = await ctx.newPage();
+        await pg.goto('https://demo.invalid/SafeKeep-Demo.html', { waitUntil: 'commit' });
+        await pg.waitForFunction(() => document.getElementById('skv-demo-wrong-place'), null, { timeout: 30000 }).catch(() => {});
+        await pg.waitForTimeout(1500);
+        const s = await pg.evaluate(() => ({ text: (document.getElementById('skv-demo-wrong-place') || {}).textContent || '', title: document.title,
+            demo: !!window.SKVDemo, math: !!window.BtcMath, os: !!window.SafeKeepOS, gate: !!document.getElementById('skv-demo-gate'),
+            app: !!document.querySelector('.welcome-message') }));
+        await pg.close();
+        check(label + ': the stop screen, and nothing of the app (no libraries, no warning screen to click through)',
+            /Save this file, then open it from your computer/.test(s.text) && /opened from a web address/.test(s.text)
+            && !s.demo && !s.math && (!early || !s.os) && !s.gate && !s.app && s.title === 'Open the demo file from your computer', JSON.stringify(s));
+    };
+    await open('https://', true);
+    // A browser that didn't stop at the <head> script: boot-entry.js stops it.
+    served.body = html.replace(WRONG_PLACE_GUARD, '');
+    check('(the copy without the <head> stop really lacks it)', html.includes("window.SKV_DEMO = 'file';if(location") && !served.body.includes("window.SKV_DEMO = 'file';if(location"));
+    await open('https:// past the <head> stop (no libraries)', false);
+    await ctx.close();
+}
 await browser.close();
 console.log(`\nDEMO FILE: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -129,6 +129,21 @@ echo "App in src/dist: ${APP_STAMP:-no build stamp found}"
 echo "  sha256: $APP_SHA"
 if [ -n "$RELEASE" ]; then
     [[ "$RELEASE" =~ ^[0-9]{1,3}\.[0-9]{1,3}$ ]] || { echo "ERROR: --release needs a version like 1.64, not '$RELEASE'." >&2; exit 1; }
+    # A release is never a developer build (Terminal and File Explorer) and
+    # always uses the Chromium pinned in chroot-setup.sh, not an override.
+    BUILD_WHY=""
+    if [ "${SAFEKEEP_DEV_SHELL:-0}" = "1" ]; then
+        BUILD_WHY="SAFEKEEP_DEV_SHELL=1 (a developer build, with the Terminal and File Explorer)"
+    fi
+    for v in UC_ALLOW_UNPINNED UC_PIN_TAG UC_EXPECTED_SHA256; do
+        if [ -n "${!v:-}" ]; then BUILD_WHY="${BUILD_WHY:+$BUILD_WHY; }$v (Chromium must be the one pinned in chroot-setup.sh)"; fi
+    done
+    if [ -n "$BUILD_WHY" ]; then
+        echo "" >&2
+        echo "ERROR: a release build can't use $BUILD_WHY." >&2
+        echo "       Run it again without that setting: sudo bash build.sh --release $RELEASE" >&2
+        exit 1
+    fi
     WHY=""
     case "$APP_STAMP" in
         "") WHY="it has no build stamp" ;;

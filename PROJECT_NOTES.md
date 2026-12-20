@@ -52,6 +52,33 @@ No version bump. These need release notes at the next release.
   boot.js now checks the vault at startup, and a refused save starts a
   check so the next try works. `test-device-settings-save.mjs` runs the
   whole chain (save, the real Settings Watcher code, restart).
+- **FaceTime HD sources pinned** (review G1): `chroot-setup.sh` fetched
+  patjak/facetimehd-firmware and bcwc_pcie with `git clone --depth 1`
+  (whatever was newest). It now fetches fixed commits (`FWHD_COMMIT`,
+  `BCWC_COMMIT`, the upstream heads used for v1.74) and stops if the
+  checkout isn't that commit. The firmware's Makefile still checks
+  Apple's download against hashes in that pinned repo. Changes
+  `chroot-setup.sh`, so the next flash drive needs a full `build.sh`.
+- **Demo file opened from a web address stops** (review G8): a copy put
+  on a website used to run with no warning screen or banner (those need
+  file:). Now the demo file's first `<head>` script stops the page there
+  and says to save the file and open it from the computer; boot-entry.js
+  stops it too if a browser kept going, before any library is exposed.
+  `test-demo-file.mjs` section 7 opens it over https both ways.
+- **Release gates refuse developer builds** (review G4): `build.sh
+  --release` stops before building if `SAFEKEEP_DEV_SHELL=1` or any
+  Chromium override (`UC_ALLOW_UNPINNED`, `UC_PIN_TAG`,
+  `UC_EXPECTED_SHA256`) is set; `make-update.sh --release` stops if the OS
+  holds `/etc/safekeep-dev-shell`. `tests/test-release-check.py` covers
+  them and now runs from `test-os-lockdown.mjs` (section 18).
+- **Old BYOE seed code deleted; no raw-draw fallback** (review G6): the
+  hidden Welcome panel's "Entropy Injection" XORed typed text with a raw
+  `getRandomValues` draw (shared/boot.js, the dev mock, the Temporary
+  Session and Amnesia paths), skipping the RNG health check. All of it is
+  gone; `generateMasterSeed(strength)` uses only the checked draw. The
+  one-click button and the RAM-only paths now refuse ("Seed generation
+  stopped…") if entropy-harden.js isn't loaded, as the Forge does, instead
+  of using a raw draw or `bip39.generateMnemonic`.
 
 ### v1.74 (Dec 13, 2026)
 

@@ -15,6 +15,9 @@ copied over. `--release <version>` makes both scripts refuse that:
      with mksquashfs): --release with the right app makes the release
      file; with the wrong app, local changes or the demo it stops and
      writes nothing; without --release it behaves as before.
+  3. (Dec 2026, review G4) build.sh --release also refuses a developer
+     build (SAFEKEEP_DEV_SHELL=1) and any Chromium override (UC_*), and
+     make-update.sh --release refuses an OS holding etc/safekeep-dev-shell.
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -43,14 +46,15 @@ end = src.index('echo ""\n', src.index('(Not a release build.')) + len('echo ""\
 block = src[start:end]
 ck('the check comes before any slow step (Phase 1)', start < src.index('# PHASE 1: HOST DEPENDENCIES'))
 
-def run_build(stamp, *args):
+def run_build(stamp, *args, env=None):
     d = tempfile.mkdtemp()
     os.makedirs(os.path.join(d, 'src', 'dist'))
     if stamp is not None:
         open(os.path.join(d, 'src', 'dist', 'boot.html'), 'w').write(app(stamp))
     script = os.path.join(d, 'check.sh')
     open(script, 'w').write('set -e\n' + block + 'echo CONTINUED\n')
-    r = subprocess.run(['bash', script, *args], cwd=d, capture_output=True, text=True)
+    clean = {k: v for k, v in os.environ.items() if k not in ('SAFEKEEP_DEV_SHELL', 'UC_ALLOW_UNPINNED', 'UC_PIN_TAG', 'UC_EXPECTED_SHA256')}
+    r = subprocess.run(['bash', script, *args], cwd=d, capture_output=True, text=True, env={**clean, **(env or {})})
     shutil.rmtree(d)
     return r.returncode, r.stdout + r.stderr
 
@@ -76,12 +80,24 @@ rc, out = run_build(REL, '--bogus')
 ck('an unknown option: stops', rc == 1 and 'unknown option --bogus' in out, out)
 rc, out = run_build(QUICK)
 ck('without --release: goes on with any app, and says which and how to make a release', rc == 0 and 'CONTINUED' in out and QUICK in out and 'Not a release build' in out, out)
+rc, out = run_build(REL, '--release', '1.64', env={'SAFEKEEP_DEV_SHELL': '1'})
+ck('--release with SAFEKEEP_DEV_SHELL=1 (Terminal and File Explorer): stops before building', rc == 1 and 'CONTINUED' not in out and "can't use SAFEKEEP_DEV_SHELL=1" in out, out)
+rc, out = run_build(REL, '--release', '1.64', env={'SAFEKEEP_DEV_SHELL': '0'})
+ck('…SAFEKEEP_DEV_SHELL=0 is fine', rc == 0 and 'CONTINUED' in out, out)
+for var, val in (('UC_ALLOW_UNPINNED', '1'), ('UC_PIN_TAG', '156.0.8078.47-1'), ('UC_EXPECTED_SHA256', 'a' * 64)):
+    rc, out = run_build(REL, '--release', '1.64', env={var: val})
+    ck('--release with %s set (a Chromium other than the pinned one): stops' % var, rc == 1 and 'CONTINUED' not in out and var + ' (Chromium must be the one pinned' in out, out)
+rc, out = run_build(REL, '--release', '1.64', env={'SAFEKEEP_DEV_SHELL': '1', 'UC_ALLOW_UNPINNED': '1'})
+ck('…both: names both', rc == 1 and 'SAFEKEEP_DEV_SHELL=1' in out and 'UC_ALLOW_UNPINNED' in out, out)
+rc, out = run_build(QUICK, env={'SAFEKEEP_DEV_SHELL': '1', 'UC_ALLOW_UNPINNED': '1'})
+ck('without --release, a developer build still goes on', rc == 0 and 'CONTINUED' in out, out)
 
 print('\n2. make-update.sh --release')
 have_tools = shutil.which('mksquashfs') and shutil.which('unsquashfs')
-ck('mksquashfs and unsquashfs are available for this test', bool(have_tools))
+if not have_tools:
+    print('  SKIP make-update.sh runs (mksquashfs/unsquashfs not installed: apt install squashfs-tools)')
 
-def run_update(stamp, *args):
+def run_update(stamp, *args, dev_shell=False):
     d = tempfile.mkdtemp()
     shutil.copy(os.path.join(OS_DIR, 'make-update.sh'), d)
     open(os.path.join(d, 'build.sh'), 'w').write('# placeholder\n')
@@ -90,6 +106,8 @@ def run_update(stamp, *args):
     os.makedirs(os.path.join(tree, 'etc'))
     open(os.path.join(tree, 'opt', 'safekeep', 'boot.html'), 'w').write(app(stamp))
     open(os.path.join(tree, 'etc', 'safekeep-chromium'), 'w').write('pinned 155.0.8059.84-1 abc\n')
+    if dev_shell:
+        open(os.path.join(tree, 'etc', 'safekeep-dev-shell'), 'w').write('SafeKeep developer build: Terminal and File Explorer enabled. Not for release.\n')
     st = os.path.join(d, 'workspace', 'staging', 'casper')
     os.makedirs(st)
     subprocess.run(['mksquashfs', tree, os.path.join(st, 'filesystem.squashfs'), '-noappend', '-quiet'], check=True, capture_output=True)
@@ -115,6 +133,10 @@ if have_tools:
     ck('without --release: as before (the v1.63 app makes SafeKeep-Update-v1.63.tar)', rc == 0 and made == ['SafeKeep-Update-v1.63.tar'], (out, made))
     rc, out, made = run_update(LOCAL)
     ck('without --release, local changes: a -build file, as before', rc == 0 and made == ['SafeKeep-Update-v1.64-build510.tar'], (out, made))
+    rc, out, made = run_update(REL, '--release', '1.64', dev_shell=True)
+    ck('a developer build (etc/safekeep-dev-shell in the OS) with --release: stops, writes nothing', rc != 0 and not made and 'developer build' in out, (out, made))
+    rc, out, made = run_update(REL, dev_shell=True)
+    ck('…without --release: a -build file marked not for a release', rc == 0 and made == ['SafeKeep-Update-v1.64-build510.tar'] and 'NOT FOR A RELEASE' in out and 'developer build' in out, (out, made))
 
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

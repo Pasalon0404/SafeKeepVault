@@ -401,9 +401,35 @@ apt-get install -y --no-install-recommends \
     git curl xz-utils cpio kmod dkms \
     linux-headers-generic build-essential
 
+# Both repositories are pinned to a commit and checked after download, so
+# a changed or compromised upstream can't reach the image (the driver is a
+# kernel module). The firmware Makefile downloads Apple's driver itself;
+# extract-firmware.sh checks it and the extracted firmware against SHA-256
+# hashes in this pinned commit and stops on a mismatch.
+# To update: read the upstream changes, then change the commit here.
+FWHD_REPO="https://github.com/patjak/facetimehd-firmware.git"
+FWHD_COMMIT="961774dc3bbcb77c5b1ed257b179fb37d0d9534e"   # 2026-11-06
+BCWC_REPO="https://github.com/patjak/bcwc_pcie.git"
+BCWC_COMMIT="4159eef064e4170cbd94fd6c633cbd04bf589c4d"   # 2026-11-20
+
+# fetch_pinned URL COMMIT DIR: that exact commit, or the build stops.
+fetch_pinned() {
+    rm -rf "$3"
+    git init -q "$3"
+    git -C "$3" fetch -q --depth 1 "$1" "$2"
+    git -C "$3" checkout -q FETCH_HEAD
+    local got
+    got=$(git -C "$3" rev-parse HEAD)
+    if [ "$got" != "$2" ]; then
+        echo "ERROR: $1 gave commit $got, expected $2" >&2
+        exit 1
+    fi
+    echo "  $1 at pinned commit $2"
+}
+
 echo "Building FaceTime HD firmware..."
 FWHD_BUILD="/tmp/facetimehd-firmware"
-git clone --depth 1 https://github.com/patjak/facetimehd-firmware.git "$FWHD_BUILD"
+fetch_pinned "$FWHD_REPO" "$FWHD_COMMIT" "$FWHD_BUILD"
 cd "$FWHD_BUILD"
 make
 make install   # installs to /usr/lib/firmware/facetimehd/
@@ -412,7 +438,7 @@ rm -rf "$FWHD_BUILD"
 
 echo "Building FaceTime HD kernel driver (bcwc_pcie) via DKMS..."
 BCWC_BUILD="/tmp/bcwc_pcie"
-git clone --depth 1 https://github.com/patjak/bcwc_pcie.git "$BCWC_BUILD"
+fetch_pinned "$BCWC_REPO" "$BCWC_COMMIT" "$BCWC_BUILD"
 
 # Determine the installed kernel version for DKMS registration.
 # Inside the chroot we may not be running the target kernel, so

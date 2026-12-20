@@ -498,5 +498,43 @@ console.log('\n16. Early boot log (a hung boot leaves a trace)');
     && /seq 1 21/.test(blk) && /sleep 30/.test(blk) && /sync -f "\$DATA_MOUNT\/safekeep-boot\.log"/.test(blk) && /\) &/.test(blk));
 }
 
+console.log('\n17. FaceTime HD driver and firmware sources are pinned by commit');
+{
+  const setup = read('chroot-setup.sh');
+  ck('no unpinned git clone is left in chroot-setup.sh', !/\bgit clone\b/.test(setup));
+  ck('both repositories have a full 40-character commit pinned',
+    /^FWHD_COMMIT="[0-9a-f]{40}"/m.test(setup) && /^BCWC_COMMIT="[0-9a-f]{40}"/m.test(setup)
+    && /^FWHD_REPO="https:\/\/github\.com\/patjak\/facetimehd-firmware\.git"$/m.test(setup)
+    && /^BCWC_REPO="https:\/\/github\.com\/patjak\/bcwc_pcie\.git"$/m.test(setup));
+  ck('both are fetched through fetch_pinned',
+    /fetch_pinned "\$FWHD_REPO" "\$FWHD_COMMIT" "\$FWHD_BUILD"/.test(setup) && /fetch_pinned "\$BCWC_REPO" "\$BCWC_COMMIT" "\$BCWC_BUILD"/.test(setup));
+  const fn = (setup.match(/\nfetch_pinned\(\) \{[\s\S]*?\n\}\n/) || [''])[0];
+  ck('fetch_pinned is defined', !!fn);
+  if (fn) {
+    const root = mkdtempSync(join(tmpdir(), 'sk-pin-'));
+    const g = (args) => spawnSync('git', args, { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    const up = join(root, 'up');
+    g(['init', '-q', up]);
+    writeFileSync(join(up, 'f'), 'one'); g(['-C', up, 'add', 'f']); g(['-C', up, 'commit', '-qm', 'one']);
+    const first = g(['-C', up, 'rev-parse', 'HEAD']).stdout.trim();
+    writeFileSync(join(up, 'f'), 'two'); g(['-C', up, 'commit', '-qam', 'two']);
+    const run = (commit) => bash('set -e\nset -o pipefail\n' + fn + `\nfetch_pinned "file://${up}" "${commit}" "${root}/out"\necho DONE`);
+    let r = run(first);
+    ck('a pinned older commit is checked out, not the newest one',
+      r.status === 0 && /DONE/.test(r.stdout) && readFileSync(join(root, 'out', 'f'), 'utf8') === 'one', r.stderr);
+    r = run('0123456789abcdef0123456789abcdef01234567');
+    ck('a commit the repository doesn\'t have stops the build', r.status !== 0 && !/DONE/.test(r.stdout));
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+console.log('\n18. Release builds: the right app, no developer build, the pinned Chromium (tests/test-release-check.py)');
+{
+  const r = spawnSync('python3', [join(OS, 'tests', 'test-release-check.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const skip = (r.stdout || '').split('\n').filter((l) => /SKIP/.test(l)).join(' ');
+  if (skip) console.log('  (' + skip.trim() + ')');
+  ck('build.sh --release and make-update.sh --release pass their tests', r.status === 0, (r.stdout || '').split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ') + (r.stderr || ''));
+}
+
 console.log(`\nOS LOCKDOWN: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

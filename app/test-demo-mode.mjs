@@ -70,7 +70,7 @@ const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/
 check('CSP: connect-src \'none\', default-src \'none\', no remote script sources', /connect-src 'none'/.test(csp) && /default-src 'none'/.test(csp) && /script-src 'unsafe-inline' 'wasm-unsafe-eval'/.test(csp) && !/https?:/.test(csp), csp);
 check('no third-party scripts: no <script src>, no stylesheet links', !/<script[^>]+\bsrc=/i.test(html) && !/<link[^>]+rel=["']?stylesheet/i.test(html));
 check('one self-contained file (plus the favicon), no boot.html or CNAME beside it', readdirSync(new URL('./dist-demo-file/', import.meta.url)).every((f) => [DEMO_NAME, 'favicon.svg'].includes(f)));
-check('the marker and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';\(function\(\)\{function wipe/.test(html));
+check('the marker and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';if\(location\.protocol!=="file:"\)\{[^\n]*?throw new Error\("SafeKeep demo file: open it from your computer, not from a web address\."\);\}\(function\(\)\{function wipe/.test(html));
 check('print watermark: "Printed from the demo file"', /Printed from the demo file/.test(html) && !/NOT A REAL BACKUP/.test(html));
 check('no online-demo text: "online demo", "fetched fresh", "ONLINE DEMO"', !/online demo|fetched fresh|ONLINE DEMO/i.test(html), (html.match(/.{60}(online demo|fetched fresh).{60}/i) || [''])[0]);
 
@@ -151,16 +151,31 @@ r = await page.evaluate(async () => {
     const m = window.BtcMath.bip39.generateMnemonic(window.BtcMath.wordlist, 128);
     const a = await window.SafeKeepOS.generateMasterSeed(128), b = await window.SafeKeepOS.generateMasterSeed(256);
     const ok = (x) => x && window.BtcMath.bip39.validateMnemonic(x.mnemonic, window.BtcMath.wordlist);
+    // An extra argument (the old typed-entropy bytes) changes nothing: still the checked draw.
     const dice = new Uint8Array(32).fill(7), c = await window.SafeKeepOS.generateMasterSeed(256, dice);
     const out = { lib: !/^(abandon )+/.test(m), a: a.wordCount, b: b.wordCount, valid: ok(a) && ok(b) && ok(c),
         abandon: [a, b, c].some((x) => /^(abandon )+/.test(x.mnemonic)), differ: a.mnemonic !== b.mnemonic && b.mnemonic !== c.mnemonic };
     return out;
 });
 check('generated seeds are real (not swapped for a demo seed)', r.lib);
-check('Generate (SafeKeepOS.generateMasterSeed) makes a real new seed, never the public test seeds, with or without your own entropy',
+check('Generate (SafeKeepOS.generateMasterSeed) makes a real new seed, never the public test seeds',
     r.a === 12 && r.b === 24 && r.valid && !r.abandon && r.differ, JSON.stringify(r));
 await page.evaluate((real) => window.SafeKeepOS.restoreMasterSeed(real), REAL);
-check('the public test seeds are only in the dev server\'s tools', !/DUMMY_MN_12/.test(boot) && /generateMasterSeed: async function \(strength, userBytes\)/.test(boot));
+check('the public test seeds are only in the dev server\'s tools', !/DUMMY_MN_12/.test(boot) && /generateMasterSeed: async function \(strength\) \{/.test(boot));
+r = await page.evaluate(async () => {
+    // Without the checked random source, new seeds refuse: no raw draw.
+    const keep = window.generateHardenedEntropy, before = window.SeedSession.get() && window.SeedSession.get().mnemonic;
+    let gen = '', easy = '';
+    window.generateHardenedEntropy = undefined;
+    try { await window.SafeKeepOS.generateMasterSeed(256); gen = 'made a seed'; } catch (e) { gen = e.message; }
+    try { await eob_generateSecureSeed(); } catch (e) { easy = 'threw ' + e.message; }
+    const status = (document.getElementById('boot-status') || document.body).textContent;
+    window.generateHardenedEntropy = keep;
+    const after = window.SeedSession.get() && window.SeedSession.get().mnemonic;
+    return { gen, easy, refused: /Seed generation stopped: the checked random number source/.test(status), same: before === after };
+});
+check('without the checked random source, Generate and the one-click button refuse (no raw getRandomValues seed)',
+    /Seed generation stopped: the checked random number source/.test(r.gen) && r.refused && r.same, JSON.stringify(r));
 r = await page.evaluate(async () => {
     const reason = typeof _docsUnavailableReason === 'function' ? _docsUnavailableReason() : 'missing';
     const saved = await window.SafeKeepOS.saveDocument('will.txt', new TextEncoder().encode('hello'));

@@ -22,6 +22,9 @@
  *   - The page can't send anything anywhere: its Content-Security-Policy
  *     has connect-src 'none', and it loads no third-party scripts.
  *   - A watermark on every printout: "Printed from the demo file".
+ *   - Opened from a web address instead of from disk, it doesn't run at all:
+ *     its first <head> script stops the page and says to save the file and
+ *     open it from the computer (demoOpenedFromWeb, WRONG_PLACE_GUARD).
  */
 
 /**
@@ -42,6 +45,53 @@ export function demoKind(win = (typeof window !== 'undefined' ? window : undefin
 export function isDemoActive(win) {
     return demoKind(win) !== '';
 }
+
+/**
+ * True when the demo file was opened from a web address (http:, https: or
+ * anything but file:). It must not run there: whoever runs the site could
+ * have changed it, and the warning screen and banner are only for file:.
+ * The demo file's first <head> script (WRONG_PLACE_GUARD, added by
+ * build-offline.mjs) stops the page; boot-entry.js checks again in case a
+ * browser kept going.
+ */
+export function demoOpenedFromWeb(win = (typeof window !== 'undefined' ? window : undefined)) {
+    try {
+        return !!win && win.SKV_DEMO === 'file' && win.location.protocol !== 'file:';
+    } catch (_) {
+        return true;
+    }
+}
+
+/** What the page shows instead of the app when demoOpenedFromWeb(). Static text only. */
+export const WRONG_PLACE_HTML =
+    '<head><meta charset="utf-8"><title>Open the demo file from your computer</title></head>' +
+    '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b0d;color:#f0f0f0;font:16px/1.55 system-ui,-apple-system,sans-serif">' +
+    '<div id="skv-demo-wrong-place" role="alert" style="max-width:620px;margin:24px;background:#151518;border:2px solid #f7931a;border-radius:12px;padding:28px 30px">' +
+    '<h1 style="margin:0 0 14px;font-size:24px;color:#f7931a">Save this file, then open it from your computer</h1>' +
+    '<p>The SafeKeepVault demo file runs only when it’s opened from your computer. ' +
+    'This copy was opened from a web address, so it has stopped: a copy on a website could have been changed by whoever runs the site.</p>' +
+    '<p>Download the demo file from <a style="color:#f7931a" href="https://safekeepbitcoin.com/download.html">safekeepbitcoin.com/download.html</a>, ' +
+    'check it as the download page explains, then double-click the saved file to open it.</p>' +
+    '</div></body>';
+
+/**
+ * Stops the page and shows WRONG_PLACE_HTML. window.stop() ends parsing, so
+ * no later script in the file runs; the page is drawn once the parser has
+ * finished closing the document.
+ */
+export function stopWrongPlace(win = window) {
+    try { win.stop(); } catch (_) {}
+    const show = () => { try { win.document.documentElement.innerHTML = WRONG_PLACE_HTML; } catch (_) {} };
+    show();
+    win.setTimeout(show, 0);
+}
+
+/** The demo file's first <head> script runs this (as text) before anything else. */
+export const WRONG_PLACE_GUARD =
+    'if(location.protocol!=="file:"){try{window.stop();}catch(e){}' +
+    'var skvWrongPlace=' + JSON.stringify(WRONG_PLACE_HTML) + ';' +
+    'setTimeout(function(){document.documentElement.innerHTML=skvWrongPlace;},0);' +
+    'throw new Error("SafeKeep demo file: open it from your computer, not from a web address.");}';
 
 // ---------------------------------------------------------------------------
 //  On-screen parts (demo only)
