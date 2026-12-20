@@ -70,7 +70,7 @@ const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/
 check('CSP: connect-src \'none\', default-src \'none\', no remote script sources', /connect-src 'none'/.test(csp) && /default-src 'none'/.test(csp) && /script-src 'unsafe-inline' 'wasm-unsafe-eval'/.test(csp) && !/https?:/.test(csp), csp);
 check('no third-party scripts: no <script src>, no stylesheet links', !/<script[^>]+\bsrc=/i.test(html) && !/<link[^>]+rel=["']?stylesheet/i.test(html));
 check('one self-contained file (plus the favicon), no boot.html or CNAME beside it', readdirSync(new URL('./dist-demo-file/', import.meta.url)).every((f) => [DEMO_NAME, 'favicon.svg'].includes(f)));
-check('the marker and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';\(function\(\)\{function wipe/.test(html));
+check('the marker and the memory storage come first in <head>', /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*<meta name="description"[^>]*>\s*<script>window\.SKV_DEMO = 'file';if\(location\.protocol!=="file:"\)\{[^\n]*?throw new Error\("SafeKeep demo file: open it from your computer, not from a web address\."\);\}\(function\(\)\{function wipe/.test(html));
 check('print watermark: "Printed from the demo file"', /Printed from the demo file/.test(html) && !/NOT A REAL BACKUP/.test(html));
 check('no online-demo text: "online demo", "fetched fresh", "ONLINE DEMO"', !/online demo|fetched fresh|ONLINE DEMO/i.test(html), (html.match(/.{60}(online demo|fetched fresh).{60}/i) || [''])[0]);
 

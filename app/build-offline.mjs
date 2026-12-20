@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'fs';
 import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
+import { WRONG_PLACE_GUARD } from './shared/demo-mode.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -224,6 +225,9 @@ async function buildOfflineSuite() {
 //     (connect-src 'none'), so the page can't send anything anywhere;
 //   - window.SKV_DEMO = 'file', which switches on the demo's warning screen
 //     and network banner (shared/demo-mode.js) and the in-memory dev mock;
+//   - WRONG_PLACE_GUARD (shared/demo-mode.js): opened from anything but
+//     file:, the page stops there and says to save the file and open it
+//     from the computer;
 //   - in-memory localStorage and sessionStorage (DEMO_STORAGE_SHIM), so
 //     nothing the app stores outlives the tab.
 // The release build never gets these.
@@ -287,7 +291,7 @@ function finishDemoFile(bootHtmlPath) {
     const inject =
         '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + DEMO_CSP + '">\n' +
         '    <meta name="description" content="SafeKeepVault demo file. The full app, running from this computer: take it offline, and don\u2019t use it for real bitcoin. Nothing is kept after the tab closes.">\n' +
-        "    <script>window.SKV_DEMO = 'file';" + DEMO_STORAGE_SHIM + '</script>';
+        "    <script>window.SKV_DEMO = 'file';" + WRONG_PLACE_GUARD + DEMO_STORAGE_SHIM + '</script>';
     const out = html.replace(HEAD_RE, inject);
     let release = '0.0';
     try { release = readFileSync(resolve(__dirname, 'VERSION'), 'utf8').trim() || release; } catch (_) {}

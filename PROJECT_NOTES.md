@@ -59,6 +59,12 @@ No version bump. These need release notes at the next release.
   checkout isn't that commit. The firmware's Makefile still checks
   Apple's download against hashes in that pinned repo. Changes
   `chroot-setup.sh`, so the next flash drive needs a full `build.sh`.
+- **Demo file opened from a web address stops** (review G8): a copy put
+  on a website used to run with no warning screen or banner (those need
+  file:). Now the demo file's first `<head>` script stops the page there
+  and says to save the file and open it from the computer; boot-entry.js
+  stops it too if a browser kept going, before any library is exposed.
+  `test-demo-file.mjs` section 7 opens it over https both ways.
 
 ### v1.74 (Dec 13, 2026)
 

@@ -40,7 +40,7 @@ import { generateMnemonics, combineMnemonics, Share as Slip39Share } from 'shami
 
 // The demo file (inactive unless the file sets window.SKV_DEMO = 'file' and is
 // opened from disk): the warning screen, the network banner and a notice helper.
-import { isDemoActive, installDemoUi, notice as demoNotice } from './shared/demo-mode.js';
+import { isDemoActive, installDemoUi, notice as demoNotice, demoOpenedFromWeb, stopWrongPlace } from './shared/demo-mode.js';
 
 // Miniscript: policy compilation for advanced custody (wsh(miniscript(...)))
 // @bitcoinerlab/miniscript compiles policies → witness scripts
@@ -74,6 +74,12 @@ for (const [family, url] of [['SKB Inter', _skbInterUrl], ['SKB JetBrains Mono',
 // Expose to window so boot.js and inline scripts can use them.
 // The demo file uses the same libraries, with your own seeds
 // (shared/demo-mode.js).
+// The demo file opened from a web address: its <head> already stopped the
+// page; if a browser kept going, stop here before any library is exposed.
+if (demoOpenedFromWeb()) {
+  stopWrongPlace();
+  throw new Error('SafeKeep demo file: open it from your computer, not from a web address.');
+}
 const realBtcMath = { bip39, wordlist, HDKey, btcSigner, secp256k1, schnorr };
 const demoActive = isDemoActive();
 window.BtcMath = realBtcMath;
