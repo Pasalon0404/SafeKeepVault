@@ -247,48 +247,24 @@ const SafeKeepOS = (() => {
 
   /**
    * Generate a new random BIP-39 mnemonic and write it as master-seed.json.
-   *
-   * If `userEntropyBytes` is supplied (a Uint8Array of length strength/8),
-   * those bytes are XOR-mixed with a fresh draw from the system CSPRNG and
-   * used as the entropy input for BIP-39. This is the BYOE (Bring Your Own
-   * Entropy) path — it defends against a compromised or weak system RNG by
-   * ensuring the final entropy is at least as random as the stronger of the
-   * two sources (XOR with an independent uniform is a secure extractor).
-   *
-   * If `userEntropyBytes` is omitted, the CSPRNG is trusted on its own. The
-   * SafeKeep UI should never omit it for new-seed generation.
+   * The entropy is the hardened, health-checked draw (entropy-harden.js).
+   * The app's own seed creation is the Forge (the Entropy Generator); this
+   * is its one-click API.
    *
    * @param {number} strength - 128 (12 words) or 256 (24 words). Default: 256.
-   * @param {Uint8Array=} userEntropyBytes - Optional user-supplied entropy bytes.
    * @returns {{ mnemonic, fingerprint, wordCount }} on success
    * @throws if BtcMath is not available or write fails
    */
-  async function generateMasterSeed(strength = 256, userEntropyBytes = null) {
+  async function generateMasterSeed(strength = 256) {
     const { bip39, wordlist } = _requireBtcMath();
 
-    const byteLen = strength / 8;
-    let mnemonic;
-    if (userEntropyBytes && userEntropyBytes.byteLength === byteLen) {
-      // --- BYOE path: XOR user entropy with a fresh CSPRNG draw ---
-      const systemBytes = new Uint8Array(byteLen);
-      crypto.getRandomValues(systemBytes);
-      const mixed = new Uint8Array(byteLen);
-      for (let i = 0; i < byteLen; i++) {
-        mixed[i] = systemBytes[i] ^ userEntropyBytes[i];
-      }
-      mnemonic = bip39.entropyToMnemonic(mixed, wordlist);
-      // Best-effort zeroization of the transient buffers
-      systemBytes.fill(0);
-      mixed.fill(0);
-    } else {
-      // --- Hardened CSPRNG path (1-click) ---
-      // No user-supplied entropy: instead of trusting generateMnemonic's raw
-      // getRandomValues draw, salt a full CSPRNG draw with background noise
-      // via SHA-256. Provably >= CSPRNG strength (see entropy-harden.js).
-      const hardened = await generateHardenedEntropy(byteLen);
-      mnemonic = bip39.entropyToMnemonic(hardened, wordlist);
-      hardened.fill(0);
-    }
+    // The hardened, health-checked draw (see entropy-harden.js): a full
+    // CSPRNG draw salted with background noise via SHA-256. There is no
+    // other path: the old one that XORed typed text with a raw draw was
+    // deleted (Dec 2026, review G6).
+    const hardened = await generateHardenedEntropy(strength / 8);
+    const mnemonic = bip39.entropyToMnemonic(hardened, wordlist);
+    hardened.fill(0);
 
     const fingerprint = await _computeFingerprint(mnemonic);
 

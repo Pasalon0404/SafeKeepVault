@@ -151,16 +151,31 @@ r = await page.evaluate(async () => {
     const m = window.BtcMath.bip39.generateMnemonic(window.BtcMath.wordlist, 128);
     const a = await window.SafeKeepOS.generateMasterSeed(128), b = await window.SafeKeepOS.generateMasterSeed(256);
     const ok = (x) => x && window.BtcMath.bip39.validateMnemonic(x.mnemonic, window.BtcMath.wordlist);
+    // An extra argument (the old typed-entropy bytes) changes nothing: still the checked draw.
     const dice = new Uint8Array(32).fill(7), c = await window.SafeKeepOS.generateMasterSeed(256, dice);
     const out = { lib: !/^(abandon )+/.test(m), a: a.wordCount, b: b.wordCount, valid: ok(a) && ok(b) && ok(c),
         abandon: [a, b, c].some((x) => /^(abandon )+/.test(x.mnemonic)), differ: a.mnemonic !== b.mnemonic && b.mnemonic !== c.mnemonic };
     return out;
 });
 check('generated seeds are real (not swapped for a demo seed)', r.lib);
-check('Generate (SafeKeepOS.generateMasterSeed) makes a real new seed, never the public test seeds, with or without your own entropy',
+check('Generate (SafeKeepOS.generateMasterSeed) makes a real new seed, never the public test seeds',
     r.a === 12 && r.b === 24 && r.valid && !r.abandon && r.differ, JSON.stringify(r));
 await page.evaluate((real) => window.SafeKeepOS.restoreMasterSeed(real), REAL);
-check('the public test seeds are only in the dev server\'s tools', !/DUMMY_MN_12/.test(boot) && /generateMasterSeed: async function \(strength, userBytes\)/.test(boot));
+check('the public test seeds are only in the dev server\'s tools', !/DUMMY_MN_12/.test(boot) && /generateMasterSeed: async function \(strength\) \{/.test(boot));
+r = await page.evaluate(async () => {
+    // Without the checked random source, new seeds refuse: no raw draw.
+    const keep = window.generateHardenedEntropy, before = window.SeedSession.get() && window.SeedSession.get().mnemonic;
+    let gen = '', easy = '';
+    window.generateHardenedEntropy = undefined;
+    try { await window.SafeKeepOS.generateMasterSeed(256); gen = 'made a seed'; } catch (e) { gen = e.message; }
+    try { await eob_generateSecureSeed(); } catch (e) { easy = 'threw ' + e.message; }
+    const status = (document.getElementById('boot-status') || document.body).textContent;
+    window.generateHardenedEntropy = keep;
+    const after = window.SeedSession.get() && window.SeedSession.get().mnemonic;
+    return { gen, easy, refused: /Seed generation stopped: the checked random number source/.test(status), same: before === after };
+});
+check('without the checked random source, Generate and the one-click button refuse (no raw getRandomValues seed)',
+    /Seed generation stopped: the checked random number source/.test(r.gen) && r.refused && r.same, JSON.stringify(r));
 r = await page.evaluate(async () => {
     const reason = typeof _docsUnavailableReason === 'function' ? _docsUnavailableReason() : 'missing';
     const saved = await window.SafeKeepOS.saveDocument('will.txt', new TextEncoder().encode('hello'));

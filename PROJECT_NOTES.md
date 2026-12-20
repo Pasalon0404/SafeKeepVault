@@ -71,6 +71,14 @@ No version bump. These need release notes at the next release.
   `UC_EXPECTED_SHA256`) is set; `make-update.sh --release` stops if the OS
   holds `/etc/safekeep-dev-shell`. `tests/test-release-check.py` covers
   them and now runs from `test-os-lockdown.mjs` (section 18).
+- **Old BYOE seed code deleted; no raw-draw fallback** (review G6): the
+  hidden Welcome panel's "Entropy Injection" XORed typed text with a raw
+  `getRandomValues` draw (shared/boot.js, the dev mock, the Temporary
+  Session and Amnesia paths), skipping the RNG health check. All of it is
+  gone; `generateMasterSeed(strength)` uses only the checked draw. The
+  one-click button and the RAM-only paths now refuse ("Seed generation
+  stopped…") if entropy-harden.js isn't loaded, as the Forge does, instead
+  of using a raw draw or `bip39.generateMnemonic`.
 
 ### v1.74 (Dec 13, 2026)
 

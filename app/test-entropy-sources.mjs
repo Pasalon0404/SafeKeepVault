@@ -224,6 +224,17 @@ console.log('\n7. boot.html wiring');
         forge.includes('Mix.mixWithDeviceRandom(hashArray, entropyLength, _eobPreviewDevice ? { deviceBytes: _eobPreviewDevice } : undefined)')
         && html.includes('await window.SKEntropyMix.drawCheckedRandom(32)'));
     ck('mixed forge no longer XORs', !forge.includes('^ sysEntropy') && !forge.includes('getRandomValues'));
+    // Review G6 (Dec 2026): the old BYOE path XORed typed text with a raw,
+    // unchecked getRandomValues draw, and the one-click paths fell back to
+    // a raw draw. Both are gone: a new seed is the Forge's or the checked draw.
+    const bootJs = readFileSync(new URL('./shared/boot.js', import.meta.url), 'utf8');
+    ck('no BYOE code left (typed text XORed with a raw draw)',
+        !/userEntropyBytes|userBytes|_byoe|doGenerate\(|_ephemeralGenerateAndCommit|byoe-/.test(html) && !/userEntropyBytes/.test(bootJs), '');
+    ck('no raw-draw fallback for a new seed: no bip39.generateMnemonic, the one-click and Temporary Session paths refuse instead',
+        !/bip39\.generateMnemonic\(/.test(html) && !/_eobEntropyMode = 'plain'/.test(html)
+        && (html.match(/if \(typeof window\.generateHardenedEntropy !== 'function'\) throw new Error\('Seed generation stopped: the checked random number source/g) || []).length === 3);
+    ck('shared/boot.js generateMasterSeed takes only the word count and uses the checked draw',
+        /async function generateMasterSeed\(strength = 256\) \{[\s\S]{0,600}?await generateHardenedEntropy\(strength \/ 8\)/.test(bootJs));
     ck('mixed forge empties the pool afterwards', forge.includes('_eobResetCollection();'));
     const resetFn = fn('function _eobResetCollection');
     ck('_eobResetCollection clears pool, credits, rolls, cards and mouse',

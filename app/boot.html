@@ -3654,89 +3654,6 @@
       cursor: not-allowed;
     }
 
-    /* ---- Bring Your Own Entropy (BYOE) ---- */
-    .byoe-block {
-      margin: 1rem 0 1.25rem;
-      padding: 1rem;
-      background: var(--skb-bg-input);
-      border: 1px solid var(--skb-border);
-      border-left: 3px solid var(--skb-primary);
-      text-align: left;
-    }
-    .byoe-title {
-      margin: 0 0 0.5rem;
-      font-family: var(--skb-mono);
-      font-size: 0.8125rem;
-      font-weight: 900;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--skb-primary);
-    }
-    .byoe-prompt {
-      margin: 0 0 0.75rem;
-      font-size: 0.8125rem;
-      line-height: 1.5;
-      color: var(--skb-text-muted);
-    }
-    .byoe-prompt strong {
-      color: var(--skb-text);
-    }
-    .byoe-mono {
-      font-family: var(--skb-mono);
-      color: var(--skb-text-dim);
-    }
-    .byoe-input {
-      width: 100%;
-      resize: vertical;
-      min-height: 4.5rem;
-      margin-bottom: 0.65rem;
-      font-family: var(--skb-mono);
-      font-size: 0.9375rem;
-      letter-spacing: 0.05em;
-    }
-    .byoe-meter {
-      margin-bottom: 0.65rem;
-    }
-    .byoe-meter-bar {
-      height: 6px;
-      background: var(--skb-bg-tertiary);
-      border: 1px solid var(--skb-border);
-      overflow: hidden;
-    }
-    .byoe-meter-fill {
-      height: 100%;
-      background: var(--skb-primary);
-      transition: width 120ms ease-out;
-    }
-    .byoe-meter-fill.ready {
-      background: #10b981;
-    }
-    .byoe-meter-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 0.35rem;
-      font-family: var(--skb-mono);
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--skb-text-muted);
-    }
-    .byoe-ready-badge {
-      padding: 0.15rem 0.5rem;
-      background: rgba(16, 185, 129, 0.15);
-      color: #10b981;
-      border: 1px solid rgba(16, 185, 129, 0.6);
-      font-size: 0.6875rem;
-      letter-spacing: 0.12em;
-    }
-    .byoe-note {
-      margin: 0;
-      font-size: 0.75rem;
-      line-height: 1.5;
-      color: var(--skb-text-muted);
-      font-style: italic;
-    }
 
 
     /* ============================================
@@ -6838,7 +6755,7 @@
                 A master seed exists on this device. To generate or restore a different seed, perform a <strong>Factory Reset</strong> from the Dashboard first.</p>
             </div>
 
-            <!-- Generate: word count selection + Bring-Your-Own-Entropy (BYOE) -->
+            <!-- Generate: an empty, always hidden sink (see showGeneratePanel). -->
             <div id="generate-panel">
                 <div class="generate-panel-inner">
                     <h3>Choose Seed Length</h3>
@@ -6851,43 +6768,6 @@
                             <span class="word-count-num">24</span>
                             <span class="word-count-label">words (recommended)</span>
                         </div>
-                    </div>
-
-                    <!-- ---- Entropy Injection (BYOE) ---- -->
-                    <div class="byoe-block">
-                        <h4 class="byoe-title">Entropy Injection</h4>
-                        <p class="byoe-prompt">
-                            Type at least <strong>50 characters</strong> of physical entropy below.
-                            Roll casino dice and type the results (e.g. <span class="byoe-mono">3 1 6 4 2 5 1 6 3&hellip;</span>),
-                            or blindly mash the keyboard. Do not use words, dates, or patterns.
-                        </p>
-                        <textarea id="byoe-input"
-                                  class="skb-input byoe-input"
-                                  rows="4"
-                                  spellcheck="false"
-                                  autocomplete="off"
-                                  autocapitalize="off"
-                                  autocorrect="off"
-                                  placeholder="Mash the keyboard or type 50+ dice rolls..."
-                                  oninput="_byoeOnInput()"></textarea>
-                        <div class="byoe-meter">
-                            <div class="byoe-meter-bar">
-                                <div id="byoe-meter-fill" class="byoe-meter-fill" style="width: 0%;"></div>
-                            </div>
-                            <div class="byoe-meter-label">
-                                <span id="byoe-count">0</span> / 50 characters
-                                <span id="byoe-ready" class="byoe-ready-badge" style="display: none;">READY</span>
-                            </div>
-                        </div>
-                        <p class="byoe-note">
-                            Your physical input is SHA-256 hashed and mathematically XOR-combined
-                            with the system RNG to guarantee true randomness.
-                        </p>
-                    </div>
-
-                    <div class="generate-actions">
-                        <button type="button" class="skb-btn btn-secondary" onclick="hideGeneratePanel()">Back</button>
-                        <button type="button" class="skb-btn skb-btn--primary" id="byoe-generate-btn" onclick="doGenerate()" disabled>Generate</button>
                     </div>
                 </div>
             </div>
@@ -12653,22 +12533,15 @@ window.addEventListener('DOMContentLoaded', () => {
             return { state: 'welcome', seed: null };
         },
 
-        generateMasterSeed: async function (strength, userBytes) {
+        generateMasterSeed: async function (strength) {
             // A real new seed, made as shared/boot.js makes it on the flash
-            // drive: a fresh CSPRNG draw XORed with the user's entropy when
-            // given, else the hardened CSPRNG draw. (It used to return the
-            // public abandon test seeds; the demo file runs this mock.)
+            // drive: the hardened, health-checked draw, or nothing. (It used
+            // to return the public abandon test seeds; the demo file runs
+            // this mock.)
             var btc = window.BtcMath;
             if (!btc || !btc.bip39 || !btc.wordlist) throw new Error('BtcMath library not loaded.');
-            var byteLen = (strength || 256) / 8;
-            var bytes = new Uint8Array(byteLen);
-            crypto.getRandomValues(bytes);
-            if (userBytes && userBytes.byteLength === byteLen) {
-                for (var bi = 0; bi < byteLen; bi++) bytes[bi] ^= userBytes[bi];
-            } else if (typeof window.generateHardenedEntropy === 'function') {
-                bytes.fill(0);
-                bytes = await window.generateHardenedEntropy(byteLen);
-            }
+            if (typeof window.generateHardenedEntropy !== 'function') throw new Error('Seed generation stopped: the checked random number source (entropy-harden.js) is not loaded. Rebuild the app.');
+            var bytes = await window.generateHardenedEntropy((strength || 256) / 8);
             var mn = btc.bip39.entropyToMnemonic(bytes, btc.wordlist);
             bytes.fill(0);
             var fp = await _devMasterFp(mn);   // REAL BIP-32 fp, not djb2
@@ -15317,9 +15190,10 @@ function clearStatus() {
 // #generate-panel DOM is kept purely as a zero-display sink so the
 // existing `document.getElementById('generate-panel').style.display =
 // 'none'` calls scattered through the codebase remain no-ops and
-// cannot throw. `doGenerate` and `_byoeDeriveUserBytes` also remain as
-// dead-code fallbacks in case a historic code path still calls them
-// — they will never be invoked through the UI again.
+// cannot throw. The old BYOE code (typed text XORed with a raw
+// getRandomValues draw) was deleted in Dec 2026 (review G6): every new
+// seed now comes from the Forge (shared/entropy-mix.js) or the hardened
+// draw (shared/entropy-harden.js), both behind the RNG health check.
 
 function showGeneratePanel() {
     clearStatus();
@@ -15346,7 +15220,6 @@ function hideGeneratePanel() {
     if (legacy) legacy.style.display = 'none';
     var wb = document.getElementById('welcome-buttons');
     if (wb) wb.style.display = 'flex';
-    if (typeof _byoeReset === 'function') _byoeReset();
 }
 
 function selectWordCount(count, el) {
@@ -15403,128 +15276,6 @@ function _showDiskVerification(verified) {
 // Holds the generated seed data between backup screen and dashboard transition
 let _pendingBackupSeed = null;
 
-// ============================================================
-// BYOE — Bring Your Own Entropy (mandatory gate before Generate)
-// ------------------------------------------------------------
-// The user is required to type 50+ characters of physical entropy
-// (casino dice rolls or a blind keyboard mash) into #byoe-input.
-// Those characters are UTF-8 encoded and SHA-256 hashed to produce
-// a 32-byte digest. We then XOR the digest (truncated to strength/8
-// bytes) with an independent draw from the system CSPRNG, and pass
-// the XORed result into BIP-39 entropyToMnemonic. XOR of two
-// independent byte strings is a secure randomness extractor: the
-// result is at least as uniform as the stronger of the two sources.
-// ============================================================
-
-const BYOE_MIN_CHARS = 50;
-
-function _byoeOnInput() {
-    const input = document.getElementById('byoe-input');
-    const fill = document.getElementById('byoe-meter-fill');
-    const countEl = document.getElementById('byoe-count');
-    const readyBadge = document.getElementById('byoe-ready');
-    const btn = document.getElementById('byoe-generate-btn');
-    if (!input || !fill || !countEl || !btn) return;
-
-    const len = input.value.length;
-    const pct = Math.min(100, (len / BYOE_MIN_CHARS) * 100);
-    fill.style.width = pct + '%';
-    countEl.textContent = String(len);
-
-    const ready = len >= BYOE_MIN_CHARS;
-    if (ready) {
-        fill.classList.add('ready');
-        if (readyBadge) readyBadge.style.display = 'inline-block';
-        btn.disabled = false;
-    } else {
-        fill.classList.remove('ready');
-        if (readyBadge) readyBadge.style.display = 'none';
-        btn.disabled = true;
-    }
-}
-
-// Reset the BYOE meter whenever the generate panel is shown fresh
-function _byoeReset() {
-    const input = document.getElementById('byoe-input');
-    if (input) input.value = '';
-    _byoeOnInput();
-}
-
-/**
- * Derive `byteLen` bytes of user entropy from the BYOE textarea.
- * Uses SHA-256 for 128-bit (16-byte) and truncates its output,
- * or SHA-512 for 256-bit (32-byte) to avoid truncation bias.
- * Actually we standardize on SHA-256 since both 16 and 32 fit.
- */
-async function _byoeDeriveUserBytes(byteLen) {
-    const input = document.getElementById('byoe-input');
-    const raw = (input && input.value) || '';
-    if (raw.length < BYOE_MIN_CHARS) {
-        throw new Error(`Need at least ${BYOE_MIN_CHARS} characters of entropy (have ${raw.length}).`);
-    }
-    const enc = new TextEncoder();
-    const msg = enc.encode(raw);
-    const digest = await crypto.subtle.digest('SHA-256', msg);
-    const full = new Uint8Array(digest);
-    // Zero the plaintext buffer best-effort
-    msg.fill(0);
-    if (byteLen === full.length) return full;
-    if (byteLen < full.length) {
-        const out = full.slice(0, byteLen);
-        full.fill(0);
-        return out;
-    }
-    // byteLen > 32 (unreachable for BIP-39 but handled defensively)
-    throw new Error('Unsupported entropy length: ' + byteLen);
-}
-
-async function doGenerate() {
-    clearStatus();
-    try {
-        const strength = selectedStrength || 256;
-        const byteLen = strength / 8;
-
-        // --- BYOE gate: derive user entropy bytes from the textarea ---
-        const userBytes = await _byoeDeriveUserBytes(byteLen);
-
-        // CIRCUIT BREAKER: ephemeral boot MUST NEVER call SafeKeepOS.
-        // SafeKeepOS.generateMasterSeed writes to the vault partition,
-        // which is unmounted during #ephemeral=true — the write would
-        // hit the unencrypted OS partition. Route to the RAM-only
-        // helper instead, which implements the same BYOE XOR discipline.
-        const result = _isEphemeralBoot()
-            ? await _ephemeralGenerateAndCommit(strength, userBytes)
-            : await window.SafeKeepOS.generateMasterSeed(strength, userBytes);
-
-        // Wipe the user entropy buffer and the textarea — we must never
-        // leave the raw dice rolls or keyboard mash anywhere.
-        try { userBytes.fill(0); } catch (e) {}
-        const input = document.getElementById('byoe-input');
-        if (input) input.value = '';
-        _byoeOnInput();
-
-        // Show disk verification status
-        _showDiskVerification(result.diskVerified);
-
-        // HARD STOP: If disk write failed, do NOT proceed.
-        // The seed exists only in RAM — the user must investigate.
-        if (result.diskVerified === false) {
-            if (_SKB_DEV_MODE) {
-                console.warn('DEV MODE: Simulated successful vault write (generateMasterSeed / BYOE)');
-            } else {
-                showStatus('Seed generation succeeded but disk write FAILED. Do not proceed until resolved.', 'error');
-                return;
-            }
-        }
-
-        // Show the backup screen — user MUST write down words before proceeding
-        _seedIsNew = true;
-        _pendingBackupSeed = result;
-        transitionToBackup(result);
-    } catch (err) {
-        showStatus(`Generation failed: ${err.message}`, 'error');
-    }
-}
 
 // ---- Backup challenge state ----
 let _backupChallengeIndices = [];   // 3 random 0-based word indices
@@ -18430,9 +18181,8 @@ function _installAmnesiaGatekeeper() {
     if (!os || os._amnesiaPatched) return;
 
     // Patch generateMasterSeed: skip disk write in amnesia mode.
-    // Also forwards the optional userEntropyBytes argument from the BYOE flow.
     var _origGenerate = os.generateMasterSeed;
-    os.generateMasterSeed = async function(strength, userEntropyBytes) {
+    os.generateMasterSeed = async function(strength) {
         if (isAmnesiaMode()) {
             // Derive seed in RAM only — no disk write
             var btc = window.BtcMath;
@@ -18440,26 +18190,11 @@ function _installAmnesiaGatekeeper() {
             var _strength = strength || 256;
             var _byteLen = _strength / 8;
             var mnemonic;
-            if (userEntropyBytes && userEntropyBytes.byteLength === _byteLen) {
-                // BYOE path: XOR user bytes with a fresh CSPRNG draw
-                var _sysBytes = new Uint8Array(_byteLen);
-                crypto.getRandomValues(_sysBytes);
-                var _mixed = new Uint8Array(_byteLen);
-                for (var _i = 0; _i < _byteLen; _i++) {
-                    _mixed[_i] = _sysBytes[_i] ^ userEntropyBytes[_i];
-                }
-                mnemonic = btc.bip39.entropyToMnemonic(_mixed, btc.wordlist);
-                _sysBytes.fill(0);
-                _mixed.fill(0);
-            } else if (typeof window.generateHardenedEntropy === 'function') {
-                // Hardened CSPRNG path (1-click): salt a full CSPRNG draw with
-                // background noise via SHA-256 — never weaker than the CSPRNG.
-                var _hardened = await window.generateHardenedEntropy(_byteLen);
-                mnemonic = btc.bip39.entropyToMnemonic(_hardened, btc.wordlist);
-                _hardened.fill(0);
-            } else {
-                mnemonic = btc.bip39.generateMnemonic(btc.wordlist, _strength);
-            }
+            // The hardened, health-checked draw, or nothing.
+            if (typeof window.generateHardenedEntropy !== 'function') throw new Error('Seed generation stopped: the checked random number source (entropy-harden.js) is not loaded. Rebuild the app.');
+            var _hardened = await window.generateHardenedEntropy(_byteLen);
+            mnemonic = btc.bip39.entropyToMnemonic(_hardened, btc.wordlist);
+            _hardened.fill(0);
             var seed = await btc.bip39.mnemonicToSeed(mnemonic);
             var master = btc.HDKey.fromMasterSeed(seed);
             var fingerprint = master.fingerprint.toString(16).toUpperCase().padStart(8, '0');
@@ -19387,43 +19122,6 @@ async function _ephemeralCommitSeed(mnemonic) {
         ephemeral: true,
         amnesia: true
     };
-}
-
-/**
- * Ephemeral-mode equivalent of SafeKeepOS.generateMasterSeed.
- * Implements the same BYOE (Bring-Your-Own-Entropy) XOR discipline:
- *   final_entropy = CSPRNG(byteLen) XOR user_entropy_bytes
- * If user bytes aren't supplied, falls back to plain CSPRNG.
- * Converts to a BIP-39 mnemonic, then commits via _ephemeralCommitSeed.
- */
-async function _ephemeralGenerateAndCommit(strength, userEntropyBytes) {
-    var btc = window.BtcMath;
-    if (!btc || !btc.bip39 || !btc.wordlist) {
-        throw new Error('BtcMath library not loaded.');
-    }
-    var _strength = strength || 256;
-    var _byteLen = _strength / 8;
-    var mnemonic;
-    if (userEntropyBytes && userEntropyBytes.byteLength === _byteLen) {
-        var _sysBytes = new Uint8Array(_byteLen);
-        crypto.getRandomValues(_sysBytes);
-        var _mixed = new Uint8Array(_byteLen);
-        for (var _i = 0; _i < _byteLen; _i++) {
-            _mixed[_i] = _sysBytes[_i] ^ userEntropyBytes[_i];
-        }
-        mnemonic = btc.bip39.entropyToMnemonic(_mixed, btc.wordlist);
-        _sysBytes.fill(0);
-        _mixed.fill(0);
-    } else if (typeof window.generateHardenedEntropy === 'function') {
-        // Hardened CSPRNG path (1-click): salt a full CSPRNG draw with
-        // background noise via SHA-256 — never weaker than the CSPRNG.
-        var _hardened = await window.generateHardenedEntropy(_byteLen);
-        mnemonic = btc.bip39.entropyToMnemonic(_hardened, btc.wordlist);
-        _hardened.fill(0);
-    } else {
-        mnemonic = btc.bip39.generateMnemonic(btc.wordlist, _strength);
-    }
-    return await _ephemeralCommitSeed(mnemonic);
 }
 
 // ---- Hook into _globalSeedStatusUpdate for volatile state ----
@@ -48278,17 +47976,11 @@ async function eob_generateSecureSeed() {
         // Hardened 1-click entropy: a full CSPRNG draw salted with background
         // noise (timing + pointer + viewport) via SHA-256. Provably never
         // weaker than the raw CSPRNG draw (see shared/entropy-harden.js).
-        // Falls back to a plain CSPRNG draw if the wrapper isn't loaded — in
-        // which case the "Hybrid Entropy" badge is NOT shown (mode stays plain).
-        var entropy;
-        if (typeof window.generateHardenedEntropy === 'function') {
-            entropy = await window.generateHardenedEntropy(entropyLength);
-            _eobEntropyMode = 'hardened';
-        } else {
-            entropy = new Uint8Array(entropyLength);
-            window.crypto.getRandomValues(entropy);
-            _eobEntropyMode = 'plain';
-        }
+        // If the wrapper isn't loaded, it refuses (as the Forge does): never
+        // an unchecked raw draw.
+        if (typeof window.generateHardenedEntropy !== 'function') throw new Error('Seed generation stopped: the checked random number source (entropy-harden.js) is not loaded. Rebuild the app.');
+        var entropy = await window.generateHardenedEntropy(entropyLength);
+        _eobEntropyMode = 'hardened';
 
         await _eobFinalizeEntropy(entropy);
         // Whether finalize committed (onboarding → navigated to backup) or
