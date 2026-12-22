@@ -13,7 +13,25 @@
 
 ### On `main` since v1.75, not yet released
 
-Nothing yet.
+- **Co-signing with QR hardware wallets.** Checked against the devices' own
+  code in emulation (SeedSigner 0.8.8, Krux 26.11.0), not on real devices.
+  Both read our UR and sign, but SafeKeep couldn't finish from what they
+  send back: SeedSigner returns only signatures, Krux a shortened PSBT.
+  - "Sign with a QR hardware wallet" on the co-signing card (multisig, v0
+    PSBTs): steps, UR code, and "Scan the Signed Reply".
+  - `_psbtTakeReply()` runs first in `_psbtIngestComplete()`. Same unsigned
+    transaction as `_psbtPending` (kept by `_psbtUpdateCosignCard()`, also
+    after "Load Different"; wiped with the session) → `_psbtMergeReply()`
+    takes only SIGHASH_ALL signatures proven valid for a key in that
+    input's script, and appends them to our PSBT; any bad one rejects the
+    whole reply. `_psbtFinalTxHex()` then makes the broadcastable hex.
+  - A PSBT that arrives fully signed is finished by Sign instead of the
+    old "No signatures added" error.
+  - "QR hardware wallet" in the wallet picker: always UR. The single Base64
+    QR is too dense for these cameras.
+  - SeedSigner doesn't read our animated descriptor QR as a wallet, only
+    the plain one (the default). Jade, Passport and Keystone: not checked.
+  - Test: `test-psbt-qr-reply.mjs` (29).
 
 ### v1.75 (Dec 20, 2026)
 

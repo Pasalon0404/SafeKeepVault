@@ -71,8 +71,8 @@ ck('arrived as one small static QR → one static QR back', (await fmt({ bytes: 
 ck('arrived as one static QR but now too large for one → UR', (await fmt({ bytes: 2000, via: 'qr' })).fmt === 'ur');
 ck('arrived as a Courier file → a Courier file', (await fmt({ bytes: 800, via: 'courier' })).fmt === 'courier-file');
 
-console.log('2. Sparrow, Specter, BlueWallet, Nunchuk → UR at any size');
-for (const w of ['sparrow', 'specter', 'bluewallet', 'nunchuk']) {
+console.log('2. Sparrow, Specter, BlueWallet, Nunchuk, QR hardware wallets → UR at any size');
+for (const w of ['sparrow', 'specter', 'bluewallet', 'nunchuk', 'hardware']) {
     const small = await fmt({ wallet: w, bytes: 600, via: 'qr' });
     const big = await fmt({ wallet: w, bytes: 5000, via: 'courier' });
     ck(`${w}: UR (small, and large)`, small.fmt === 'ur' && big.fmt === 'ur' && small.select === 'ur', small.fmt + '/' + big.fmt);

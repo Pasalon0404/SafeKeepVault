@@ -184,6 +184,8 @@ ck('no "Fallback Export" card, no "/media/transfer" or "sneakernet"', !/Fallback
 ck('not finalized yet: no raw transaction', sb.rawTxHidden);
 const half = btc.Transaction.fromPSBT(new Uint8Array(PSBT));
 for (const n of [0, 1]) half.signIdx(leaf(key.B, 0, n).privateKey, n);
+// As in a new session: otherwise B's signatures join the copy A just signed (test-psbt-qr-reply.mjs).
+await page.evaluate(() => { _psbtPending = null; });
 await load({ psbt: Array.from(half.toPSBT()), seed: WORDS.A, fp: fpHex(key.A) });
 const fin = await page.evaluate(async () => {
     for (let i = 0; i < 4; i++) { const c = document.getElementById('psbt-verify-check-' + i); if (c && !c.checked) c.click(); }

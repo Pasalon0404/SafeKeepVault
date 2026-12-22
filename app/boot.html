@@ -7976,11 +7976,13 @@
                     <div id="psbt-flash-in" style="display: none; margin-top: 1rem;"></div>
 
                     <!-- Camera scanner (hidden until activated) -->
+                    <div id="psbt-camera-home">
                     <div class="psbt-scanner-wrap" id="psbt-camera-wrap">
                         <div id="psbt-camera-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden;"></div>
                         <div class="psbt-scan-status" id="psbt-scan-status">Awaiting QR code...</div>
                         <button type="button" class="skb-btn" style="margin-top: 0.75rem; padding: 0.4rem 1rem; font-size: 0.8125rem; border-color: var(--skb-danger); color: var(--skb-danger);"
-                                onclick="psbtStopCameraScan()">Cancel Scan</button>
+                                onclick="psbtCancelCameraScan()">Cancel Scan</button>
+                    </div>
                     </div>
 
                     <!-- Hidden file input for Transfer Drive -->
@@ -8144,6 +8146,25 @@
                      "Sign with another seed" when signatures are still needed. -->
                 <div class="psbt-card" id="psbt-cosign-card" style="display: none;"></div>
 
+                <!-- Co-signing with a hardware wallet that uses QR codes: it scans
+                     the QR code below, and SafeKeep scans its reply (_psbtTakeReply).
+                     The camera view moves into psbt-reply-camera while it's used here. -->
+                <div class="psbt-card" id="psbt-reply-card" style="display: none;">
+                    <div class="psbt-card-title">Sign with a QR hardware wallet</div>
+                    <ol style="margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.875rem; line-height: 1.6;">
+                        <li>On the device (SeedSigner, Krux or another hardware wallet with a camera), load its seed, choose to scan, and point it at the QR code further down this screen.</li>
+                        <li>Check the amounts and addresses on its screen, then approve.</li>
+                        <li>When it shows its own QR code, click <b>Scan the Signed Reply</b> and hold the device up to this computer&rsquo;s camera.</li>
+                    </ol>
+                    <p class="psbt-quiet-note">Some devices show your change as a payment until they know the wallet. If yours does, first show it the wallet&rsquo;s QR code from the Output Descriptor tool.</p>
+                    <div id="psbt-reply-status" role="status" aria-live="polite"></div>
+                    <div id="psbt-reply-camera"></div>
+                    <div class="psbt-actions" style="margin-top: 0.5rem;">
+                        <button type="button" class="skb-btn skb-btn--primary" id="psbt-reply-scan-btn" onclick="psbtReplyScan()">Scan the Signed Reply</button>
+                        <button type="button" class="skb-btn" onclick="psbtReplyClose()">Close</button>
+                    </div>
+                </div>
+
                 <div class="psbt-card" id="psbt-sendback-card">
                     <div class="psbt-card-title">Send it back to your wallet</div>
                     <!-- Your wallet: picks the QR format that wallet reads (_PSBT_WALLETS).
@@ -8156,6 +8177,7 @@
                             <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="bluewallet" role="radio" aria-checked="false" onclick="psbtSetWallet('bluewallet')">BlueWallet</button>
                             <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="nunchuk" role="radio" aria-checked="false" onclick="psbtSetWallet('nunchuk')">Nunchuk</button>
                             <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="electrum" role="radio" aria-checked="false" onclick="psbtSetWallet('electrum')">Electrum</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="hardware" role="radio" aria-checked="false" onclick="psbtSetWallet('hardware')">QR hardware wallet</button>
                             <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="other" role="radio" aria-checked="false" onclick="psbtSetWallet('other')">Another wallet</button>
                         </div>
                         <div id="psbt-wallet-steps" style="font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.5rem; line-height: 1.5;"></div>
@@ -17829,6 +17851,7 @@ function _wipeAllVolatileSeedState() {
     // --- PSBT signer: loaded/signed/raw-tx/temp-seed buffers + caches ---
     try { _psbtLoadedBytes = null; } catch (_) {}
     try { _psbtSignedBytes = null; } catch (_) {}
+    try { _psbtPending = null; psbtReplyClose(); } catch (_) {}
     try { _psbtRawTxHex = null; } catch (_) {}
     try { _psbtLoadedFilename = ''; } catch (_) {}
     try { _psbtLastAuditResult = null; } catch (_) {}
@@ -19990,6 +20013,7 @@ function psbtBackToDashboard() {
     // Paranoid wipe of temporary seed
     _psbtWipeTempSeed();
     _psbtStopQrAnimation();
+    psbtReplyClose();
     psbtStopCameraScan();
     psbtStopSeedScan();
     psbtCompareStopScan();
@@ -20042,6 +20066,8 @@ function psbtSetStep(num) {
 }
 
 function psbtShowStatus(msg, type) {
+    // Scanning a signed reply: show camera and scan problems next to that camera.
+    if (msg && _psbtCameraTarget === 'reply') { _psbtReplyStatus(type, msg); return; }
     // Task #145: paint the same status content onto two surfaces in
     // lockstep — the original top-of-tool banner (#psbt-status) AND
     // the sign-button-adjacent banner (#psbt-sign-status) inside the
@@ -20074,6 +20100,7 @@ function psbtShowStatus(msg, type) {
 }
 
 function psbtResetToIngest() {
+    psbtReplyClose();
     _psbtWipeTempSeed();
     psbtCompareStopScan();
     _psbtCosignMessage = null;
@@ -20509,10 +20536,14 @@ function ptmp_validate() {
 
 // ---- INGEST: Camera Scan ----
 
-async function psbtStartCameraScan() {
+// forReply: scanning a QR hardware wallet's signed reply on the signed screen,
+// where the camera view is shown instead of on the loading screen.
+async function psbtStartCameraScan(forReply) {
     if (!window.jsQR) { psbtShowStatus('Camera library not loaded. Rebuild with Vite.', 'error'); return; }
-    _psbtCameraTarget = 'psbt';
+    _psbtCameraTarget = forReply === true ? 'reply' : 'psbt';
     const wrap = document.getElementById('psbt-camera-wrap');
+    const place = document.getElementById(forReply === true ? 'psbt-reply-camera' : 'psbt-camera-home');
+    if (place && wrap.parentNode !== place) place.appendChild(wrap);
     wrap.classList.add('visible');
     document.getElementById('psbt-scan-status').textContent = 'Awaiting QR code...';
 
@@ -20940,6 +20971,11 @@ function _psbtDecodeStaticQr(text) {
     }
 
     return null;
+}
+
+function psbtCancelCameraScan() {
+    psbtStopCameraScan();
+    if (_psbtCameraTarget === 'reply') _psbtCameraTarget = 'psbt';
 }
 
 function psbtStopCameraScan() {
@@ -21630,6 +21666,9 @@ let _psbtIngestGeneration = 0;
 let _psbtIngestVia = '';   // how the unsigned PSBT arrived: 'ur', 'bbqr', 'qr' (one static QR), 'courier', 'file', 'flash' or ''
 
 async function _psbtIngestComplete(psbtBytes, filename, via) {
+    // Signatures coming back for the transaction being co-signed are added to
+    // it; everything else is loaded as a transaction to review.
+    if (_psbtTakeReply(psbtBytes)) return;
     _psbtIngestVia = via || '';
     _psbtNonceShowAnyway = false;
     // A new transaction starts with the Signing Key card folded (it opens by
@@ -26256,6 +26295,27 @@ async function psbtDoSign() {
         console.log(`[PSBT] signIdx calls: ${signIdxCalls}, sigs before: ${initialSigs}, sigs after: ${finalSigs}, added: ${added}`);
         console.log(`[PSBT] FP matches: ${matchedByFp}/${totalDerivEntries} entries`);
 
+        // Every signature was already in it (from the other signers): there is
+        // nothing to sign, so finish it instead of calling it an error.
+        if (added === 0 && !_psbtOriginalV2Bytes) {
+            const rawHex = _psbtFinalTxHex(_psbtLoadedBytes);
+            if (rawHex) {
+                if (typeof seed !== 'undefined' && seed instanceof Uint8Array) seed.fill(0);
+                if (_psbtKeySource === 'temp') _psbtWipeTempSeed();
+                _psbtSignedBytes = _psbtLoadedBytes;
+                _psbtRawTxHex = rawHex;
+                _psbtCosignMessage = null;
+                _psbtShowExport(0, true);
+                const statusEl = document.getElementById('psbt-export-status');
+                if (statusEl) {
+                    statusEl.textContent = '';
+                    statusEl.appendChild(_psbtEl('div', { class: 'psbt-alert success' },
+                        'This transaction already had every signature it needs, so SafeKeep added none. It\u2019s ready to broadcast.'));
+                }
+                return;
+            }
+        }
+
         if (added === 0) {
             // Detect multisig: any input has 2+ bip32Derivation entries
             // (each entry corresponds to one cosigner's view of that input).
@@ -27538,7 +27598,9 @@ async function _psbtUpdateCosignCard() {
     // After every signature added here (SafeKeep's, a Seed Vault seed, a
     // Coldcard, a Trezor): check them all again (NONCE_CHECK_DESIGN.md).
     _psbtShowSigCheck('export', _psbtSignedBytes).catch(() => {});
+    _psbtRememberPending();
     const st = _psbtSigningStatus(_psbtSignedBytes);
+    if (!st || st.complete) psbtReplyClose();
     if (!st) {
         if (_psbtHwMode) {
             card.textContent = '';
@@ -27628,6 +27690,7 @@ async function _psbtUpdateCosignCard() {
             onclick: psbtCosignTrezor }, _psbtCosignBusy === 'trezor' ? 'Waiting for Trezor…' : 'Sign with Trezor'));
         actions.appendChild(_psbtEl('button', { type: 'button', class: 'skb-btn skb-btn--primary', id: 'psbt-cosign-coldcard-btn',
             onclick: psbtCosignColdcard }, _psbtCosignBusy === 'coldcard' ? 'Waiting for Coldcard…' : 'Sign with Coldcard'));
+        if (!st.single && _psbtPending) actions.appendChild(_psbtReplyButton());
         card.appendChild(actions);
         if (_psbtCosignBusy) actions.querySelectorAll('button').forEach(b => { b.disabled = true; });
         if (!tzOk) {
@@ -27689,6 +27752,7 @@ async function _psbtUpdateCosignCard() {
             onclick: function () { psbtCosignSeedVault(c.fp); }
         }, _psbtCosignBusy === 'seedvault:' + c.fp ? 'Signing\u2026' : 'Sign with ' + svByFp[c.fp] + ' (' + c.fp + ')'));
     });
+    if (!st.single && _psbtPending) actions.appendChild(_psbtReplyButton());
     actions.appendChild(_psbtEl('button', {
         type: 'button', class: 'skb-btn', id: 'psbt-cosign-seed-btn', onclick: psbtCosignAnotherSeed
     }, 'Sign with another seed'));
@@ -27724,10 +27788,235 @@ async function _psbtUpdateCosignCard() {
     hints.forEach(h => card.appendChild(_psbtEl('p', { style: 'font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.5rem 0 0;' }, h)));
 }
 
+// ===========================================================================
+// QR HARDWARE WALLETS — signatures coming back by QR code (or file)
+// ===========================================================================
+// SeedSigner sends back only its signatures, Krux a shortened transaction.
+// Neither can be reviewed again on its own, and needn't be: the transaction
+// they belong to is the one reviewed here. The reply is untrusted. It must be
+// for the very same unsigned transaction, and nothing is taken from it except
+// signatures that cover the whole transaction (SIGHASH_ALL) and are proven
+// valid for a key in that input's own multisig script.
+
+let _psbtPending = null;   // { bytes, name, via }: the multisig transaction being co-signed
+
+function _psbtRememberPending() {
+    if (!_psbtSignedBytes) return;     // between steps (a Seed Vault seed signing)
+    const ok = _psbtMultisigStatus(_psbtSignedBytes) && !_psbtDetectV2(_psbtSignedBytes);
+    _psbtPending = ok ? { bytes: _psbtSignedBytes, name: _psbtLoadedFilename || 'transaction.psbt', via: _psbtIngestVia } : null;
+}
+
+/** Walk a v0 PSBT → { unsignedTx, ends: [offset of each input map's terminator] }, or null. */
+function _psbtWalkInputs(b, nInputs) {
+    if (!b || b.length < 6 || b[0] !== 0x70 || b[1] !== 0x73 || b[2] !== 0x62 || b[3] !== 0x74 || b[4] !== 0xff) return null;
+    let off = 5, unsignedTx = null;
+    const ends = [];
+    for (let map = 0; map <= nInputs; map++) {
+        for (;;) {
+            const k = _psbtReadVarint(b, off);
+            if (!k) return null;
+            if (k.value === 0) { if (map > 0) ends.push(off); off = k.next; break; }
+            const v = _psbtReadVarint(b, k.next + k.value);
+            if (!v || v.next + v.value > b.length) return null;
+            if (map === 0 && k.value === 1 && b[k.next] === 0x00) unsignedTx = b.slice(v.next, v.next + v.value);
+            off = v.next + v.value;
+        }
+    }
+    return unsignedTx ? { unsignedTx: unsignedTx, ends: ends } : null;
+}
+
+/**
+ * Add a reply's valid signatures to `base`.
+ * → { status: 'merged', bytes, added: [fingerprints] }, or status 'different'
+ *   (another transaction), 'bad' (a signature that isn't valid), 'have'
+ *   (nothing new) or 'none' (no signatures in it).
+ */
+function _psbtMergeReply(base, reply) {
+    const M = window.BtcMath || {}, btc = M.btcSigner, secp = M.secp256k1;
+    let tx, rx, wb, wr;
+    try {
+        tx = btc.Transaction.fromPSBT(base, { network: PSBT_NETWORK });
+        rx = btc.Transaction.fromPSBT(reply, { network: PSBT_NETWORK });
+        wb = _psbtWalkInputs(base, tx.inputsLength);
+        wr = _psbtWalkInputs(reply, rx.inputsLength);
+    } catch (_) { return { status: 'different' }; }
+    if (!wb || !wr || _skHex(wb.unsignedTx) !== _skHex(wr.unsignedTx)) return { status: 'different' };
+
+    const inserts = [], fps = new Set();
+    let found = 0, bad = 0, added = 0;
+    for (let i = 0; i < tx.inputsLength; i++) {
+        const inp = tx.getInput(i), rin = rx.getInput(i), sigs = [];
+        (rin.partialSig || []).forEach(function (e) { sigs.push({ pub: _skHex(e[0]), sig: e[1] }); });
+        // A device may finish the inputs instead: its signatures are in there.
+        (rin.finalScriptWitness || []).forEach(function (el) { if (_psbtLooksDer(el)) sigs.push({ sig: el }); });
+        if (rin.finalScriptSig && rin.finalScriptSig.length) {
+            try { btc.Script.decode(rin.finalScriptSig).forEach(function (el) { if (_psbtLooksDer(el)) sigs.push({ sig: el }); }); } catch (_) {}
+        }
+        inserts.push([]);
+        if (!sigs.length) continue;
+        found += sigs.length;
+        const prev = inp.witnessUtxo || (inp.nonWitnessUtxo && inp.nonWitnessUtxo.outputs[inp.index]);
+        let it, hash, keys;
+        try {
+            it = btc.getInputType(inp, true);
+            hash = it.txType === 'segwit' ? tx.preimageWitnessV0(i, it.lastScript, 1, prev.amount) : tx.preimageLegacy(i, it.lastScript, 1);
+            keys = btc.Script.decode(it.lastScript).filter(function (x) { return x instanceof Uint8Array && (x.length === 33 || x.length === 65); });
+        } catch (_) { bad += sigs.length; continue; }
+        const have = new Set(_psbtPartialSigPubkeys(inp.partialSig).map(_skHex));
+        sigs.forEach(function (s) {
+            const der = s.sig.subarray(0, s.sig.length - 1);
+            const key = s.sig[s.sig.length - 1] !== 1 ? null : keys.find(function (k) {
+                if (s.pub && s.pub !== _skHex(k)) return false;
+                try { return secp.verify(der, hash, k, { prehash: false, format: 'der', lowS: false }); } catch (_) { return false; }
+            });
+            if (!key) { bad++; return; }
+            const hex = _skHex(key);
+            if (have.has(hex)) return;
+            have.add(hex);
+            added++;
+            inserts[i].push({ key: key, sig: s.sig });
+            const d = (inp.bip32Derivation || []).find(function (e) { return _skHex(e[0]) === hex; });
+            if (d) fps.add((d[1].fingerprint >>> 0).toString(16).toUpperCase().padStart(8, '0'));
+        });
+    }
+    if (bad) return { status: 'bad' };
+    if (!found) return { status: 'none' };
+    if (!added) return { status: 'have' };
+
+    // Write each one as a PSBT_IN_PARTIAL_SIG record at the end of its input's
+    // map. Every byte already in the transaction stays as it is.
+    const parts = [];
+    let from = 0;
+    inserts.forEach(function (list, i) {
+        parts.push(base.slice(from, wb.ends[i]));
+        from = wb.ends[i];
+        list.forEach(function (r) {
+            parts.push(new Uint8Array([r.key.length + 1, 0x02]), r.key, new Uint8Array([r.sig.length]), r.sig);
+        });
+    });
+    parts.push(base.slice(from));
+    const out = new Uint8Array(parts.reduce(function (n, x) { return n + x.length; }, 0));
+    let off = 0;
+    parts.forEach(function (x) { out.set(x, off); off += x.length; });
+    return { status: 'merged', bytes: out, added: Array.from(fps) };
+}
+
+/** The finished transaction's hex if `bytes` holds every signature it needs, all of them valid; else null. */
+function _psbtFinalTxHex(bytes) {
+    const st = _psbtSigningStatus(bytes);
+    if (!st || !st.complete) return null;
+    const chk = _psbtCheckSignatures(bytes);
+    if (!chk || !chk.valid || chk.invalid.length || chk.unchecked) return null;
+    try {
+        const tx = window.BtcMath.btcSigner.Transaction.fromPSBT(bytes, { network: PSBT_NETWORK });
+        if (!tx.isFinal) tx.finalize();
+        return _skHex(tx.extract());
+    } catch (e) { console.log('[PSBT] Could not finish the transaction: ' + e.message); return null; }
+}
+
+/** Only signatures: no input says which coin it spends or whose key signs. */
+function _psbtIsSignaturesOnly(bytes) {
+    try {
+        const tx = window.BtcMath.btcSigner.Transaction.fromPSBT(bytes, { network: PSBT_NETWORK });
+        let sigs = 0;
+        for (let i = 0; i < tx.inputsLength; i++) {
+            const p = tx.getInput(i);
+            if (p.witnessUtxo || p.nonWitnessUtxo || (p.bip32Derivation || []).length || (p.tapBip32Derivation || []).length) return false;
+            if ((p.partialSig || []).length || p.tapKeySig || (p.finalScriptWitness || []).length) sigs++;
+        }
+        return sigs > 0;
+    } catch (_) { return false; }
+}
+
+/** True if `bytes` was a co-signer's reply and has been dealt with. */
+function _psbtTakeReply(bytes) {
+    const scanning = _psbtCameraTarget === 'reply';
+    if (scanning) _psbtCameraTarget = 'psbt';
+    const p = _psbtPending;
+    const r = p ? _psbtMergeReply(p.bytes, bytes) : { status: 'different' };
+    if (r.status === 'merged') { _psbtApplyReply(p, r); return true; }
+    const only = !scanning && _psbtIsSignaturesOnly(bytes);
+    if (!scanning && !only) return false;
+    const text = {
+        different: scanning
+            ? 'That\u2019s a different transaction from the one on this screen. Nothing changed. Check that the device signed this transaction, then scan again.'
+            : 'This holds only signatures, not the transaction they belong to. Load that transaction here first and sign it, then scan these again. Or give them to the wallet that made the transaction.',
+        bad: 'A signature in that reply isn\u2019t valid for this transaction, so SafeKeep didn\u2019t use any of it. Nothing changed. Sign again on the device, then scan again.',
+        have: 'SafeKeep already has the signatures in that reply. To add another one, sign with a different key.',
+        none: 'That reply has no signature in it. Approve the transaction on the device, then scan the QR code it shows afterward.',
+    }[r.status];
+    if (scanning) _psbtReplyStatus('error', text); else psbtShowStatus(text, 'error');
+    return true;
+}
+
+function _psbtApplyReply(p, r) {
+    _psbtIngestGeneration++;    // drop a load still in progress
+    psbtReplyClose();
+    psbtStopCameraScan();
+    _psbtSignedBytes = r.bytes;
+    _psbtLoadedBytes = r.bytes;
+    _psbtLoadedFilename = p.name;
+    _psbtIngestVia = p.via;
+    _psbtOriginalV2Bytes = null;
+    _psbtNonceShowAnyway = false;   // new signatures: check them afresh
+    try { _psbtFlashSaved = null; _psbtFlashOutStatus('', ''); } catch (_) {}
+    _psbtRawTxHex = _psbtFinalTxHex(r.bytes);
+    const st = _psbtMultisigStatus(r.bytes);
+    const who = r.added.length ? ' (' + r.added.join(', ') + ')' : '';
+    _psbtCosignMessage = { kind: 'success', text: 'Signature added' + who + '. ' + (st && st.complete
+        ? 'All required signatures are present \u2014 ' + _psbtTakeItBack()
+        : 'More signatures are still needed.') };
+    document.getElementById('psbt-phase-ingest').style.display = 'none';
+    _psbtShowExport(0, !!_psbtRawTxHex);
+    if (st && !st.complete) {
+        const statusEl = document.getElementById('psbt-export-status');
+        const need = st.required - st.signed;
+        if (statusEl) statusEl.replaceChildren(_psbtEl('div', { class: 'psbt-alert info' },
+            (need === 1 ? 'One more signature is needed' : need + ' more signatures are needed') + ' before it can be broadcast.'));
+    }
+}
+
+function _psbtReplyButton() {
+    return _psbtEl('button', { type: 'button', class: 'skb-btn', id: 'psbt-cosign-qr-btn', onclick: psbtReplyOpen }, 'Sign with a QR hardware wallet');
+}
+
+function _psbtReplyStatus(kind, text) {
+    const el = document.getElementById('psbt-reply-status');
+    if (el) el.replaceChildren(...(text ? [_psbtEl('div', { class: 'psbt-alert ' + kind }, text)] : []));
+}
+
+function psbtReplyOpen() {
+    const card = document.getElementById('psbt-reply-card');
+    if (!card || _psbtCosignBusy) return;
+    _psbtReplyStatus('', '');
+    card.style.display = '';
+    // These devices have low-resolution cameras: show the animated UR code,
+    // for this transaction only (the wallet picked below stays as it is).
+    if (_psbtQrFormat !== 'ur') {
+        const sel = document.getElementById('psbt-qr-format');
+        if (sel) sel.value = 'ur';
+        psbtQrFormatChange('ur');
+    }
+    skui_revealPanel(card);
+}
+
+function psbtReplyScan() {
+    _psbtReplyStatus('', '');
+    return psbtStartCameraScan(true);
+}
+
+function psbtReplyClose() {
+    const card = document.getElementById('psbt-reply-card');
+    if (card) card.style.display = 'none';
+    _psbtReplyStatus('', '');
+    if (_psbtCameraTarget === 'reply') psbtCancelCameraScan();
+}
+
 async function psbtCosignColdcard() {
     const os = window.SafeKeepOS;
     if (_psbtCosignBusy || !_psbtSignedBytes || !os || typeof os.coldcardSign !== 'function') return;
     const before = _psbtSigningStatus(_psbtSignedBytes);
+    psbtReplyClose();
     _psbtCosignBusy = 'coldcard';
     if (_psbtHwMode) {
         _psbtCosignMessage = { kind: 'info', text: 'Looking for the Coldcard… (plugged in, unlocked with its PIN, USB turned on)' };
@@ -27797,6 +28086,7 @@ async function psbtCosignSeedVault(fp) {
     }
     const before = _psbtSigningStatus(_psbtSignedBytes);
     const bytes = _psbtSignedBytes, name = _psbtLoadedFilename || 'transaction.psbt', via = _psbtIngestVia;
+    psbtReplyClose();
     _psbtCosignBusy = 'seedvault:' + fp;
     _psbtCosignMessage = { kind: 'info', text: 'Signing with ' + entry.name + '\u2026' };
     await _psbtUpdateCosignCard();
@@ -27842,6 +28132,7 @@ async function psbtCosignAnotherSeed() {
     const bytes = _psbtSignedBytes;
     const name = _psbtLoadedFilename || 'transaction.psbt';
     _psbtCosignMessage = null;
+    psbtReplyClose();
     _psbtStopQrAnimation();
     _psbtWipeTempSeed();
     document.getElementById('psbt-phase-export').style.display = 'none';
@@ -29414,6 +29705,7 @@ async function psbtCosignTrezor() {
         await _psbtUpdateCosignCard();
         return;
     }
+    psbtReplyClose();
     _psbtCosignBusy = 'trezor';
     _psbtCosignMessage = { kind: 'info', text: 'Looking for the Trezor…' };
     await _psbtUpdateCosignCard();
@@ -29647,13 +29939,16 @@ let _psbtQrAutoUr = false;             // UR was picked automatically (shown in 
 // since every frame is small. Electrum reads only one static QR code (a
 // finalized transaction's hex, or a PSBT), so a large transaction goes as a
 // file. Specter's own "p1of3" parts are read by Specter only, and Nunchuk
-// reads a single QR only as hex, not Base64.
+// reads a single QR only as hex, not Base64. QR hardware wallets (SeedSigner
+// 0.8.8 and Krux 26.11.0 checked) read UR; their cameras are low-resolution,
+// so one dense Base64 QR code is unreliable or unreadable for them.
 var _PSBT_WALLETS = {
     sparrow:    { name: 'Sparrow',    steps: 'In Sparrow, open the transaction and click <b>Scan QR</b> under Signatures, then hold this screen up to the computer\u2019s camera.' },
     specter:    { name: 'Specter',    steps: 'In Specter, open the transaction and choose to scan the signed transaction, then hold this screen up to the camera.' },
     bluewallet: { name: 'BlueWallet', steps: 'In BlueWallet, on the transaction waiting for a signature, tap to scan, then point the phone at this screen until every frame is read.' },
     nunchuk:    { name: 'Nunchuk',    steps: 'In Nunchuk, open the pending transaction, choose to import the signature by QR, then point the phone at this screen until every frame is read.' },
     electrum:   { name: 'Electrum',   steps: 'In Electrum, choose <b>Tools \u2192 Load transaction \u2192 From QR code</b> and hold this screen up to the camera.' },
+    hardware:   { name: 'a QR hardware wallet', steps: 'On the device (SeedSigner, Krux or another hardware wallet with a camera), choose to scan, then point it at this screen until every frame is read.' },
     other:      { name: 'another wallet', steps: 'Most wallets read UR (ur:crypto-psbt). If yours doesn\u2019t, try the other formats in the Format list.' }
 };
 var _PSBT_WALLET_KEY = 'safekeepPsbtWallet';
@@ -30126,7 +30421,7 @@ async function _psbtRenderQr() {
             return;
         }
         titleEl.textContent = 'Signed PSBT — UR (ur:crypto-psbt)';
-        hintEl.textContent  = 'Animated UR. Read by Sparrow, Specter, BlueWallet, Nunchuk and Keystone.' +
+        hintEl.textContent  = 'Animated UR. Read by Sparrow, Specter, BlueWallet, Nunchuk, SeedSigner, Krux and Keystone.' +
             (_psbtQrAutoUr ? ' Chosen automatically: this transaction is too large to scan reliably as one Base64 QR.' : '');
         try {
             // 1. CBOR-wrap the raw PSBT bytes. The input scanner pulls
