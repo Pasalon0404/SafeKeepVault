@@ -1667,6 +1667,8 @@ Transfer Drive filled the drive. Not yet tried: Windows, and an 8 GB drive.
    web page, a remote script, or networking on while the app runs. The
    plan then: (1) run Chromium as its own non-root account, (2) add the
    AppArmor user-namespace profile and drop `--no-sandbox`.
+   `BROWSER_PRIVILEGES_DESIGN.md` (Dec 22) proposes a smaller step that
+   keeps the root account but removes its powers. Not decided, not built.
 5. Not supported yet: Taproot script-path / miniscript signing, saving
    Silent Payment wallets, matching inputs whose PSBT has no derivation
    path.
