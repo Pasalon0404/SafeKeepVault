@@ -16,7 +16,7 @@
  *      policy was checked by hand on ungoogled-chromium 155.
  * Run: node test-quiet-downloads.mjs
  */
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -60,7 +60,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- 3. Real Chromium ----
 const has = (c) => spawnSync('bash', ['-c', `command -v ${c}`]).status === 0;
-const chrome = process.env.CHROMIUM || ['/opt/pw-browsers/chromium/chrome-linux/chrome', ...(existsSync('/opt/pw-browsers') ? readdirSync('/opt/pw-browsers').filter((d) => /^chromium-\d+$/.test(d)).map((d) => `/opt/pw-browsers/${d}/chrome-linux/chrome`) : [])].find((p) => existsSync(p));
+const chrome = process.env.CHROMIUM || ['/opt/pw-browsers/chromium/chrome-linux/chrome', '/opt/pw-browsers/chromium', ...(existsSync('/opt/pw-browsers') ? readdirSync('/opt/pw-browsers').filter((d) => /^chromium-\d+$/.test(d)).map((d) => `/opt/pw-browsers/${d}/chrome-linux/chrome`) : [])].find((p) => existsSync(p) && statSync(p).isFile());
 if (!chrome || !has('Xvfb') || !has('openbox') || !has('import') || !has('convert')) {
   console.log('  SKIP real-Chromium check (needs Chromium, Xvfb, openbox and ImageMagick)');
 } else {
@@ -90,7 +90,7 @@ setTimeout(function () { var a = document.createElement('a'); a.href = URL.creat
       download: { default_directory: join(home, 'Downloads'), prompt_for_download: false, directory_upgrade: true },
       savefile: { default_directory: join(home, 'Downloads') },
     }));
-    const browser = spawn(chrome, ['--user-data-dir=' + join(home, 'profile'), '--kiosk', '--start-fullscreen', '--app=file://' + page, '--no-first-run', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--disable-dev-tools', ...extra],
+    const browser = spawn(chrome, ['--user-data-dir=' + join(home, 'profile'), '--kiosk', '--start-fullscreen', '--app=file://' + page, '--no-first-run', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--disable-dev-tools', '--disable-infobars', ...extra],
       { env: { ...env, HOME: home, XDG_DOWNLOAD_DIR: join(home, 'Downloads') }, stdio: 'ignore' });
     let message = false;
     for (let i = 0; i < 14; i++) {

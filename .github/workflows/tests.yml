@@ -1,0 +1,60 @@
+# Run every test on each pull request, and on main after a merge.
+#
+# app/run-tests.sh runs them all, so a new test file needs no change here.
+# The tools installed below are what some tests need to run in full: with
+# --no-skips, a test that skips itself for a missing tool fails the run.
+#
+# Third-party actions are pinned to full commit SHAs; the comment gives the tag.
+
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main, claude/amazing-albattani-epipga]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/.nvmrc
+          package-manager-cache: false
+
+      - name: Install the tools the tests use
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            cryptsetup-bin exfatprogs gdisk gpg gpgv grub-common imagemagick openbox \
+            p7zip-full python3-cryptography python3-fido2 python3-yaml squashfs-tools udev xvfb
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Run every test
+        run: |
+          export CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)"
+          # Chrome no longer loads extensions from the command line; Chromium does.
+          export CHROMIUM="$(command -v chromium || command -v chromium-browser)"
+          JOBS=4 bash run-tests.sh --no-skips
