@@ -13,6 +13,10 @@
 
 ### On `main` since v1.75, not yet released
 
+- **README corrected**: it said "lean", no UR library, "stateless by
+  default" and no compiled binaries, none of which was true. It now lists
+  the limits too (no independent audit, code size, browser runs as root,
+  third-party binaries). Keep it in step when one of those changes.
 - **Tests on every pull request** (`tests.yml`, `app/run-tests.sh`). Before
   this they ran only on a release tag. `test-quiet-downloads.mjs` no longer
   mistakes the test browser's own banner for the download message.
