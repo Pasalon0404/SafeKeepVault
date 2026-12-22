@@ -1,22 +1,22 @@
-# Secure Boot: Ubuntu's signed boot chain on the stick
+# Secure Boot: Ubuntu's signed boot chain on the flash drive
 
 Status: **shipped in v1.54** (Oct 27, 2026). Tested in QEMU and on real
 hardware; see "Hardware results" below.
 
 ## Why
 
-The stick used to carry an unsigned GRUB (`grub-mkstandalone`), so every
+The flash drive used to carry an unsigned GRUB (`grub-mkstandalone`), so every
 computer needed Secure Boot turned off first. That is friction for everyone,
 impossible on many locked work laptops, and on Windows PCs with BitLocker
 turning it off can trigger a recovery-key prompt the next time Windows starts.
 
 What Secure Boot checks here is only the boot loader and the kernel. It does
-not check the rest of the system on the stick (the squashfs, the app). So this
-is mainly a usability change: the stick starts on more computers without
+not check the rest of the system on the flash drive (the squashfs, the app). So this
+is mainly a usability change: the flash drive starts on more computers without
 changing their settings. It is not a large security gain, and the docs should
 not present it as one.
 
-## What the stick carries now (UEFI)
+## What the flash drive carries now (UEFI)
 
 | File on the EFI partition | What it is | Signed by |
 |---|---|---|
@@ -41,8 +41,8 @@ not checked by Secure Boot (that is how Ubuntu's own live USB works too).
   (tested with the real `grub.cfg`): `search --label`, `source`, `test -f`,
   `configfile`, `linux`/`initrd`, menus. Its `insmod` lines are harmless.
 - **Left out on purpose: `fbx64.efi`** (shim's "fallback"). On an installed
-  system it repairs boot entries; on a stick it would add a boot entry to
-  every computer the stick starts on.
+  system it repairs boot entries; on a flash drive it would add a boot entry to
+  every computer the flash drive starts on.
 - **BIOS / legacy** is unchanged: `grub-install --target=i386-pc` reading
   `boot/grub/grub.cfg` on the EFI partition.
 
@@ -66,12 +66,12 @@ The build fetches both `.deb`s right after its dependency check (from
 version), checks the SHA-256 and stops on any other file. The kernel itself
 is not pinned by this change: it comes from `linux-image-generic` as before.
 
-## Secure Boot "lockdown" and what the stick does
+## Secure Boot "lockdown" and what the flash drive does
 
 With Secure Boot on, Ubuntu's kernel runs in lockdown mode **integrity**
 (tested: `secureboot: Secure boot enabled`, `Kernel is locked down from EFI
 Secure Boot mode`). In that mode it refuses unsigned kernel modules, `/dev/mem`
-and raw I/O ports, unsigned kexec and hibernation. Going through what the stick
+and raw I/O ports, unsigned kexec and hibernation. Going through what the flash drive
 uses:
 
 | Area | Under lockdown |
@@ -81,7 +81,7 @@ uses:
 | `options usbhid quirks=…` | allowed (lockdown only blocks hardware-address parameters) |
 | Coldcard / Trezor over USB | userspace (hidraw / libusb); unaffected |
 | Audio (ALSA, `amixer`) | unaffected |
-| Hibernation, `/dev/mem`, I/O ports, kexec | the stick uses none of them (checked the OS scripts) |
+| Hibernation, `/dev/mem`, I/O ports, kexec | the flash drive uses none of them (checked the OS scripts) |
 | **`facetimehd`** (DKMS, built during the build) | **refused**: it is not signed by a key the kernel trusts. Only 2015–2017 MacBook Pros have that camera, and those Macs have no Secure Boot, so it still loads where it is needed. On a PC with Secure Boot on, the attempt just logs an error. |
 | Safe Mode boot entry (`nomodeset`) | Xorg's VESA driver needs raw I/O ports, which lockdown blocks; the framebuffer driver should take over. **To check on hardware.** |
 
@@ -96,7 +96,7 @@ list in the computer's firmware if the stored one is older:
 `sbat,1,2023012900 / shim,2 / grub,3 / grub.debian,4` (tested). From then on,
 that computer refuses boot media with GRUB older than early 2023 when Secure
 Boot is on. Windows Update has applied the same kind of list since 2024. The
-stick changes no other firmware setting and adds no boot entry.
+flash drive changes no other firmware setting and adds no boot entry.
 
 ## Microsoft's certificates: 2011 and 2023
 
@@ -108,8 +108,8 @@ stick changes no other firmware setting and adds no boot entry.
   certificate is in the firmware's allowed list (`db`) and not revoked (`dbx`).
   The expiry means Microsoft signs nothing new with it.
 - **PCs that trust the 2011 third-party CA** — most PCs sold 2012–2025 — boot
-  the stick with Secure Boot on (tested in QEMU with Microsoft's keys).
-- **Computers that don't trust it refuse the stick** (tested: the firmware
+  the flash drive with Secure Boot on (tested in QEMU with Microsoft's keys).
+- **Computers that don't trust it refuse the flash drive** (tested: the firmware
   answers "Access Denied" before shim starts):
   - new PCs whose firmware trusts only Microsoft's 2023 CAs;
   - "Secured-core" PCs that ship with Microsoft's third-party CA switched off
@@ -122,16 +122,16 @@ stick changes no other firmware setting and adds no boot entry.
   move the pin; dual-signed would work on both kinds of computer.
 - Macs without T2 (2017 and older) have no Secure Boot; shim simply starts GRUB.
 
-## Existing sticks
+## Existing flash drives
 
 Updates (`quick-update.sh`, the in-app updater) write only the OS partition,
-never the EFI partition, so sticks flashed before this change keep the unsigned
+never the EFI partition, so flash drives flashed before this change keep the unsigned
 boot loader. They still need Secure Boot off until they are reflashed.
 
 ## Testing
 
 `usbbootdrive/tests/secure-boot/run-all.sh` builds small images with the
-stick's layout and `build.sh`'s pinned files, boots them as a USB stick in QEMU
+flash drive's layout and `build.sh`'s pinned files, boots them as a USB flash drive in QEMU
 (OVMF with Microsoft's keys, OVMF without keys, SeaBIOS) and checks: boot with
 Secure Boot on/off and on legacy BIOS; slot A, slot B and the fallback when
 `slot.cfg` names a missing slot; where the config is read; the kernel's
@@ -149,7 +149,7 @@ hardware checklist.
 | Same, Secure Boot **off** | boots; everything works |
 | Same, Secure Boot on, **previous unsigned build** (v1.53) | refused, as expected |
 | MacBook Pro 2012 (no Secure Boot) | boots (Option → SafeKeep) |
-| Same ZBook, "Legacy Support Enable and Secure Boot Disable", stick picked under Legacy Boot Sources | **"Boot Device Not Found (3F0)"**, with this build **and with the previous v1.53 stick**: not caused by this change. Setting the protective MBR's boot flag (`parted disk_set pmbr_boot on`) did not help. |
+| Same ZBook, "Legacy Support Enable and Secure Boot Disable", flash drive picked under Legacy Boot Sources | **"Boot Device Not Found (3F0)"**, with this build **and with the previous v1.53 flash drive**: not caused by this change. Setting the protective MBR's boot flag (`parted disk_set pmbr_boot on`) did not help. |
 
 Legacy boot on this HP has never worked (the BIOS path is unchanged by this
 change and boots in QEMU's SeaBIOS); it is a separate, low-priority item, as
@@ -160,9 +160,9 @@ that trusts only Microsoft's 2023 CAs (QEMU shows the expected refusal).
 
 ### Hardware checklist
 
-1. A recent PC with Secure Boot **on**: stick boots, vault unlocks, Transfer
+1. A recent PC with Secure Boot **on**: flash drive boots, vault unlocks, Transfer
    Drive mounts, a QR scan, a print, Coldcard/Trezor if at hand, sound.
-   Then Windows starts normally afterwards (no BitLocker prompt).
+   Then Windows starts normally afterward (no BitLocker prompt).
 2. The same or another PC with Secure Boot **off**: as before.
 3. A legacy-BIOS machine (or CSM mode): as before.
 4. Safe Mode boot entry with Secure Boot on: the desktop appears.
@@ -179,23 +179,23 @@ that trusts only Microsoft's 2023 CAs (QEMU shows the expected refusal).
 
 ## Wording for the website and README (after release)
 
-Keep "turn off Secure Boot" as the fallback for machines that refuse the stick.
+Keep "turn off Secure Boot" as the fallback for machines that refuse the flash drive.
 
 Booting section:
 
-> Insert the stick, then power on and open the boot menu (usually F2, F8, F9,
+> Insert the flash drive, then power on and open the boot menu (usually F2, F8, F9,
 > F12 or Esc; on Intel Macs, hold Option and choose SafeKeep). Most PCs start
-> SafeKeepVault with Secure Boot left on. If yours refuses the stick, with a
-> "Secure Boot violation" message or no stick in the boot menu, turn off Secure
+> SafeKeepVault with Secure Boot left on. If yours refuses the flash drive, with a
+> "Secure Boot violation" message or no flash drive in the boot menu, turn off Secure
 > Boot in the firmware setup, or allow the "Microsoft 3rd-party UEFI CA" if your
 > PC offers that option. Turning Secure Boot off can make Windows ask for your
 > BitLocker recovery key the next time it starts, so have it to hand. Intel Macs
 > with the T2 chip (2018–2020) need Startup Security Utility set to "No
-> Security". Sticks made before v1.54 still need Secure Boot off until they are
+> Security". Flash drives made before v1.54 still need Secure Boot off until they are
 > reflashed.
 
 README / FAQ:
 
 > SafeKeepVault's boot loader and kernel come from Ubuntu and are signed, so
 > Secure Boot checks them before they start. Secure Boot does not check the rest
-> of the stick: verify your download with its signature, as before.
+> of the flash drive: verify your download with its signature, as before.

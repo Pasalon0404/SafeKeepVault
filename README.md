@@ -1,21 +1,28 @@
 # SafeKeepVault
 
-SafeKeepVault is a specialized operating system designed exclusively for high-security, air-gapped Bitcoin cryptographic operations. It runs locally as a locked-down, auditable environment, allowing users to safely manage seeds, sign complex multisig transactions, and execute cryptographic splits without ever touching an internet-connected machine.
+SafeKeepVault is an offline Bitcoin vault that starts a computer from a USB flash drive. It is a small Ubuntu-based operating system that opens one app, with networking removed. Use it to create and store seeds, sign transactions (including multisig), and split and back up seeds, on a computer that stays offline while it runs.
 
-## Core Engineering Philosophy
+## How It Works
 
-* **Absolute Air-Gapping:** SafeKeep OS is built to live on a dedicated, offline USB drive.
-* **Minimal Supply Chain Risk:** We intentionally avoid importing massive third-party cryptographic or UR-encoding libraries. The codebase is lean, auditable, and relies on native functions wherever possible.
-* **Stateless by Default:** The system features a robust "Temporary Mode" that operates entirely in RAM. All sensitive data is wiped instantly upon session termination.
-* **Deterministic Data Transport:** We champion standard, unencrypted "Transfer Drives" and strict Base64/Hex/Binary file transport over brittle camera-based QR stitching for large multisig payloads.
+* **Offline by design.** The operating system has no network drivers, and the flash drive never needs a connection. [What the OS does to stay offline](#what-the-os-does-to-stay-offline) lists each measure, and [Preparing the computer](#preparing-the-computer) covers what it can't control.
+* **An encrypted vault, or nothing kept.** Your vault is stored encrypted on the flash drive and opens with your Master Passphrase or a security key. A Temporary Session doesn't open the vault and works only in memory: when it ends, what you entered is gone.
+* **Transactions move by QR code or file.** SafeKeepVault shows animated QR codes (UR), reads both UR and BBQr, and works with ordinary `.psbt` files, through its unencrypted Transfer Drive or a second flash drive. It can also ask a COLDCARD or Trezor for a signature over USB.
+* **Established Bitcoin libraries.** Keys, addresses and signatures use the open-source [scure](https://github.com/paulmillr/scure-btc-signer) and [noble](https://paulmillr.com/noble/) libraries, not home-made cryptography. QR codes, PDF viewing, Shamir backups and miniscript use third-party libraries too. Every version is pinned in `app/package-lock.json`, and they are all built into one HTML file, so the app loads nothing while it runs.
+
+## What to Know Before You Trust It
+
+* **It has had no independent professional security audit.** The reviews so far were done by its developer with AI assistants.
+* **It is a lot of code.** Most of the app is one file, `app/boot.html`, of about 52,000 lines, plus its libraries. Reading all of it is a serious job.
+* **The app's browser runs as root.** There is no second barrier inside the system if someone finds a way to break out of the browser. The offline design is the main protection.
+* **The image contains software we didn't write or compile:** Ubuntu packages, a prebuilt [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium), and closed firmware such as Apple's for the FaceTime HD camera.
+
+Try it with small amounts first, and keep a backup of your seed that doesn't depend on SafeKeepVault.
 
 ---
 
 ## Security & Verification: Don't Trust, Verify
 
-In the Bitcoin security ecosystem, blindly trusting a downloaded release file is a critical vulnerability. While we provide pre-packaged ZIP releases for convenience, **we actively encourage you not to trust them.**
-
-Because SafeKeepVault is built entirely with transparent HTML and JavaScript, there are no black-box executables or hidden compiled binaries. We highly recommend that users audit the open-source code directly to verify no malicious logic exists, and then build the offline environment themselves. Compiling the code on your own machine is the only way to mathematically eliminate the risk of a compromised release file or a supply chain attack. 
+Don't trust a downloaded release just because it's here. The app is plain HTML and JavaScript, so you can read it, and you can build both the app and the flash drive image yourself. Building it yourself removes the risk of a tampered release download, but not every risk: see [What building it yourself does and doesn't prove](#what-building-it-yourself-does-and-doesnt-prove).
 
 If you do use a release, verify it first. Each release of the app (`boot.html`) comes with a checksum, the maintainer's GPG signature, a GitHub build attestation and an OpenTimestamps proof, and the app is a reproducible build: `npm run verify-release` rebuilds the exact commit stamped in the file and compares the bytes. See **[VERIFYING.md](VERIFYING.md)**.
 
@@ -23,9 +30,9 @@ If you do use a release, verify it first. Each release of the app (`boot.html`) 
 
 ## Building & Verification
 
-SafeKeepVault has two parts: the web app (`app/`, compiled into one offline HTML file) and the bootable USB operating system (`usbbootdrive/`) that runs it. You can build the app on Mac, Windows or Linux. The USB image needs **Linux**. One Linux machine can do the whole build, no Mac needed.
+SafeKeepVault has two parts: the web app (`app/`, compiled into one offline HTML file) and the operating system on the USB flash drive (`usbbootdrive/`) that runs it. You can build the app on Mac, Windows or Linux. The USB image needs **Linux**. One Linux machine can do the whole build, no Mac needed.
 
-**What you need:** an x86-64 Linux machine (Debian or Ubuntu is easiest; `build.sh` installs its own tools with `apt-get`) or an Ubuntu virtual machine on an Apple Silicon Mac ([see below](#on-an-apple-silicon-mac)), `sudo`, git, **Node.js 22+** with npm, about 15 GB of free disk space, an internet connection during the build, and a USB stick of 8 GB or more.
+**What you need:** an x86-64 Linux machine (Debian or Ubuntu is easiest; `build.sh` installs its own tools with `apt-get`) or an Ubuntu virtual machine on an Apple Silicon Mac ([see below](#on-an-apple-silicon-mac)), `sudo`, git, **Node.js 22+** with npm, about 15 GB of free disk space, an internet connection during the build, and a USB flash drive of 8 GB or more.
 
 ### 1. Build the app from source
 
@@ -56,32 +63,32 @@ The image is for x86-64 PCs, but you can build it in an ARM (`aarch64`) Ubuntu v
 
 Install Node.js 22 first, since Ubuntu's own is older (for example from NodeSource: `curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -`, then `sudo apt install -y nodejs`). The image's programs run through QEMU, but on the Apple Silicon Mac it was tested on, the build took about as long as on an x86-64 PC. To write the flash drive, connect it to the virtual machine and use `flash-new-stick.sh`, or copy `safekeep.img` to the Mac and write it with balenaEtcher.
 
-### 3. Flash a USB stick
+### 3. Write the USB flash drive
 
 ```bash
-lsblk                                  # find your stick, e.g. sdb. Double-check it!
+lsblk                                  # find your flash drive, e.g. sdb. Double-check it!
 sudo bash flash-new-stick.sh /dev/sdb
 ```
 
-This **erases the whole stick**. The script refuses system disks, asks you to type the device name to confirm, and reads the stick back afterwards to verify the write. To update a stick you already use without wiping its vault, use `sudo bash quick-update.sh --usb /dev/sdb` instead.
+This **erases the whole flash drive**. The script refuses system disks, asks you to type the device name to confirm, and reads the flash drive back afterward to verify the write. To update a flash drive you already use without wiping its vault, use `sudo bash quick-update.sh --usb /dev/sdb` instead.
 
 **Larger flash drives.** The image is sized for 8 GB. On a larger flash drive, SafeKeep's first setup makes the Transfer Drive use the rest of the drive (while it's still empty), so a Mac or PC sees one large TRANSFER drive. Updating in place keeps that size.
 
-**Secure Boot.** SafeKeepVault's boot loader and kernel come from Ubuntu and are signed, so most PCs start the stick with Secure Boot left on (sticks flashed from v1.54 on). Secure Boot does not check the rest of the stick: verify your download with its signature, as before. Some computers still need Secure Boot turned off: see [SECURE_BOOT.md](SECURE_BOOT.md).
+**Secure Boot.** SafeKeepVault's boot loader and kernel come from Ubuntu and are signed, so most PCs start the flash drive with Secure Boot left on (flash drives written with v1.54 or later). Secure Boot does not check the rest of the flash drive: verify your download with its signature, as before. Some computers still need Secure Boot turned off: see [SECURE_BOOT.md](SECURE_BOOT.md).
 
 **Developer builds.** A normal image has no terminal and no file manager. The session runs as root, so either one would be a root shell, from which the network lock-down could be undone by hand. For troubleshooting only, `sudo SAFEKEEP_DEV_SHELL=1 bash build.sh` adds both: Ctrl+Alt+T for a terminal, Ctrl+Alt+F for the file manager. `quick-update.sh` reminds you when the OS tree is a developer build. Never give a developer build to anyone else.
 
 ### What the OS does to stay offline
 
-* **No network drivers.** Every network, Wi-Fi, Bluetooth, NFC, USB-network (including phone tethering) and USB-gadget driver is deleted from the image. The build stops if one is left behind, or if a driver the stick needs is missing.
+* **No network drivers.** Every network, Wi-Fi, Bluetooth, NFC, USB-network (including phone tethering) and USB-gadget driver is deleted from the image. The build stops if one is left behind, or if a driver the flash drive needs is missing.
 * **No network services.** NetworkManager, systemd-networkd and wpa_supplicant are masked. Radios are rfkill-blocked.
 * **A firewall that drops everything** except loopback, as a last line of defense.
-* **No compilers.** gcc, binutils, kernel headers and DKMS are removed once the camera driver is built, so a new driver can't be compiled on the stick.
+* **No compilers.** gcc, binutils, kernel headers and DKMS are removed once the camera driver is built, so a new driver can't be compiled on the flash drive.
 * **A watchdog.** If a network interface ever appears, or the firewall isn't loaded, SafeKeep switches the interface off and shows a red warning across the top of the app.
 
 ### Preparing the computer
 
-The stick controls the operating system, not the computer's firmware. For the strongest air gap:
+The flash drive controls the operating system, not the computer's firmware. For the strongest air gap:
 
 * **Unplug the network cable**, and don't plug in USB network adapters or phones.
 * **Turn off Intel AMT / vPro** (on business laptops such as HP ZBook, Dell Latitude and Lenovo ThinkPad) in the BIOS/UEFI setup. AMT runs in the computer's management chip, separately from any operating system, and can use the built-in Intel Ethernet (and on some models Wi-Fi) by itself.
@@ -125,12 +132,12 @@ The demo file's marker (`window.SKV_DEMO = 'file'`) works only from `file:`. Whe
 
 ---
 
-## Developer & Architectural Documentation
+## Developer Documentation
 
-If you are auditing the codebase, contributing, or simply want to understand how the stripped-down Ubuntu OS is constructed under the hood, please refer to our comprehensive **[Project Notes](PROJECT_NOTES.md)**. 
-
-This developer handbook contains in-depth technical documentation on:
+If you are auditing the code, contributing, or want to know how the operating system is put together, see the **[Project Notes](PROJECT_NOTES.md)**. They cover:
 * The Vite build pipeline and offline HTML bundler.
 * Partition layouts and chroot bind-mount safety patterns.
-* Kiosk diagnostic halts, WebKit styling, and runtime regressions.
-* Specific context for resuming development sessions with AI assistants.
+* Kiosk troubleshooting and past regressions.
+* Context for continuing development with AI assistants.
+
+To run every test: `cd app && npm ci && npm run build && bash run-tests.sh`. GitHub runs them on every pull request.
