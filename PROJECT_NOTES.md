@@ -13,6 +13,9 @@
 
 ### On `main` since v1.75, not yet released
 
+- **Tests on every pull request** (`tests.yml`, `app/run-tests.sh`). Before
+  this they ran only on a release tag. `test-quiet-downloads.mjs` no longer
+  mistakes the test browser's own banner for the download message.
 - **Co-signing with QR hardware wallets.** Checked against the devices' own
   code in emulation (SeedSigner 0.8.8, Krux 26.11.0), not on real devices.
   Both read our UR and sign, but SafeKeep couldn't finish from what they
@@ -1290,7 +1293,12 @@ How every change to the boot scripts or the OS was tested on Oct 20
   sandbox after `npm ci` (the old "rolldown binding missing" problem is
   gone). Playwright with the preinstalled Chromium can drive the dev server
   for screenshots at laptop size (1366×900).
-- Tests: `node <file>` for each `app/test-*.mjs` — **53 files**,
+- **All tests**: `cd app && npm run build && bash run-tests.sh` (every
+  `app/test-*.mjs` and `usbbootdrive/tests/test-*.py`, 105 files, about 3
+  minutes). It lists tests that skipped something for a missing tool;
+  `.github/workflows/tests.yml` names the packages that leave no skips, and
+  runs it on every pull request and on `main` with `--no-skips`.
+- Earlier notes on single tests: `node <file>` for each `app/test-*.mjs` — 53 files then,
   all passing on Linux (Oct 28; `test-restore-check.mjs` needs `7z`
   (p7zip-full) for its archive cases and says SKIP without it; `test-entropy-built.mjs` needs
   `CHROMIUM_BINARY=/opt/pw-browsers/chromium-1194/chrome-linux/chrome`). `test-change-passphrase.mjs`
