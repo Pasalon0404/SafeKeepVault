@@ -65,11 +65,11 @@ if (!chrome || !has('Xvfb') || !has('openbox') || !has('import') || !has('conver
   console.log('  SKIP real-Chromium check (needs Chromium, Xvfb, openbox and ImageMagick)');
 } else {
   const tmp = mkdtempSync(join(tmpdir(), 'sk-quiet-'));
-  // A plain dark page that downloads one request file after 1.5 s, like the
+  // A plain dark page that downloads one request file after 3 s, like the
   // app's _rawBlobDownload.
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<html><body style="margin:0;background:#102030"><script>
-setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['{}'])); a.download = 'REQUEST.json'; document.body.appendChild(a); a.click(); }, 1500);
+setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['{}'])); a.download = 'REQUEST.json'; document.body.appendChild(a); a.click(); }, 3000);
 </script></body></html>`);
   const display = ':' + (90 + Math.floor(Math.random() * 9));
   const env = { ...process.env, DISPLAY: display };
@@ -92,25 +92,38 @@ setTimeout(function () { var a = document.createElement('a'); a.href = URL.creat
     }));
     const browser = spawn(chrome, ['--user-data-dir=' + join(home, 'profile'), '--kiosk', '--start-fullscreen', '--app=file://' + page, '--no-first-run', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--disable-dev-tools', '--disable-infobars', ...extra],
       { env: { ...env, HOME: home, XDG_DOWNLOAD_DIR: join(home, 'Downloads') }, stdio: 'ignore' });
-    let message = false;
-    for (let i = 0; i < 14; i++) {
+    // The brightest red and green in the top band.
+    const look = async (name) => {
       await sleep(400);
-      const shot = join(tmp, `${tag}-${i}.png`);
+      const shot = join(tmp, `${tag}-${name}.png`);
       spawnSync('import', ['-window', 'root', shot], { env });
       const r = spawnSync('convert', [shot, '-crop', '640x120+320+0', '-format', '%[fx:maxima.r*255] %[fx:maxima.g*255]', 'info:'], { encoding: 'utf8' });
-      const [red, green] = r.stdout.trim().split(' ').map(Number);
+      return r.stdout.trim().split(' ').map(Number);
+    };
+    // Wait for the page itself (#102030): a first start can take many seconds,
+    // and the window is black, then white, before the page is drawn.
+    let ready = false;
+    for (let i = 0; i < 75 && !ready; i++) {
+      const [red, green] = await look('start');
+      ready = Math.abs(red - 0x10) < 8 && Math.abs(green - 0x20) < 8;
+    }
+    let message = false;
+    for (let i = 0; i < 16; i++) {
+      const [red, green] = await look(i);
       if (red > 0x30 || green > 0x40) message = true;
     }
     browser.kill();
     await sleep(500);
     const file = existsSync(join(home, 'Downloads', 'REQUEST.json'));
-    return { file, message };
+    return { file, message, ready };
   }
 
   const without = await run('without', []);
+  ck('real Chromium, no extension: the page appears', without.ready);
   ck('real Chromium, no extension: the file is written', without.file);
   ck('real Chromium, no extension: the "Download started" message appears (the check can see it)', without.message);
   const withExt = await run('with', ['--load-extension=' + EXT]);
+  ck('real Chromium, with the extension: the page appears', withExt.ready);
   ck('real Chromium, with the extension: the file is still written', withExt.file);
   ck('real Chromium, with the extension: no message', !withExt.message);
   wm.kill(); xvfb.kill();

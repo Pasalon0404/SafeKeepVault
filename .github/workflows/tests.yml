@@ -46,14 +46,15 @@ jobs:
             cryptsetup-bin exfatprogs gdisk gpg gpgv grub-common imagemagick openbox \
             p7zip-full python3-cryptography python3-fido2 python3-yaml squashfs-tools udev xvfb
 
-      - name: Diagnose (temporary)
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Run every test
         run: |
-          set +e; export CHROMIUM="$(command -v chromium)"
-          ls -l "$CHROMIUM" "$(readlink -f "$CHROMIUM")"; id; env | grep -iE 'xdg|display|chrom'; ls -R /etc/chromium /etc/opt/chrome 2>/dev/null
-          sed "s/stdio: 'ignore' });\n    let message/&/; s/HOME: home, XDG_DOWNLOAD_DIR: join(home, 'Downloads') }, stdio: 'ignore'/HOME: home, XDG_DOWNLOAD_DIR: join(home, 'Downloads') }, stdio: 'inherit'/" test-quiet-downloads.mjs > test-qd-debug.mjs
-          KEEP=1 node test-qd-debug.mjs 2>&1 | tee /tmp/qd.txt | tail -60
-          d=$(grep -o '/tmp/sk-quiet-[A-Za-z0-9]*' /tmp/qd.txt | tail -1)
-          ls -laR "$d" | grep -v profile | head -40
-          for i in 0 3 7 13; do convert "$d/without-$i.png" -crop 640x120+320+0 -format "$i %[fx:maxima.r*255] %[fx:maxima.g*255]\n" info:; done
-          convert "$d/without-3.png" -resize 40% -quality 40 /tmp/a.jpg; echo "JPG1 $(base64 -w0 /tmp/a.jpg)"
-          convert "$d/without-12.png" -resize 40% -quality 40 /tmp/b.jpg; echo "JPG2 $(base64 -w0 /tmp/b.jpg)"
+          export CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)"
+          # Chrome no longer loads extensions from the command line; Chromium does.
+          export CHROMIUM="$(command -v chromium || command -v chromium-browser)"
+          JOBS=4 bash run-tests.sh --no-skips
