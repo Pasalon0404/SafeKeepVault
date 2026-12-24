@@ -13,6 +13,26 @@
 
 ### On `main` since v1.75, not yet released
 
+- **Backup and restore checked from end to end**: `test-backup-roundtrip.mjs`
+  (54; the built app, the real watchers, real `.7z` files) fills one vault with
+  one of everything, restores it on another, restarts, and compares each item
+  and file. It fails if safekeep-boot.sh names a new settings or seeds file
+  the test doesn't fill. What it found, all fixed, **for the release notes**:
+  - **Restored Device Options were lost**: after the reload the app saved the
+    old ones over them. It now drops its own first, when the backup has
+    settings, and saves once so the Auto-Off time outside the vault matches.
+  - **Deleting a saved passphrase never deleted it.** It came back at the next
+    start and went into backups. Deleted notes came back empty. The app now
+    sends `SKREMOVE-<id>.skrm`; `_skb_removals` deletes the files and the app
+    waits until the index no longer lists it. Passphrases deleted before the
+    fix are NOT removed by the update (someone may rely on one that came
+    back): they must be deleted again, and older backups still hold them.
+  - **Names starting with "Master seed"** (a note, or a passphrase) were never
+    filed, so they vanished at the next start. Stuck ones are filed at the
+    next start; such passphrases now get file names starting with `pp-`.
+  - **"Changes since your last backup" ignored the Seed Vault.**
+  - Not fixed: two notes (or passphrases) whose names give the same file name,
+    like "C" and "C++", or any two in a non-Latin script, overwrite each other.
 - **Restore brings back the Seed Vault again** (broken in v1.69 to v1.75,
   since `391a80b`): it skipped `seed-vault.json`, deleted the drive's own and
   reported success. It also deleted the vault marker, so saves were refused

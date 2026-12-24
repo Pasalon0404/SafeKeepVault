@@ -28,8 +28,10 @@ Both files are in the vault's top folder, which is never backed up or
 restored. Counting is by entry: a note is NAME.html plus NAME.meta.json, a
 document ID.ext plus ID.meta.json, so files are grouped by the part of the
 name before the first dot. Hidden files (indexes) count only as "changed"
-when nothing else did. In seeds/ only master-seed.json is the seed; the
-rest of that folder is the app's requests.
+when nothing else did. In seeds/ only master-seed.json and seed-vault.json
+are seeds; the rest of that folder is the app's requests. A backup of the
+master seed only is recorded with "seed-only": the Seed Vault was left out
+on purpose, so its changes aren't reported.
 """
 import hashlib
 import json
@@ -66,13 +68,14 @@ def files_of(vault, key):
     top = os.path.join(vault, ITEMS[key])
     out = {}
     if key == 'seed':
-        p = os.path.join(top, 'master-seed.json')
-        try:
-            st = os.lstat(p)
-        except OSError:
-            return out
-        if stat.S_ISREG(st.st_mode):
-            out['master-seed.json'] = (st.st_size, st.st_mtime_ns, p)
+        for n in ('master-seed.json', 'seed-vault.json'):
+            p = os.path.join(top, n)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode):
+                out[n] = (st.st_size, st.st_mtime_ns, p)
         return out
     try:
         if not stat.S_ISDIR(os.lstat(top).st_mode):
@@ -112,10 +115,16 @@ def write_json(path, obj):
 def snapshot(vault, keys):
     state = {'items': {}}
     for key in keys:
+        only = key == 'seed-only'
+        if only:
+            key = 'seed'
         if key not in ITEMS:
             continue
         state['items'][key] = {rel: [size, mtime, sha256(p)]
-                               for rel, (size, mtime, p) in files_of(vault, key).items()}
+                               for rel, (size, mtime, p) in files_of(vault, key).items()
+                               if not (only and rel == 'seed-vault.json')}
+        if key == 'seed':
+            state['seedVault'] = not only
     write_json(os.path.join(vault, STATE), state)
 
 
@@ -127,8 +136,10 @@ def entry(rel):
     return os.path.join(os.path.dirname(rel), base.split('.', 1)[0])
 
 
-def compare_item(vault, key, recorded):
+def compare_item(vault, key, recorded, seed_vault=True):
     now = files_of(vault, key)
+    if key == 'seed' and not seed_vault:
+        now.pop('seed-vault.json', None)
     changed_files = set()
     for rel, (size, mtime, p) in now.items():
         old = recorded.get(rel)
@@ -172,7 +183,8 @@ def compare(vault):
         items = {}
         for key in ITEMS:
             if key in recorded:
-                r = compare_item(vault, key, recorded[key] if isinstance(recorded[key], dict) else {})
+                r = compare_item(vault, key, recorded[key] if isinstance(recorded[key], dict) else {},
+                                 state.get('seedVault') is True)
                 if r:
                     items[key] = r
             elif key != 'seed' and files_of(vault, key):

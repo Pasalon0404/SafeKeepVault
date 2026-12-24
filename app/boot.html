@@ -13855,7 +13855,7 @@ function dashv2_openUpdate() {
 // SafeKeepOS.loadBackupChanges().
 function _dashv2BackupChanges(items) {
     var NOUN = { codex: ['note', 'notes'], cipher: ['passphrase', 'passphrases'], documents: ['document', 'documents'] };
-    var WHOLE = { codex: 'notes', cipher: 'passphrases', documents: 'documents', twofa: '2FA codes', settings: 'settings & saved wallets', seed: 'seed' };
+    var WHOLE = { codex: 'notes', cipher: 'passphrases', documents: 'documents', twofa: '2FA codes', settings: 'settings & saved wallets', seed: 'seeds' };
     var parts = [];
     ['codex', 'cipher', 'documents', 'twofa', 'settings', 'seed'].forEach(function (k) {
         var v = items && items[k];
@@ -31990,7 +31990,8 @@ async function cipher_delete() {
     var os = window.SafeKeepOS;
     if (!os || !os.deletePassphrase) return;
 
-    await os.deletePassphrase(_cipherActiveSlug);
+    var del = await os.deletePassphrase(_cipherActiveSlug);
+    if (del && del.deleted === false) { showStatus('Not deleted: ' + (del.error || 'unknown error'), 'error'); return; }
     showStatus('Passphrase deleted: ' + nickname, 'success');
     cipher_new();
     await cipher_refreshArchive();
@@ -40265,7 +40266,8 @@ async function codex_delete() {
     var os = window.SafeKeepOS;
     if (!os || !os.deleteNote) return;
 
-    await os.deleteNote(_codexActiveSlug);
+    var del = await os.deleteNote(_codexActiveSlug);
+    if (del && del.deleted === false) { showStatus('Not deleted: ' + (del.error || 'unknown error'), 'error'); return; }
     showStatus('Note deleted: ' + title, 'success');
     codex_new();
     await codex_refreshArchive();
@@ -41006,6 +41008,11 @@ function _rlqCollectAppSettings() {
     }
     var saved   = window._skbVaultDeviceSettings ? canon(window._skbVaultDeviceSettings) : null;
     var pending = null;
+    // After a restore, save once more though nothing differs: the OS also
+    // keeps the Auto-Off time outside the vault, for the unlock prompt.
+    try {
+        if (localStorage.getItem('safekeepDeviceSettingsResave') === '1') { saved = null; localStorage.removeItem('safekeepDeviceSettingsResave'); }
+    } catch (e) { /* noop */ }
     setInterval(function () {
         var cur = _rlqCollectAppSettings();
         if (Object.keys(cur).length === 0) return;
@@ -41928,6 +41935,7 @@ async function rlq_commit() {
         }
         if (result.committed) {
             showStatus('Vault restored successfully. Reloading application...', 'success');
+            var broughtSettings = !!(_rlqLastManifest && _rlqLastManifest.settings);
             _rlqLastManifest = null;
 
             // Full page reload to reinitialize the entire boot sequence.
@@ -41936,6 +41944,16 @@ async function rlq_commit() {
             // Short delay so the success toast is visible before reload.
             // Button stays disabled through the reload (success is terminal).
             setTimeout(function() {
+                // Restored Device Options: drop this session's, so the loader
+                // in <head> takes the vault's on reload. Otherwise the sync
+                // below saved the old ones over them seconds later.
+                if (broughtSettings) {
+                    try {
+                        _RLQ_APP_SETTINGS_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+                        localStorage.removeItem('safekeepDeviceSettingsApplied');
+                        localStorage.setItem('safekeepDeviceSettingsResave', '1');
+                    } catch (e) { /* storage blocked: nothing was kept there */ }
+                }
                 window.location.reload();
             }, 1500);
             return;

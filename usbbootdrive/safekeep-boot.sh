@@ -827,6 +827,85 @@ UPDATE_FILES_PY
     # SAFEKEEP_META JSON from the first line, and emit it. Falls back to
     # any legacy .meta.json sidecar if no embedded header is present, so
     # older notes saved before Sprint 22 still hydrate correctly.
+    # -------------------------------------------------------------------
+    # DELETING A NOTE OR A SAVED PASSPHRASE
+    # -------------------------------------------------------------------
+    # The app can't delete vault files, so it downloads a request:
+    #   SKREMOVE-<16 hex>.skrm   {"kind": "note" | "passphrase", "slug": "..."}
+    # Untrusted data: the slug must be a plain name, and only that entry's
+    # own files in codex/ or passphrases/ (and an older copy of it still
+    # waiting in seeds/) are deleted. Run at boot before the indexes are
+    # made, and by the File Router. Prints how many requests were done.
+    #
+    # Before this the app sent an empty file instead: a note came back as an
+    # empty one at the next start, and a passphrase was never deleted at all.
+    # Those empty leftovers hold nothing and are cleared here too (a saved
+    # note is never 0 bytes; it starts with its details).
+    _skb_removals() {
+        python3 -I - "$SEED_DIR" "$VAULT_MOUNT" <<'SKREMOVE_PY'
+import json, os, re, stat, sys
+seeds, vault = sys.argv[1], sys.argv[2]
+KINDS = {'note': ('codex', ('.html', '.meta.json', '.txt')),
+         'passphrase': ('passphrases', ('.json', '.meta.json', '.txt'))}
+done = 0
+
+def names(d):
+    try:
+        return sorted(os.listdir(d))
+    except OSError:
+        return []
+
+def plain(p):
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None
+    return st if stat.S_ISREG(st.st_mode) else None
+
+for n in names(seeds):
+    if not re.fullmatch(r'SKREMOVE-[0-9a-f]{16}\.skrm', n):
+        continue
+    req = os.path.join(seeds, n)
+    st = plain(req)
+    try:
+        if not st or st.st_size > 1024:
+            raise ValueError
+        with open(req, encoding='utf-8') as f:
+            data = json.load(f)
+        folder, exts = KINDS[data['kind']]
+        slug = data['slug']
+        if not re.fullmatch(r'[a-z0-9_-]{1,100}', slug):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        print('File Router: refused a delete request', file=sys.stderr)
+    else:
+        # "slug (1).json" is the browser's name for a second copy.
+        mine = re.compile(re.escape(slug) + r'( \(\d{1,3}\))?(' + '|'.join(re.escape(e) for e in exts) + r')')
+        for d in (os.path.join(vault, folder), seeds):
+            for m in names(d):
+                p = os.path.join(d, m)
+                s = plain(p)
+                if not s or not mine.fullmatch(m):
+                    continue
+                # In seeds/: only what was saved before the delete.
+                if d == seeds and (s.st_mtime_ns > st.st_mtime_ns or m.startswith(('master-seed', 'seed-vault'))):
+                    continue
+                os.remove(p)
+        done += 1
+    try:
+        os.remove(req)
+    except OSError:
+        pass
+print(done)
+SKREMOVE_PY
+    }
+
+    if [ "$EPHEMERAL_MODE" != "1" ]; then
+        _skb_removals >/dev/null || true
+        find "$VAULT_MOUNT/codex" -maxdepth 1 -type f -name '*.html' -size 0 -delete 2>/dev/null || true
+        find "$SEED_DIR" -maxdepth 1 -type f -name '*.json' ! -name 'master-seed*' ! -name 'seed-vault*' -size 0 -delete 2>/dev/null || true
+    fi
+
     CODEX_INDEX_DIR="$VAULT_MOUNT/codex"
     mkdir -p "$CODEX_INDEX_DIR" 2>/dev/null
     CODEX_INDEX="$CODEX_INDEX_DIR/.codex-index.json"
@@ -1433,7 +1512,8 @@ if action == 'create':
         # tell what changed since (safekeep-backup-state.py).
         helper = '/usr/local/lib/safekeep/safekeep-backup-state.py'
         if os.path.isfile(helper):
-            subprocess.run(['python3', '-I', helper, 'snapshot', vault] + included,
+            subprocess.run(['python3', '-I', helper, 'snapshot', vault]
+                           + [k if k != 'seed' or seed_vault else 'seed-only' for k in included],
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
             subprocess.run(['python3', '-I', helper, 'compare', vault],
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=600)
@@ -2351,6 +2431,12 @@ SSPYEOF
         while true; do
             ROUTED_FILES=0
 
+            # Deletes first (see _skb_removals above).
+            if compgen -G "$SEED_DIR/SKREMOVE-*.skrm" >/dev/null; then
+                REMOVED=$(_skb_removals) || REMOVED=0
+                ROUTED_FILES=$((ROUTED_FILES + ${REMOVED:-0}))
+            fi
+
             # ── Route Codex .html notes from seeds/ → codex/ ──
             for HTML_FILE in "$SEED_DIR"/*.html; do
                 [ -f "$HTML_FILE" ] || continue
@@ -2358,7 +2444,7 @@ SSPYEOF
 
                 # Skip system files — only process Codex notes
                 case "$BASENAME" in
-                    master-seed*|WIPE_*|RELIQUARY_*|RESTORE_*) continue ;;
+                    WIPE_*|RELIQUARY_*|RESTORE_*) continue ;;
                 esac
 
                 # Ensure codex directory exists
@@ -2409,7 +2495,7 @@ SSPYEOF
 
                 # Skip known system trigger/result/sentinel files
                 case "$BASENAME" in
-                    master-seed*|RELIQUARY_*|RESTORE_*|DISPLAY_SLEEP_*|BRIGHTNESS_*|PRINT_*|SEED_VAULT*|seed-vault*|SEED_STORAGE*|COLDCARD_*|TREZOR_*|FLASH_*|.transfer*|.backups*|.vault-sentinel*) continue ;;
+                    master-seed.json|"master-seed ("*|RELIQUARY_*|RESTORE_*|DISPLAY_SLEEP_*|BRIGHTNESS_*|PRINT_*|SEED_VAULT*|seed-vault*|SEED_STORAGE*|COLDCARD_*|TREZOR_*|FLASH_*|.transfer*|.backups*|.vault-sentinel*) continue ;;
                 esac
 
                 # Check if this is a passphrase file (contains "passphrase" key).
@@ -3369,7 +3455,7 @@ src_root, vault = sys.argv[1], sys.argv[2]
 DIRS = ['codex', 'passphrases', 'twofa', 'settings', 'seeds', 'documents']
 SEEDS_KEEP = {'master-seed.json', 'seed-vault.json'}
 REQUEST = re.compile(r'^(WIPE_|RELIQUARY_|RESTORE_|POWER_ACTION|DISPLAY_SLEEP|BRIGHTNESS_|PRINT_|FLASH_|'
-                     r'COLDCARD_|TREZOR_|UPDATE_|SKXFER-|SKDOC-|SAVED_WALLETS|SEED_VAULT|SEED_STORAGE)'
+                     r'COLDCARD_|TREZOR_|UPDATE_|SKXFER-|SKDOC-|SKREMOVE-|SAVED_WALLETS|SEED_VAULT|SEED_STORAGE)'
                      r'|\.crdownload$|^Unconfirmed ')
 copied, skipped, failed = 0, [], 0
 

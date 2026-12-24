@@ -997,26 +997,43 @@ const SafeKeepOS = (() => {
   /**
    * Delete a note by slug.
    *
-   * On boot drive: overwrites the file with empty content (can't truly delete
-   * via silent download, but the next listNotes will skip empty entries).
+   * On boot drive: the File Router deletes its files (_removeFromVault).
    * On website: removes from in-memory store.
    *
    * @param {string} slug - The filename slug
    * @returns {{ deleted: boolean }}
    */
   async function deleteNote(slug) {
+    if (isBootDrive()) return _removeFromVault('note', slug, _codexStore);
     _codexStore.delete(slug);
-
-    if (isBootDrive()) {
-      // Overwrite with empty content — best we can do via silent download.
-      // Sprint 22: single-file format means one write, one anchor click.
-      // No companion .meta.json is required (see saveNote header notes).
-      _silentDownload(slug + '.html', '');
-    }
-
     return { deleted: true };
   }
 
+  /**
+   * Ask the OS to delete a note or saved passphrase: the app can't delete
+   * vault files itself. The request is SKREMOVE-<id>.skrm; the File Router
+   * in safekeep-boot.sh deletes the files and rewrites the index, which is
+   * how we know it's done.
+   * @param {'note'|'passphrase'} kind
+   * @returns {Promise<{ deleted: boolean, error?: string }>}
+   */
+  async function _removeFromVault(kind, slug, store) {
+    if (!(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+    if (!_silentDownload(`SKREMOVE-${id}.skrm`, JSON.stringify({ kind, slug }))) return { deleted: false, error: 'The vault isn\'t ready.' };
+    const url = kind === 'note' ? `file://${CODEX_DIR}/.codex-index.json` : `file://${PASSPHRASE_DIR}/.passphrase-index.json`;
+    for (let i = 0; i < 20; i++) {
+      await _sleep(400);
+      try {
+        const list = await (await fetch(url, { cache: 'no-store' })).json();
+        if (Array.isArray(list) && !list.some((e) => e && e.slug === slug)) {
+          store.delete(slug);
+          return { deleted: true };
+        }
+      } catch (e) { /* being rewritten: look again */ }
+    }
+    return { deleted: false, error: 'The vault didn\'t confirm the delete. Try again.' };
+  }
 
   // =============================================
   //  DOCUMENTS — files kept in the vault (DOCUMENTS_DESIGN.md)
@@ -1208,11 +1225,14 @@ const SafeKeepOS = (() => {
    * Slugify a nickname for use as a filename.
    */
   function _passphraseSlug(nickname) {
-    return nickname.trim()
+    const slug = nickname.trim()
       .toLowerCase()
       .replace(/[^a-z0-9\s\-_]/g, '')
       .replace(/\s+/g, '-')
       .substring(0, 80) || 'untitled';
+    // seeds/ is where the file lands first: never under a name the vault
+    // keeps there (a passphrase called "Master Seed" was never stored).
+    return /^(master-seed|seed-vault|2fa-backup)/.test(slug) ? 'pp-' + slug : slug;
   }
 
   /**
@@ -1369,18 +1389,10 @@ const SafeKeepOS = (() => {
    * @returns {{ deleted: boolean }}
    */
   async function deletePassphrase(slug) {
+    if (isBootDrive()) return _removeFromVault('passphrase', slug, _passphraseStore);
     _passphraseStore.delete(slug);
-
-    if (isBootDrive()) {
-      // Wipe the combined .json (Sprint 21+) and legacy .txt/.meta.json files
-      _silentDownload(slug + '.json', '');
-      // Note: legacy .txt and .meta.json are left on disk (harmless empty stubs).
-      // A full cleanup would require OS-level file deletion, which the browser cannot do.
-    }
-
     return { deleted: true };
   }
-
 
   // =============================================
   //  RELIQUARY — Encrypted Backup / Restore
