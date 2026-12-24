@@ -10,8 +10,11 @@
  *   3. every item is compared through the app, after the reload and again
  *      after a restart, and every file byte for byte;
  *   4. the vault still saves after the restore;
- *   5. deleted items are really gone: from the list after a restart and
- *      from the vault's files, which are what a backup holds.
+ *   5. names that make the same file name ("C" and "C++", or Japanese
+ *      ones) never replace each other, also when the list can't be read;
+ *   6. deleted items are really gone: from the list after a restart and
+ *      from the vault's files, which are what a backup holds
+ *      (5 and 6 run side by side, on B and A).
  * A new kind of file in the vault that this test doesn't fill fails check
  * "covers every vault file", so it can't be forgotten.
  *
@@ -142,6 +145,13 @@ try {
     r.note = (await os.saveNote('Letter to family', '<p>Café ✓ <b>bold</b></p>')).saved;
     r.msNote = (await os.saveNote('Master seed info', '<p>where the paper is</p>')).saved;
     r.note2 = (await os.saveNote('Second note', '<p>two</p>')).saved;
+    // Different names, same file name (CLASH below).
+    const long = 'x'.repeat(80);
+    const names = ['C', 'C++', '日記', '手紙', long + ' one', long + ' two'];
+    await Promise.all([
+      (async () => { for (const t of names) r['note ' + t] = (await os.saveNote(t, '<p>note ' + t + '</p>')).saved; })(),
+      (async () => { for (const t of names) r['pp ' + t] = (await os.savePassphrase(t, 'pp ' + t)).saved; })(),
+    ]);
     await new Promise((x) => setTimeout(x, 500));
     r.pp = (await os.savePassphrase('Vacation', 'correct "horse" \\ é')).saved;
     r.ppMs = (await os.savePassphrase('Master Seed', 'river')).saved;
@@ -159,8 +169,11 @@ try {
   writeFileSync(join(A.vault, 'settings', 'trezor-pairing.json'), JSON.stringify({ version: 1, xfp: '73c5da0a', xpub: 'xpubTZ', device_id: 'TZ1', label: 'My Trezor' }));
   await sleep(5000); await A.settle();
   const a = await A.read(), aFiles = A.files();
-  ck('…and reads each one back', a.master === MASTER && a.notes.length === 3 && a.passphrases.length === 2 && a.twofa.length === 1 && a.documents.length === 1 && a.wallets.length === 1
+  ck('…and reads each one back', a.master === MASTER && a.notes.length === 9 && a.passphrases.length === 8 && a.twofa.length === 1 && a.documents.length === 1 && a.wallets.length === 1
     && Object.keys(a.receive).length === 1 && a.signatures.length === 1 && a.seedVault.length === 1 && a.coldcard && a.trezor && Object.keys(OPTIONS).every((k) => a.options[k] === OPTIONS[k]), a);
+  const CLASH = ['C', 'C++', '日記', '手紙', 'x'.repeat(80) + ' one', 'x'.repeat(80) + ' two'];
+  const get = (list, name) => (list.find((x) => x[0] === name) || [])[1];
+  ck('names that make the same file name are kept apart', CLASH.every((t) => get(a.notes, t) === `<p>note ${t}</p>` && get(a.passphrases, t) === 'pp ' + t), [a.notes, a.passphrases]);
   // Every path under $VAULT_MOUNT/settings and seeds that safekeep-boot.sh stores must be in the filled vault.
   const named = [...new Set([...BOOT.matchAll(/\$VAULT_MOUNT\/((?:settings|seeds)\/[a-z0-9-]+\.json)/g)].map((m) => m[1]))].filter((f) => f !== 'settings/seed-storage.json');
   ck('covers every vault file safekeep-boot.sh names (seed-storage.json aside: it means "no seed here")', named.length >= 8 && named.every((f) => f in aFiles), named.filter((f) => !(f in aFiles)));
@@ -210,7 +223,24 @@ try {
   again.notes = again.notes.filter((n) => n[0] !== 'Written after the restore');
   compare('3b. After a restart', again);
 
-  console.log('5. Deleted items are gone');
+  console.log('5. Same file name, different names; 6. Deleted items are gone');
+  await Promise.all([(async () => {
+  await B.page.evaluate(async () => {
+    await window.SafeKeepOS.saveNote('手紙', '<p>changed</p>'); await window.SafeKeepOS.savePassphrase('C++', 'changed');
+  });
+  await B.settle();
+  let c = await B.read();
+  ck('saving one again updates it, and adds none', get(c.notes, '手紙') === '<p>changed</p>' && get(c.passphrases, 'C++') === 'changed'
+    && c.notes.length === 10 && c.passphrases.length === 8, [c.notes, c.passphrases]);
+  ck('…and leaves the others', get(c.notes, '日記') === '<p>note 日記</p>' && get(c.passphrases, 'C') === 'pp C');
+  for (const f of ['codex/.codex-index.json', 'passphrases/.passphrase-index.json']) writeFileSync(join(B.vault, f), '[broken');
+  await B.page.reload(); await B.ready();
+  await B.page.evaluate(async () => { await window.SafeKeepOS.saveNote('C#', '<p>sharp</p>'); await window.SafeKeepOS.savePassphrase('C#', 'sharp'); });
+  await B.settle(); await B.restart(); c = await B.read();
+  ck('a new one replaces nothing when the list was unreadable', get(c.notes, 'C#') === '<p>sharp</p>' && get(c.passphrases, 'C#') === 'sharp'
+    && get(c.notes, 'C') === '<p>note C</p>' && get(c.passphrases, 'C++') === 'changed' && c.notes.length === 11 && c.passphrases.length === 9, [c.notes, c.passphrases]);
+
+  })(), (async () => {
   await A.restart();
   await A.page.evaluate(async () => {
     const os = window.SafeKeepOS;
@@ -221,14 +251,15 @@ try {
   });
   await A.settle(); await A.restart();
   const d = await A.read(), left = Object.entries(A.files());
-  ck('a deleted passphrase stays deleted after a restart', d.passphrases.length === 1, d.passphrases);
+  ck('a deleted passphrase stays deleted after a restart', d.passphrases.length === 7, d.passphrases);
   ck('…and is in no file of the vault', !left.some(([, t]) => t.includes('horse')), left.filter(([, t]) => t.includes('horse')).map((x) => x[0]));
-  ck('a deleted note stays deleted after a restart', d.notes.length === 2, d.notes);
+  ck('a deleted note stays deleted after a restart', d.notes.length === 8, d.notes);
   ck('…and its text is in no file of the vault', !left.some(([, t]) => t.includes('<p>two</p>')));
   ck('a deleted Seed Vault seed is in no file', d.seedVault.length === 0 && !left.some(([, t]) => t.includes('legal winner')));
   ck('a deleted document is gone', d.documents.length === 0 && !left.some(([, t]) => t.includes('My will')));
   await A.settle();
   ck('nothing is left behind in the request folder', readdirSync(join(A.vault, 'seeds')).filter((n) => !n.startsWith('.') && n !== 'master-seed.json').length === 0, readdirSync(join(A.vault, 'seeds')));
+  })()]);
   ck('no page errors', errors.length === 0, errors);
 } finally {
   await A.stop(); await B.stop(); await browser.close();

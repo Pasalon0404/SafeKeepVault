@@ -14,7 +14,7 @@
 ### On `main` since v1.75, not yet released
 
 - **Backup and restore checked from end to end**: `test-backup-roundtrip.mjs`
-  (54; the built app, the real watchers, real `.7z` files) fills one vault with
+  (58; the built app, the real watchers, real `.7z` files) fills one vault with
   one of everything, restores it on another, restarts, and compares each item
   and file. It fails if safekeep-boot.sh names a new settings or seeds file
   the test doesn't fill. What it found, all fixed, **for the release notes**:
@@ -31,8 +31,12 @@
     filed, so they vanished at the next start. Stuck ones are filed at the
     next start; such passphrases now get file names starting with `pp-`.
   - **"Changes since your last backup" ignored the Seed Vault.**
-  - Not fixed: two notes (or passphrases) whose names give the same file name,
-    like "C" and "C++", or any two in a non-Latin script, overwrite each other.
+  - **Different names that make the same file name overwrote each other**:
+    "C" and "C++", any two in a non-Latin script, or long ones that start with
+    the same 80 characters (notes and passphrases). The second now gets `-2`
+    (`_freeSlug`). What was already overwritten can't be brought back. Saving
+    under exactly the same name still replaces the old one, as before.
+    Importing a COLDCARD backup could also freeze on two such long note titles.
 - **Restore brings back the Seed Vault again** (broken in v1.69 to v1.75,
   since `391a80b`): it skipped `seed-vault.json`, deleted the drive's own and
   reported success. It also deleted the vault marker, so saves were refused

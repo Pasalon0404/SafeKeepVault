@@ -830,6 +830,32 @@ const SafeKeepOS = (() => {
       .substring(0, 80) || 'untitled';
   }
 
+  /**
+   * The file name (slug) to save a note or passphrase under. Different names
+   * can make the same slug ("C" and "C++"; any title in a non-Latin script is
+   * "untitled"), and saving one used to replace the other. The same name
+   * keeps its file, so saving again updates it; a different name whose slug
+   * is taken gets -2, -3...
+   * @param {string} name - the title or nickname
+   * @param {string} base - its slug
+   * @param {Map} store - what is listed now
+   * @param {string} key - the name's field in the store: 'title' or 'nickname'
+   * @param {function} load - loadNote or loadPassphrase. The vault's files are
+   *   asked too, in case the list couldn't be read at startup.
+   */
+  async function _freeSlug(name, base, store, key, load) {
+    const same = (a) => String(a || '').trim().normalize('NFC') === name.trim().normalize('NFC');
+    for (const [slug, e] of store) {
+      // Never back to a name seeds/ keeps for the seeds (see _passphraseSlug).
+      if (same(e[key]) && /^[a-z0-9_-]{1,100}$/.test(slug) && !/^(master-seed$|seed-vault)/.test(slug)) return slug;
+    }
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? base : base + '-' + n;
+      const e = await load(slug);
+      if (!e.found || same(e[key])) return slug;
+    }
+  }
+
   // ---- Embedded metadata header (Codex single-file format) ----
   //
   // Sprint 22: To eliminate Chromium's "allow multiple downloads" prompt,
@@ -885,7 +911,7 @@ const SafeKeepOS = (() => {
       return { saved: false, slug: '', error: 'LUKS vault is not mounted. Cannot save note — data would be lost on reboot.' };
     }
 
-    const slug = _codexSlug(title);
+    const slug = await _freeSlug(title, _codexSlug(title), _codexStore, 'title', loadNote);
     const filename = slug + '.html';
     const body = content || '';
     const updatedAt = new Date().toISOString();
@@ -1267,7 +1293,7 @@ const SafeKeepOS = (() => {
       return { saved: false, slug: '', error: 'LUKS vault is not mounted. Cannot save passphrase — data would be lost on reboot.' };
     }
 
-    const slug = _passphraseSlug(nickname);
+    const slug = await _freeSlug(nickname, _passphraseSlug(nickname), _passphraseStore, 'nickname', loadPassphrase);
     const masked = _passphraseMask(passphrase);
 
     // Always write to in-memory store

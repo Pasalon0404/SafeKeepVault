@@ -49653,17 +49653,16 @@ async function _ccbSaveNotes(notes) {
     if (!notes.length) return '';
     if (!os || typeof os.saveNote !== 'function') return ' The notes weren’t saved: notes aren’t available here.';
     var used = {};
-    try { (await os.listNotes()).forEach(function (x) { used[String(x.title || '').toLowerCase()] = 1; used['slug:' + x.slug] = 1; }); } catch (_) {}
-    var slug = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9\s\-_]/g, '').replace(/\s+/g, '-').substring(0, 80) || 'untitled'; };
+    try { (await os.listNotes()).forEach(function (x) { used[String(x.title || '').toLowerCase()] = 1; }); } catch (_) {}
     var saved = 0, failed = [];
     for (var i = 0; i < notes.length; i++) {
         var n = notes[i], base = n.title.slice(0, 120), title = base, k = 2;
-        if (used[title.toLowerCase()] || used['slug:' + slug(title)]) title = base + ' (COLDCARD)';
-        while (used[title.toLowerCase()] || used['slug:' + slug(title)]) title = base + ' (COLDCARD ' + (k++) + ')';
+        if (used[title.toLowerCase()]) title = base + ' (COLDCARD)';
+        while (used[title.toLowerCase()]) title = base + ' (COLDCARD ' + (k++) + ')';
         _ccbStatus('', 'Saving note ' + (i + 1) + ' of ' + notes.length + '…');
         try {
             var r = await os.saveNote(title, _ccbNoteBody(n));
-            if (r && r.saved) { saved++; used[title.toLowerCase()] = 1; used['slug:' + slug(title)] = 1; }
+            if (r && r.saved) { saved++; used[title.toLowerCase()] = 1; }
             else failed.push(n.title + (r && r.error ? ' (' + r.error + ')' : ''));
         } catch (e) { failed.push(n.title); }
     }
