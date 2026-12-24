@@ -3247,6 +3247,8 @@ except Exception:
                             mkdir -p "$RELIQUARY_TMP"
                             CM_OUT=$(7z x -o"$RELIQUARY_TMP" -p"$CM_PW" "$CM_PATH" -y 2>&1)
                             CM_CODE=$?
+                            # Ours, never the backup's: it names the folder to copy from.
+                            rm -rf "$RELIQUARY_TMP/.probe_root"
                             echo "Restore Watcher: re-extract 7z exit=$CM_CODE (archive=$CM_FILE)"
                             [ $CM_CODE -ne 0 ] && echo "Restore Watcher: re-extract output: $(echo "$CM_OUT" | head -3 | tr '\n' ' ')"
                         else
@@ -3342,7 +3344,14 @@ except Exception as e:
                 COMMIT_EXIT=0
                 if [ "$COMMIT_MODE" = "overwrite" ]; then
                     echo "Restore Watcher: OVERWRITE — wiping vault dirs then copying..."
-                    sudo rm -rf "$VAULT_MOUNT/codex" "$VAULT_MOUNT/settings" "$VAULT_MOUNT/passphrases" "$VAULT_MOUNT/twofa" "$VAULT_MOUNT/seeds" "$VAULT_MOUNT/documents"
+                    sudo rm -rf "$VAULT_MOUNT/codex" "$VAULT_MOUNT/settings" "$VAULT_MOUNT/passphrases" "$VAULT_MOUNT/twofa" "$VAULT_MOUNT/documents"
+                    # seeds/ is emptied, not deleted: it's also the app's
+                    # request folder, where the result goes. The two files
+                    # this session wrote at boot stay: without the vault
+                    # marker the app refuses every save until a restart.
+                    mkdir -p "$VAULT_MOUNT/seeds" && chmod 700 "$VAULT_MOUNT/seeds"
+                    find "$VAULT_MOUNT/seeds" -mindepth 1 -maxdepth 1 \
+                        ! -name .vault-sentinel.json ! -name .transfer-mount-path -exec rm -rf {} +
                 fi
 
                 # Copy back DATA only. A backup is just files; it must never
@@ -3350,14 +3359,15 @@ except Exception as e:
                 # requests land: a WIPE_TRIGGER.txt there starts a factory
                 # reset), a link, or a device into the vault. So: plain files
                 # only, no links or special files, never writing through a
-                # link already in the vault; from seeds/ only master-seed.json;
+                # link already in the vault; from seeds/ only the
+                # master seed and the Seed Vault;
                 # elsewhere nothing named like a request; nothing from the
                 # archive's top level (our backups never put files there).
                 python3 -I - "$PROBE_ROOT" "$VAULT_MOUNT" <<'RESTORE_COPY_PY' || COMMIT_EXIT=$?
 import os, re, shutil, stat, sys
 src_root, vault = sys.argv[1], sys.argv[2]
 DIRS = ['codex', 'passphrases', 'twofa', 'settings', 'seeds', 'documents']
-SEEDS_KEEP = {'master-seed.json'}
+SEEDS_KEEP = {'master-seed.json', 'seed-vault.json'}
 REQUEST = re.compile(r'^(WIPE_|RELIQUARY_|RESTORE_|POWER_ACTION|DISPLAY_SLEEP|BRIGHTNESS_|PRINT_|FLASH_|'
                      r'COLDCARD_|TREZOR_|UPDATE_|SKXFER-|SKDOC-|SAVED_WALLETS|SEED_VAULT|SEED_STORAGE)'
                      r'|\.crdownload$|^Unconfirmed ')

@@ -53,6 +53,9 @@ write(os.path.join(OUTSIDE, 'secret.txt'), 'not for the vault')
 
 # --- The archive ---
 write(os.path.join(ARC, 'seeds', 'master-seed.json'), '{"mnemonic": "abandon"}')
+write(os.path.join(ARC, 'seeds', 'seed-vault.json'), '{"seeds": []}')
+write(os.path.join(ARC, 'seeds', '.vault-sentinel.json'), '{}')
+write(os.path.join(ARC, 'seeds', 'SEED_VAULT.json'), '{}')
 write(os.path.join(ARC, 'seeds', 'WIPE_TRIGGER.txt'), 'wipe')
 write(os.path.join(ARC, 'seeds', 'UPDATE_REQUEST.json'), '{}')
 write(os.path.join(ARC, 'seeds', 'SKXFER-W-1-41.skxfer'), 'x')
@@ -96,6 +99,7 @@ def read(*p):
 
 print('1. Data comes back')
 ck('the master seed', read('seeds', 'master-seed.json') == '{"mnemonic": "abandon"}')
+ck('the Seed Vault', read('seeds', 'seed-vault.json') == '{"seeds": []}')
 ck('notes and their index', read('codex', 'letter.html') == '<p>hi</p>' and exists('codex', '.codex-index.json'))
 ck('passphrases (replacing the old copy)', read('passphrases', 'p.json') == '{"passphrase": "x"}')
 ck('settings, including a subfolder', exists('settings', 'saved-wallets.json') and exists('settings', 'coldcard', 'pairing.json'))
@@ -103,7 +107,8 @@ ck('documents', read('documents', '0123456789abcdef.pdf') == '%PDF-1.7')
 ck('restored files are private (0600)', (os.stat(os.path.join(VAULT, 'seeds', 'master-seed.json')).st_mode & 0o777) == 0o600)
 
 print('2. Requests never come back')
-for name in ('WIPE_TRIGGER.txt', 'UPDATE_REQUEST.json', 'SKXFER-W-1-41.skxfer', 'SKDOC-0123456789abcdef.skdel', 'note.html'):
+for name in ('WIPE_TRIGGER.txt', 'UPDATE_REQUEST.json', 'SKXFER-W-1-41.skxfer', 'SKDOC-0123456789abcdef.skdel', 'note.html',
+             'SEED_VAULT.json', '.vault-sentinel.json'):
     ck('seeds/%s is not restored' % name, not exists('seeds', name))
 ck('seeds/ subfolders are ignored', not exists('seeds', 'sub'))
 ck('request names are skipped in other folders too', not exists('codex', 'WIPE_TRIGGER.txt') and not exists('codex', 'POWER_ACTION.txt'))

@@ -13,6 +13,14 @@
 
 ### On `main` since v1.75, not yet released
 
+- **Restore brings back the Seed Vault again** (broken in v1.69 to v1.75,
+  since `391a80b`): it skipped `seed-vault.json`, deleted the drive's own and
+  reported success. It also deleted the vault marker, so saves were refused
+  until a restart, and `seeds/` itself for a backup without the seed, so the
+  app reported a timeout. The backups are complete: restoring one again with
+  the fix brings the seeds back. **Put this in the next release notes.** Test:
+  `tests/test-restore-watcher.py` (12, the real watcher from start to finish).
+  Not yet tried on a flash drive.
 - **README corrected**: it said "lean", no UR library, "stateless by
   default" and no compiled binaries, none of which was true. It now lists
   the limits too (no independent audit, code size, browser runs as root,
@@ -1668,7 +1676,8 @@ Transfer Drive filled the drive. Not yet tried: Windows, and an 8 GB drive.
    plan then: (1) run Chromium as its own non-root account, (2) add the
    AppArmor user-namespace profile and drop `--no-sandbox`.
    `BROWSER_PRIVILEGES_DESIGN.md` (Dec 22) proposes a smaller step that
-   keeps the root account but removes its powers. Not decided, not built.
+   keeps the root account but removes its powers. Not built. Its watcher
+   review (Dec 24) advises leaving it as it is.
 5. Not supported yet: Taproot script-path / miniscript signing, saving
    Silent Payment wallets, matching inputs whose PSBT has no derivation
    path.

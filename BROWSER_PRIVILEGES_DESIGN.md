@@ -1,6 +1,7 @@
 # The app's browser and root: options
 
-Status: **proposal, nothing built** (Dec 22, 2026). Decision needed at the end.
+Status: **option B not built** (Dec 22, 2026). The watcher review is done
+(Dec 24, below). Its advice: stop here. Decision needed at the end.
 
 ## Read this first: it was decided before
 
@@ -99,8 +100,8 @@ if missed:
    app runs, so they must still appear inside.
 5. **The watchers become the boundary.** They run with full power on files the
    browser wrote. They already check the contents, but each one must also refuse
-   links, or a planted link could point a root write somewhere else. This needs
-   a review of every watcher in `safekeep-boot.sh` and its helpers.
+   links, or a planted link could point a root write somewhere else. The
+   review below lists where.
 6. **The display.** The browser can still send clicks and keys to other windows
    on the same screen, such as passphrase dialogs. B doesn't fix that.
 
@@ -109,8 +110,7 @@ an easy addition. Untested.
 
 ## If we do B
 
-1. **Watcher review first** (point 5). It helps by itself and changes no
-   behavior.
+1. **Close the link problems** listed in the watcher review below.
 2. **The launcher**: one small script that starts Chromium restricted, checks
    from inside that the restrictions hold, and otherwise stops at the existing
    diagnostic screen. It never falls back to an unrestricted start silently.
@@ -124,16 +124,73 @@ an easy addition. Untested.
 It ships by itself, not with other changes. The previous version stays in the
 other OS slot, so a bad start can go back to it.
 
+## Watcher review (Dec 24, 2026)
+
+Every watcher in `safekeep-boot.sh` was read, with the file handling of the
+Python helpers they call. The question: can a file the browser saves, or one
+that comes from outside, make root do something it shouldn't?
+
+### From outside: nothing that reaches past the vault
+
+Requests are read as data, never run. Sizes, names and fields are checked, and
+no file name or text from a request reaches a shell as code. A backup holding
+links is refused by 7-Zip 23.01 itself (tried; it's the version in Ubuntu
+24.04), and the copy step skips links as well. The Transfer Drive and flash
+drives are exFAT or FAT32, which have no links.
+
+One small gap, **fixed**: when Restore had to unpack a backup a second time, a
+`.probe_root` file inside the backup could name another folder to copy from.
+
+### Found on the way: Restore lost data (fixed)
+
+Not security problems, but worse for users. In v1.69 to v1.75 (since
+`391a80b`, Nov 23), Restore:
+
+- **left out the Seed Vault.** The backup holds it, Restore skipped it as "not
+  seed data", deleted the one on the flash drive, and reported success. The
+  seeds are still in the backup file: restoring it again with the fix brings
+  them back.
+- **deleted the vault marker** (`.vault-sentinel.json`) that the app checks
+  before saving, so after the reload saves are refused until SafeKeep is
+  restarted or locked and unlocked.
+- **deleted the request folder** when the backup had no seed in it, so the
+  result couldn't be written and the app reports a timeout, although the data
+  was restored.
+
+`tests/test-restore-watcher.py` runs the real watcher from start to finish on
+real backups. It fails on the old code.
+
+### From a browser that has been taken over
+
+**These matter only with option B.** Today such a browser is already root and
+needs no tricks. With B, each of these would be a way out. The first three were
+tried in a scratch folder and work:
+
+| Where | What a planted link does |
+|---|---|
+| `shred` on request files (Seed Vault, Seed Storage, Trezor replies, power action) | Overwrites the file the link points to |
+| Results written into `seeds/` with `>` (backup, restore) | Overwrites the file the link points to |
+| Note router's `mv` into `codex/` and the other folders | With a link to a folder as the target, drops the file there |
+| `seed-vault.json.tmp`, `RESTORE_CHECK_RESULT.json.tmp` in `seeds/` | Overwrites the file the link points to |
+| Coldcard and Trezor helpers zeroing a request before deleting it | Zeroes the file the link points to |
+| Transfer Drive "write" (`cp`) | Copies a file only root can read to the Transfer Drive |
+| Boot: the vault marker and Transfer Drive path written into `seeds/` | A link left from an earlier session is written through |
+| Temporary Session: results and requests share `/tmp/safekeep-signals` | Every result file there is exposed the same way |
+
+The fix, if B is built: move each request into a root-only folder before
+looking at it, refuse anything that isn't a plain file, write results to a new
+file there and rename them into place, clear links from `seeds/` at boot, and
+give Temporary Sessions a request folder of their own. Checking for a link and
+then using the file isn't enough, because it can be swapped in between.
+
 ## Recommendation
 
-**Do step 1, the watcher review. Then decide on the rest of B.** Don't do C.
-
-B is a modest gain for moderate work, and its main risk is something quietly
-not saving. The review is useful either way, because the watchers are where a
-file from outside meets root.
+**Stop here (c).** The link fixes would touch nearly every feature that saves,
+and gain nothing unless B is built too. B itself is a modest gain that doesn't
+protect the seeds. An earlier version of this note said the review's fixes
+would help on their own; for the link problems, that was wrong.
 
 ## Decision needed
 
-- (a) Step 1 only, then decide (recommended)
-- (b) All of B
-- (c) Leave it as it is
+- (b) All of B, starting with the link fixes above
+- (c) Leave it as it is (recommended)
