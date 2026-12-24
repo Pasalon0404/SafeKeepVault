@@ -1050,6 +1050,21 @@ const SafeKeepOS = (() => {
   }
 
   /**
+   * Is a note or passphrase that was just saved really in the vault? The
+   * File Router moves it there within a few seconds.
+   * @returns {Promise<boolean>}
+   */
+  async function confirmSaved(kind, slug) {
+    if (!isBootDrive()) return true;
+    const url = kind === 'note' ? `${CODEX_URL}/${slug}.html` : `${PASSPHRASE_URL}/${slug}.json`;
+    for (let i = 0; i < 20; i++) {
+      try { if ((await fetch(url, { cache: 'no-store' })).ok) return true; } catch (e) { /* not there yet */ }
+      await _sleep(500);
+    }
+    return false;
+  }
+
+  /**
    * Ask the OS to delete a note or saved passphrase: the app can't delete
    * vault files itself. The request is SKREMOVE-<id>.skrm; the File Router
    * in safekeep-boot.sh deletes the files and rewrites the index, which is
@@ -3797,36 +3812,52 @@ const SafeKeepOS = (() => {
       _twofaStore.set(k, _twofaSanitize(a));
     }
 
-    const all = Array.from(_twofaStore.values());
-
-    if (isBootDrive()) {
-      const payload = JSON.stringify({
-        type: TWOFA_MARKER,
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        accounts: all
-      });
-      _silentDownload(TWOFA_FILE, payload);
-
-      // Read-back verification. The host File Router polls on a ~2s cycle
-      // (plus per-cycle index regeneration), so a single fetch fired right
-      // after the download races the daemon and yields a false negative.
-      // Poll the canonical path for up to ~9s before giving up.
-      const deadline = Date.now() + 9000;
-      while (Date.now() < deadline) {
-        await _sleep(700);
-        try {
-          const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
-          if (resp.ok) return { saved: true, added, total: all.length };
-        } catch (e) { /* not routed yet — keep polling */ }
-      }
-
+    const total = _twofaStore.size;
+    if (!(await _twofaWrite())) {
       console.warn('SafeKeepOS/2FA: write triggered but on-disk confirmation timed out.');
-      return { saved: true, added, total: all.length, warning: 'on-disk confirmation timed out — re-open the tool to verify the accounts persisted' };
+      return { saved: true, added, total, warning: 'on-disk confirmation timed out — re-open the tool to verify the accounts persisted' };
     }
+    return { saved: true, added, total };
+  }
 
-    // Demo mode — in-memory only.
-    return { saved: true, added, total: all.length };
+  /**
+   * Write the whole 2FA list to the vault and wait until that very version
+   * is on disk (the File Router moves it there on a ~2 s cycle; before
+   * that, the previous file is still read). true = it's there.
+   */
+  async function _twofaWrite() {
+    if (!isBootDrive()) return true;   // demo: in memory only
+    const updatedAt = new Date().toISOString();
+    _silentDownload(TWOFA_FILE, JSON.stringify({
+      type: TWOFA_MARKER,
+      version: 1,
+      updatedAt,
+      accounts: Array.from(_twofaStore.values())
+    }));
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      await _sleep(700);
+      try {
+        const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
+        if (resp.ok && (await resp.json()).updatedAt === updatedAt) return true;
+      } catch (e) { /* not routed yet — keep polling */ }
+    }
+    return false;
+  }
+
+  /**
+   * Delete one 2FA account (found by issuer + account + secret).
+   * @returns {Promise<{ deleted: boolean, error?: string }>}
+   */
+  async function delete2fa(account) {
+    const k = _twofaKey(account || {});
+    const old = _twofaStore.get(k);
+    if (!old) return { deleted: false, error: 'That account is not in the vault.' };
+    if (isBootDrive() && !(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
+    _twofaStore.delete(k);
+    if (await _twofaWrite()) return { deleted: true };
+    _twofaStore.set(k, old);
+    return { deleted: false, error: 'The vault didn’t confirm the delete. Reopen this tool to see whether it’s gone.' };
   }
 
   /**
@@ -3868,7 +3899,7 @@ const SafeKeepOS = (() => {
     }
     if (!parts.length) return '';
     return '⚠ ' + parts.join(' ') +
-      ' Unplug any network cable, USB network adapter or phone, and don’t load or sign anything until this warning goes away. If it stays, power off and restart from the SafeKeep stick.';
+      ' Unplug any network cable, USB network adapter or phone, and don’t load or sign anything until this warning goes away. If it stays, power off and restart from the SafeKeep flash drive.';
   }
 
   function _showNetworkAlert(text) {
@@ -3959,6 +3990,7 @@ const SafeKeepOS = (() => {
     // Codex — Note Storage
     saveNote,
     findSavedName,
+    confirmSaved,
     listNotes,
     loadNote,
     deleteNote,
@@ -3981,6 +4013,7 @@ const SafeKeepOS = (() => {
 
     // 2FA / Authenticator Backup (Tool 16)
     save2fa,
+    delete2fa,
     load2fa,
     TWOFA_DIR,
 

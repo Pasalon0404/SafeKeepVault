@@ -24,7 +24,7 @@ let pass = 0, fail = 0;
 const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c || x === undefined ? '' : '  -> ' + x)); };
 
 // ---- 1. In the app ----
-function idleTimers({ minutes, protocol = 'file:' }) {
+function idleTimers({ minutes, lock = 0, protocol = 'file:', seed = false, os = {}, more = {} }) {
   const start = SRC.indexOf('window.skbIdleTimers = (function _installIdleTimers() {');
   const end = SRC.indexOf('})();', start) + 5;
   let now = 0; const timers = []; let nextId = 1;
@@ -44,22 +44,23 @@ function idleTimers({ minutes, protocol = 'file:' }) {
   };
   const els = {}; const listeners = {}; const body = { children: [], appendChild(c) { this.children.push(c); els[c.id] = c; c.remove = () => { delete els[c.id]; body.children.splice(body.children.indexOf(c), 1); }; } };
   const mk = () => { const e = { style: {}, children: [], setAttribute() {}, appendChild(c) { this.children.push(c); }, textContent: '' }; return e; };
-  const ls = { safekeepIdleTimers: JSON.stringify({ displaySleepMinutes: 0, autoLockMinutes: 0, autoOffMinutes: minutes }) };
-  const off = [];
+  const ls = { safekeepIdleTimers: JSON.stringify({ displaySleepMinutes: 0, autoLockMinutes: lock, autoOffMinutes: minutes }) };
+  const off = [], locked = [];
   const ctx = vm.createContext({
-    window: { location: { protocol }, SafeKeepOS: {} }, Date: { now: () => now }, Math, JSON, parseInt, isNaN, String,
+    window: { location: { protocol }, SafeKeepOS: os, SeedSession: { get: () => seed ? { mnemonic: 'x' } : null } }, Date: { now: () => now }, Math, JSON, parseInt, isNaN, String,
     setTimeout: (f, ms) => addTimer(f, ms, false), clearTimeout: clear, setInterval: (f, ms) => addTimer(f, ms, true), clearInterval: clear,
     localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = v; } },
     document: { readyState: 'complete', body, documentElement: body, createElement: mk,
       getElementById: (id) => els[id] || (id === 'settings-auto-off-min' ? (els[id] = { value: '' }) : null),
       addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); } },
-    _skui_execPowerAction: (a) => off.push(a),
+    _skui_execPowerAction: (a) => off.push(a), vaultLock: (auto) => locked.push(auto), ...more,
   });
   vm.runInContext(SRC.slice(start, end), ctx);
   ctx.window.skbIdleTimers = ctx.window.skbIdleTimers || vm.runInContext('window.skbIdleTimers', ctx);
   const activity = () => (listeners.mousemove || []).forEach((f) => f());
   const warning = () => els['sk-auto-off-warning'];
-  return { advance, activity, warning, off, ls, api: ctx.window.skbIdleTimers, input: els['settings-auto-off-min'] };
+  const lockWarning = () => els['sk-auto-lock-warning'];
+  return { advance, activity, warning, lockWarning, locked, off, ls, api: ctx.window.skbIdleTimers, input: els['settings-auto-off-min'] };
 }
 {
   const t = idleTimers({ minutes: 30 });
@@ -98,7 +99,37 @@ function idleTimers({ minutes, protocol = 'file:' }) {
 {
   const t = idleTimers({ minutes: 1, protocol: 'https:' });
   t.advance(3600e3);
-  ck('website demo (not the stick) never powers off', t.off.length === 0);
+  ck('website demo (not the flash drive) never powers off', t.off.length === 0);
+}
+// Auto-Lock: a countdown first, and an open vault locks with no seed loaded.
+const DRIVE = { isBootDrive: () => true };
+{
+  const t = idleTimers({ minutes: 0, lock: 15, seed: true, more: { _unsavedWork: () => ['a note'] } });
+  t.advance(14 * 60e3 - 1);
+  ck('Auto-Lock: no warning before 14 min', !t.lockWarning());
+  t.advance(1);
+  ck('Auto-Lock: warning 60 s before, naming unsaved work', !!t.lockWarning() && JSON.stringify(t.lockWarning()).includes('Not saved yet: a note.'), JSON.stringify(t.lockWarning()));
+  t.activity();
+  ck('… activity cancels it', !t.lockWarning() && !t.locked.length);
+  t.advance(15 * 60e3);
+  ck('… and it locks at 15 min', t.locked.length === 1 && t.locked[0] === true && !t.lockWarning(), JSON.stringify(t.locked));
+}
+{
+  let t = idleTimers({ minutes: 0, lock: 15, os: DRIVE });
+  t.advance(15 * 60e3);
+  ck('Auto-Lock also locks an open vault with no seed loaded', t.locked.length === 1);
+  t = idleTimers({ minutes: 0, lock: 15, os: DRIVE, more: { _isEphemeralBoot: () => true } });
+  t.advance(60 * 60e3);
+  ck('… but not a Temporary Session with nothing loaded', !t.locked.length && !t.lockWarning());
+  const busy = { _busy: true };
+  t = idleTimers({ minutes: 0, lock: 15, os: DRIVE, more: { rlq_commit: Object.assign(() => {}, busy) } });
+  t.advance(60 * 60e3);
+  ck('… nor in the middle of a restore', !t.locked.length && !t.lockWarning());
+  t = idleTimers({ minutes: 0, lock: 15, seed: true });
+  t.api.onAutoLockInput('');
+  ck('emptying the Auto-Lock box keeps the last value', t.api.getState().autoLockMinutes === 15);
+  t.api.onAutoLockInput('0'); t.advance(3600e3);
+  ck('… and 0 still turns it off', t.api.getState().autoLockMinutes === 0 && !t.locked.length);
 }
 ck('Auto-Off box present in Idle Timers', /id="settings-auto-off-min"[^>]*oninput="skbIdleTimers\.onAutoOffInput\(this\.value\)"/.test(SRC));
 

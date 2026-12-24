@@ -61,11 +61,12 @@ function makeEnv({ amnesia = false } = {}) {
   ctx.window.SafeKeepOS = { savePassphrase: async (nickname, passphrase) => { saved.push({ nickname, passphrase }); return { saved: true, slug: 'x' }; },
     loadPassphrase: async (slug) => ({ found: true, nickname: 'Saved ' + slug, passphrase: 'from library ' + slug, slug }) };
   ctx.SafeKeepOS = ctx.window.SafeKeepOS;
-  vm.runInContext(['var _cipherActiveSlug = null, _cipherDirty = true, _cipherSource = "typed", _cipherVerified = false, _cipherGenInfo = null, _ppDraw = null, _dashPpFromLibrary = null;',
+  ctx.confirm = () => true;   // "changes that aren't saved": continue
+  vm.runInContext(['var _cipherActiveSlug = null, _cipherClean = null, _cipherDirty = true, _cipherSource = "typed", _cipherVerified = false, _cipherGenInfo = null, _ppDraw = null, _dashPpFromLibrary = null;',
     ...['pp_cryptoRandomInt', 'pp_applyCase', 'pp_generate', 'pp_render', 'pp_setWordCount', 'pp_setSeparator', 'pp_setCapitalization', 'pp_entropyBits', 'pp_updateEntropy', 'cipher_toggleGenerator', '_cipherApplySourceUI',
         'cipher_editGenerated', 'cipher_startVerify', 'cipher_checkVerify', 'cipher_cancelVerify', 'cipher_blockPaste', 'cipher_onPassphraseInput',
         'cipher_onConfirmInput', 'cipher_useGenerated', 'cipher_save', 'cipher_new', '_cipherReady', '_cipherUpdateUseBtn', 'cipher_useNow',
-        '_ppFingerprint', '_applySessionPassphrase', '_okToReplaceSaved', 'dash_applyPassphrase', 'dash_confirmPassphrase', 'dash_cancelPassphraseConfirm',
+        '_ppFingerprint', '_applySessionPassphrase', '_okToReplaceSaved', '_cipherUnsaved', '_cipherOkToDrop', '_askRename', '_finishRename', 'dash_applyPassphrase', 'dash_confirmPassphrase', 'dash_cancelPassphraseConfirm',
         '_dash_hidePassphraseConfirm', '_dash_setConfirmError', '_dash_applyConfirmedPassphrase', '_dash_onPassphraseInput',
         'dash_loadFromCipher', 'dash_clearPassphrase', 'pp_print'].map(extract),
   ].join('\n'), ctx);

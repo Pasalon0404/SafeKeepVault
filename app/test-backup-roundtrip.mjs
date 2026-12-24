@@ -13,7 +13,8 @@
  *   5. names that make the same file name ("C" and "C++", or Japanese
  *      ones) never replace each other, also when the list can't be read;
  *   6. deleted items are really gone: from the list after a restart and
- *      from the vault's files, which are what a backup holds
+ *      from the vault's files, which are what a backup holds; so are the
+ *      old names of renamed notes and passphrases
  *      (5 and 6 run side by side, on B and A).
  * A new kind of file in the vault that this test doesn't fill fails check
  * "covers every vault file", so it can't be forgotten.
@@ -237,7 +238,8 @@ try {
   // The screens ask before a new entry replaces one with the same name.
   const screen = (kind, name, text, open) => B.page.evaluate(async ([k, n, t, o]) => {
     const el = (id) => document.getElementById(id), note = k === 'note';
-    if (o) await (note ? codex_open : cipher_open)(o); else (note ? codex_new : cipher_new)();
+    (note ? codex_new : cipher_new)(true);   // drop what the last step typed, without being asked
+    if (o) await (note ? codex_open : cipher_open)(o);
     if (note) { el('codex-title').value = n; el('codex-editor').innerHTML = t; await codex_save(); }
     else { el('cipher-nickname').value = n; el('cipher-passphrase').value = el('cipher-confirm').value = t; await cipher_save(); }
   }, [kind, name, text, open || '']);
@@ -286,8 +288,26 @@ try {
     await os.saveSeedVault([]);
     for (const d of (await os.listDocuments()).documents) await os.deleteDocument(d.id);
   });
+  await A.settle();
+  // Renaming on the screens, and deleting one 2FA account.
+  A.asked = []; A.answer = true;
+  const ren = await A.page.evaluate(async () => {
+    const os = window.SafeKeepOS, el = (id) => document.getElementById(id), out = {};
+    const n = (await os.listNotes())[0], p = (await os.listPassphrases())[0];
+    out.old = [n.title, p.nickname, (await os.loadNote(n.slug)).content, (await os.loadPassphrase(p.slug)).passphrase];
+    await codex_open(n.slug); el('codex-title').value = 'Renamed note'; await codex_save();
+    await cipher_open(p.slug); el('cipher-nickname').value = 'Renamed passphrase'; cipher_onNicknameInput(); await cipher_save();
+    await os.save2fa([{ issuer: 'Two', account: 'b', secret: 'GEZDGNBVGY3TQOJQ' }]);
+    await tfa_init(); await tfa_delete(_tfaAccounts.findIndex((a) => a.secret === 'JBSWY3DPEHPK3PXP'));
+    return out;
+  });
+  const askedRename = A.asked;
   await A.settle(); await A.restart();
   const d = await A.read(), left = Object.entries(A.files());
+  ck('renaming asks, and the old name is gone after a restart', askedRename.filter((q) => q.startsWith('Rename the ')).length === 2
+    && get(d.notes, 'Renamed note') === ren.old[2] && get(d.passphrases, 'Renamed passphrase') === ren.old[3]
+    && get(d.notes, ren.old[0]) === undefined && get(d.passphrases, ren.old[1]) === undefined, [askedRename, ren, d.notes, d.passphrases]);
+  ck('a deleted 2FA account is gone, and the other one stays', d.twofa.length === 1 && d.twofa[0].issuer === 'Two' && !left.some(([, t]) => t.includes('JBSWY3DPEHPK3PXP')), d.twofa);
   ck('a deleted passphrase stays deleted after a restart', d.passphrases.length === 7, d.passphrases);
   ck('…and is in no file of the vault', !left.some(([, t]) => t.includes('horse')), left.filter(([, t]) => t.includes('horse')).map((x) => x[0]));
   ck('a deleted note stays deleted after a restart', d.notes.length === 8, d.notes);

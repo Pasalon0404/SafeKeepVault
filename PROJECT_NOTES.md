@@ -13,8 +13,28 @@
 
 ### On `main` since v1.75, not yet released
 
+- **Review of boot.html** (automated checks of the whole file and all 19
+  screens, the riskier code read by hand), fixed, **for the release notes**.
+  Tests: `test-session-state.mjs`, `test-auto-off.mjs`, `test-backup-roundtrip.mjs`.
+  - **Output Descriptor ignored the passphrase wallet in use** and built the
+    descriptor and addresses of the base wallet. Its passphrase boxes now
+    follow the session (`_descSyncPassphrase`), and a Wallet Record lists the
+    passphrase only for the key it belongs to.
+  - **Old seed data stayed after a seed change**: Seed XOR and Shamir shares
+    and BIP-85 child seeds (`_resetToolSeedCaches` now clears them). "Load new
+    temporary seed phrase" reloads the page, so nothing has to be cleared by name.
+  - **Auto-Lock did nothing with no seed loaded** though the vault was open.
+    It also gets a 60-second countdown now, and waits for a restore or update.
+    Emptying a timer box keeps the last value (it meant "off").
+  - **Unsaved work was dropped without asking**: notes, passphrases, scanned
+    2FA accounts; also on Lock, Power Off and Restart (`_unsavedWork`).
+  - **A note's HTML could run code** when opened (a tampered backup):
+    `_codexSafe` rebuilds it from allowed formatting.
+  - Renaming a note or passphrase kept the old one; 2FA accounts couldn't be
+    deleted; the light theme hid the sidebar fingerprint and the countdown.
+  - Known, not fixed: the Restore preview doesn't list 2FA or the Seed Vault.
 - **Backup and restore checked from end to end**: `test-backup-roundtrip.mjs`
-  (67; the built app, the real watchers, real `.7z` files) fills one vault with
+  (69; the built app, the real watchers, real `.7z` files) fills one vault with
   one of everything, restores it on another, restarts, and compares each item
   and file. It fails if safekeep-boot.sh names a new settings or seeds file
   the test doesn't fill. What it found, all fixed, **for the release notes**:
