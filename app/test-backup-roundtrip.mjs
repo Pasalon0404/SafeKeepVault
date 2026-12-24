@@ -76,7 +76,8 @@ class Drive {
     }, [this.vault, this.signals, USB]);
     this.page = await this.ctx.newPage();
     this.page.on('pageerror', (e) => errors.push(e.message));
-    this.page.on('dialog', (d) => d.accept().catch(() => {}));
+    this.asked = []; this.answer = true;
+    this.page.on('dialog', (d) => { this.asked.push(d.message()); (this.answer ? d.accept() : d.dismiss()).catch(() => {}); });
     this.page.on('download', async (d) => { try { await d.saveAs(join(this.vault, 'seeds', d.suggestedFilename())); } catch (e) { errors.push('download: ' + e.message); } });
     await this.page.goto(app.href);
     await this.ready();
@@ -233,6 +234,42 @@ try {
   ck('saving one again updates it, and adds none', get(c.notes, '手紙') === '<p>changed</p>' && get(c.passphrases, 'C++') === 'changed'
     && c.notes.length === 10 && c.passphrases.length === 8, [c.notes, c.passphrases]);
   ck('…and leaves the others', get(c.notes, '日記') === '<p>note 日記</p>' && get(c.passphrases, 'C') === 'pp C');
+  // The screens ask before a new entry replaces one with the same name.
+  const screen = (kind, name, text, open) => B.page.evaluate(async ([k, n, t, o]) => {
+    const el = (id) => document.getElementById(id), note = k === 'note';
+    if (o) await (note ? codex_open : cipher_open)(o); else (note ? codex_new : cipher_new)();
+    if (note) { el('codex-title').value = n; el('codex-editor').innerHTML = t; await codex_save(); }
+    else { el('cipher-nickname').value = n; el('cipher-passphrase').value = el('cipher-confirm').value = t; await cipher_save(); }
+  }, [kind, name, text, open || '']);
+  const now = (kind, name) => B.page.evaluate(async ([k, n]) => {
+    const os = window.SafeKeepOS, s = await os.findSavedName(k, n);
+    return !s ? null : k === 'note' ? (await os.loadNote(s)).content : (await os.loadPassphrase(s)).passphrase;
+  }, [kind, name]);
+  for (const kind of ['note', 'passphrase']) {
+    const old = await now(kind, 'C');
+    B.asked = []; B.answer = false;
+    await screen(kind, 'C', 'mistake'); await B.settle();
+    ck(`a new ${kind} with a name in use asks first; Cancel keeps the old one`, B.asked.length === 1 && B.asked[0].includes('"C". Replace it?') && old && await now(kind, 'C') === old, [B.asked, old]);
+    await screen(kind, 'C', 'mistake', await B.page.evaluate((k) => window.SafeKeepOS.findSavedName(k, 'C++'), kind)); await B.settle();
+    ck('…also when another one is renamed to it', B.asked.length === 2 && await now(kind, 'C') === old, B.asked);
+    B.answer = true;
+    await screen(kind, 'C', 'replaced'); await B.settle();
+    ck('…and OK replaces it', B.asked.length === 3 && await now(kind, 'C') === 'replaced', B.asked);
+    await screen(kind, 'C', old, 'c'); await B.settle();
+    ck('…but saving the one that is open doesn\'t ask', B.asked.length === 3 && await now(kind, 'C') === old, B.asked);
+  }
+  B.asked = []; B.answer = false;
+  const cc = await B.page.evaluate(async () => {
+    const el = (id) => document.getElementById(id); let sent = 0;
+    window.SafeKeepOS.coldcardSendPassphrase = async () => { sent++; return { ok: false, error: 'test' }; };
+    await ccpp_setSource('type');
+    el('ccpp-pass').value = el('ccpp-pass2').value = 'other'; el('ccpp-save').checked = true; el('ccpp-nick').value = 'C';
+    await ccpp_send(); const first = [sent, el('ccpp-send').disabled];
+    el('ccpp-nick').value = 'Not used yet'; await ccpp_send();
+    return [first, sent];
+  });
+  ck('sending a passphrase to a COLDCARD asks before anything is sent', B.asked.length === 1 && JSON.stringify(cc) === '[[0,false],1]', [B.asked, cc]);
+  B.answer = true;
   for (const f of ['codex/.codex-index.json', 'passphrases/.passphrase-index.json']) writeFileSync(join(B.vault, f), '[broken');
   await B.page.reload(); await B.ready();
   await B.page.evaluate(async () => { await window.SafeKeepOS.saveNote('C#', '<p>sharp</p>'); await window.SafeKeepOS.savePassphrase('C#', 'sharp'); });

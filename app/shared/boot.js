@@ -856,6 +856,20 @@ const SafeKeepOS = (() => {
     }
   }
 
+  /**
+   * The slug of the entry already saved under exactly this name, or ''.
+   * Saving that name replaces it, so the screens ask first.
+   * @param {'note'|'passphrase'} kind
+   */
+  async function findSavedName(kind, name) {
+    if (!name || !name.trim()) return '';
+    const [base, store, key, load] = kind === 'note'
+      ? [_codexSlug(name), _codexStore, 'title', loadNote]
+      : [_passphraseSlug(name), _passphraseStore, 'nickname', loadPassphrase];
+    const slug = await _freeSlug(name, base, store, key, load);
+    return (await load(slug)).found ? slug : '';
+  }
+
   // ---- Embedded metadata header (Codex single-file format) ----
   //
   // Sprint 22: To eliminate Chromium's "allow multiple downloads" prompt,
@@ -3944,6 +3958,7 @@ const SafeKeepOS = (() => {
 
     // Codex — Note Storage
     saveNote,
+    findSavedName,
     listNotes,
     loadNote,
     deleteNote,

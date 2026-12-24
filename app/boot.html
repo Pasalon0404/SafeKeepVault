@@ -12698,6 +12698,12 @@ window.addEventListener('DOMContentLoaded', () => {
             _devAnnounce('Display Sleep set to ' + seconds + 's (mock)');
         },
 
+        // The slug saved under exactly this name, or '' (shared/boot.js).
+        findSavedName: async function (kind, name) {
+            var store = kind === 'note' ? _notesStore : _passphraseStore, key = kind === 'note' ? 'title' : 'nickname';
+            return Object.keys(store).find(function (s) { return String(store[s][key]).trim() === String(name).trim(); }) || '';
+        },
+
         // --- The Cipher (passphrase archive) ---
         listPassphrases: async function () {
             var out = [];
@@ -12716,7 +12722,7 @@ window.addEventListener('DOMContentLoaded', () => {
                      : { found: false };
         },
         savePassphrase: async function (nickname, passphrase) {
-            var slug = _slugify(nickname) + '-' + Date.now().toString(36);
+            var slug = (await mockOS.findSavedName('passphrase', nickname)) || _slugify(nickname) + '-' + Date.now().toString(36);
             _passphraseStore[slug] = { nickname: nickname, passphrase: passphrase };
             return { saved: true, slug: slug };
         },
@@ -12753,7 +12759,7 @@ window.addEventListener('DOMContentLoaded', () => {
                      : { found: false };
         },
         saveNote: async function (title, content) {
-            var slug = _slugify(title) + '-' + Date.now().toString(36);
+            var slug = (await mockOS.findSavedName('note', title)) || _slugify(title) + '-' + Date.now().toString(36);
             _notesStore[slug] = { title: title, content: content, updatedAt: Date.now() };
             return { saved: true, slug: slug };
         },
@@ -29198,6 +29204,18 @@ async function ccpp_send() {
     var os = window.SafeKeepOS, pw = _ccppValue();
     if (!os || typeof os.coldcardSendPassphrase !== 'function' || !pw || _ccppProblem(pw) || _ccpp.busy) return;
     _ccpp.busy = true;
+    // Asked before anything goes to the Coldcard, so the nickname can still be changed.
+    var keep = true;
+    try {
+        if (_ccpp.source === 'type' && _ccppEl('ccpp-save').checked) keep = await _okToReplaceSaved('passphrase', _ccppEl('ccpp-nick').value.trim(), null);
+    } catch (_) { keep = false; }
+    if (!keep) {
+        _ccpp.busy = false;
+        ccpp_check();
+        _ccppMsg('Nothing was sent or saved. Change the nickname to keep both.', 'warn');
+        _ccppEl('ccpp-nick').focus();
+        return;
+    }
     ['ccpp-send', 'ccpp-cancel', 'ccpp-pass', 'ccpp-pass2', 'ccpp-lib'].forEach(function (id) { _ccppEl(id).disabled = true; });
     _ccppEl('ccpp-result').hidden = true;
 
@@ -31890,6 +31908,20 @@ async function cipher_open(slug) {
 }
 
 /**
+ * Saving under a name that's in use replaces that note or passphrase: ask
+ * first, unless it's the one that is open (activeSlug). true = go ahead.
+ */
+async function _okToReplaceSaved(kind, name, activeSlug) {
+    var os = window.SafeKeepOS;
+    if (!os || !os.findSavedName) return true;
+    var slug = await os.findSavedName(kind, name);
+    if (!slug || slug === activeSlug) return true;
+    return confirm(kind === 'note'
+        ? 'You already have a note called "' + name + '". Replace it?\n\nThe text saved in it now will be lost. To keep both, choose Cancel and change the title.'
+        : 'You already have a saved passphrase called "' + name + '". Replace it?\n\nThe passphrase saved there now will be lost. If a wallet uses it and you have no other copy, you could lose access to that wallet. To keep both, choose Cancel and change the nickname.');
+}
+
+/**
  * Save the current workspace to the vault.
  */
 async function cipher_save() {
@@ -31921,6 +31953,12 @@ async function cipher_save() {
     var os = window.SafeKeepOS;
     if (!os || !os.savePassphrase) {
         showStatus('OS bridge unavailable — cannot save.', 'error');
+        return;
+    }
+
+    if (!(await _okToReplaceSaved('passphrase', nickname, _cipherActiveSlug))) {
+        showStatus('Not saved. Change the nickname to keep both.', 'info');
+        document.getElementById('cipher-nickname').focus();
         return;
     }
 
@@ -40211,6 +40249,12 @@ async function codex_save() {
         var os = window.SafeKeepOS;
         if (!os || !os.saveNote) {
             showStatus('OS bridge unavailable — cannot save.', 'error');
+            return;
+        }
+
+        if (!(await _okToReplaceSaved('note', title, _codexActiveSlug))) {
+            showStatus('Not saved. Change the title to keep both.', 'info');
+            document.getElementById('codex-title').focus();
             return;
         }
 
