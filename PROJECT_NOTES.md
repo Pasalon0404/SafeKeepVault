@@ -11,7 +11,16 @@
 
 ## Current state (Dec 20, 2026) — v1.75
 
-### On `main` since v1.75, not yet released
+### v1.76, being prepared (not tagged or released)
+
+`app/VERSION` is 1.76. The draft `release-notes/v1.76.md` still has
+placeholders in capitals (date, build, commit, hashes): fill them in after
+the release build. The code up to `cbbd3bf` was tested on a flash drive;
+the 2FA and Seed Vault lines below came after that.
+
+- **Restore's list and "Check a Backup" show 2FA accounts and Seed Vault
+  seeds**, and a backup of 2FA codes alone opens (it was refused as "no
+  vault data", since `twofa/` wasn't among the folders looked for).
 
 - **Review of boot.html** (automated checks of the whole file and all 19
   screens, the riskier code read by hand), fixed, **for the release notes**.
@@ -32,9 +41,8 @@
     `_codexSafe` rebuilds it from allowed formatting.
   - Renaming a note or passphrase kept the old one; 2FA accounts couldn't be
     deleted; the light theme hid the sidebar fingerprint and the countdown.
-  - Known, not fixed: the Restore preview doesn't list 2FA or the Seed Vault.
 - **Backup and restore checked from end to end**: `test-backup-roundtrip.mjs`
-  (69; the built app, the real watchers, real `.7z` files) fills one vault with
+  (70; the built app, the real watchers, real `.7z` files) fills one vault with
   one of everything, restores it on another, restarts, and compares each item
   and file. It fails if safekeep-boot.sh names a new settings or seeds file
   the test doesn't fill. What it found, all fixed, **for the release notes**:
@@ -66,8 +74,7 @@
   until a restart, and `seeds/` itself for a backup without the seed, so the
   app reported a timeout. The backups are complete: restoring one again with
   the fix brings the seeds back. **Put this in the next release notes.** Test:
-  `tests/test-restore-watcher.py` (12, the real watcher from start to finish).
-  Not yet tried on a flash drive.
+  `tests/test-restore-watcher.py` (13, the real watcher from start to finish).
 - **README corrected**: it said "lean", no UR library, "stateless by
   default" and no compiled binaries, none of which was true. It now lists
   the limits too (no independent audit, code size, browser runs as root,
