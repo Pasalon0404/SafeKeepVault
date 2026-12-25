@@ -830,6 +830,46 @@ const SafeKeepOS = (() => {
       .substring(0, 80) || 'untitled';
   }
 
+  /**
+   * The file name (slug) to save a note or passphrase under. Different names
+   * can make the same slug ("C" and "C++"; any title in a non-Latin script is
+   * "untitled"), and saving one used to replace the other. The same name
+   * keeps its file, so saving again updates it; a different name whose slug
+   * is taken gets -2, -3...
+   * @param {string} name - the title or nickname
+   * @param {string} base - its slug
+   * @param {Map} store - what is listed now
+   * @param {string} key - the name's field in the store: 'title' or 'nickname'
+   * @param {function} load - loadNote or loadPassphrase. The vault's files are
+   *   asked too, in case the list couldn't be read at startup.
+   */
+  async function _freeSlug(name, base, store, key, load) {
+    const same = (a) => String(a || '').trim().normalize('NFC') === name.trim().normalize('NFC');
+    for (const [slug, e] of store) {
+      // Never back to a name seeds/ keeps for the seeds (see _passphraseSlug).
+      if (same(e[key]) && /^[a-z0-9_-]{1,100}$/.test(slug) && !/^(master-seed$|seed-vault)/.test(slug)) return slug;
+    }
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? base : base + '-' + n;
+      const e = await load(slug);
+      if (!e.found || same(e[key])) return slug;
+    }
+  }
+
+  /**
+   * The slug of the entry already saved under exactly this name, or ''.
+   * Saving that name replaces it, so the screens ask first.
+   * @param {'note'|'passphrase'} kind
+   */
+  async function findSavedName(kind, name) {
+    if (!name || !name.trim()) return '';
+    const [base, store, key, load] = kind === 'note'
+      ? [_codexSlug(name), _codexStore, 'title', loadNote]
+      : [_passphraseSlug(name), _passphraseStore, 'nickname', loadPassphrase];
+    const slug = await _freeSlug(name, base, store, key, load);
+    return (await load(slug)).found ? slug : '';
+  }
+
   // ---- Embedded metadata header (Codex single-file format) ----
   //
   // Sprint 22: To eliminate Chromium's "allow multiple downloads" prompt,
@@ -885,7 +925,7 @@ const SafeKeepOS = (() => {
       return { saved: false, slug: '', error: 'LUKS vault is not mounted. Cannot save note — data would be lost on reboot.' };
     }
 
-    const slug = _codexSlug(title);
+    const slug = await _freeSlug(title, _codexSlug(title), _codexStore, 'title', loadNote);
     const filename = slug + '.html';
     const body = content || '';
     const updatedAt = new Date().toISOString();
@@ -997,26 +1037,58 @@ const SafeKeepOS = (() => {
   /**
    * Delete a note by slug.
    *
-   * On boot drive: overwrites the file with empty content (can't truly delete
-   * via silent download, but the next listNotes will skip empty entries).
+   * On boot drive: the File Router deletes its files (_removeFromVault).
    * On website: removes from in-memory store.
    *
    * @param {string} slug - The filename slug
    * @returns {{ deleted: boolean }}
    */
   async function deleteNote(slug) {
+    if (isBootDrive()) return _removeFromVault('note', slug, _codexStore);
     _codexStore.delete(slug);
-
-    if (isBootDrive()) {
-      // Overwrite with empty content — best we can do via silent download.
-      // Sprint 22: single-file format means one write, one anchor click.
-      // No companion .meta.json is required (see saveNote header notes).
-      _silentDownload(slug + '.html', '');
-    }
-
     return { deleted: true };
   }
 
+  /**
+   * Is a note or passphrase that was just saved really in the vault? The
+   * File Router moves it there within a few seconds.
+   * @returns {Promise<boolean>}
+   */
+  async function confirmSaved(kind, slug) {
+    if (!isBootDrive()) return true;
+    const url = kind === 'note' ? `${CODEX_URL}/${slug}.html` : `${PASSPHRASE_URL}/${slug}.json`;
+    for (let i = 0; i < 20; i++) {
+      try { if ((await fetch(url, { cache: 'no-store' })).ok) return true; } catch (e) { /* not there yet */ }
+      await _sleep(500);
+    }
+    return false;
+  }
+
+  /**
+   * Ask the OS to delete a note or saved passphrase: the app can't delete
+   * vault files itself. The request is SKREMOVE-<id>.skrm; the File Router
+   * in safekeep-boot.sh deletes the files and rewrites the index, which is
+   * how we know it's done.
+   * @param {'note'|'passphrase'} kind
+   * @returns {Promise<{ deleted: boolean, error?: string }>}
+   */
+  async function _removeFromVault(kind, slug, store) {
+    if (!(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+    if (!_silentDownload(`SKREMOVE-${id}.skrm`, JSON.stringify({ kind, slug }))) return { deleted: false, error: 'The vault isn\'t ready.' };
+    const url = kind === 'note' ? `file://${CODEX_DIR}/.codex-index.json` : `file://${PASSPHRASE_DIR}/.passphrase-index.json`;
+    for (let i = 0; i < 20; i++) {
+      await _sleep(400);
+      try {
+        const list = await (await fetch(url, { cache: 'no-store' })).json();
+        if (Array.isArray(list) && !list.some((e) => e && e.slug === slug)) {
+          store.delete(slug);
+          return { deleted: true };
+        }
+      } catch (e) { /* being rewritten: look again */ }
+    }
+    return { deleted: false, error: 'The vault didn\'t confirm the delete. Try again.' };
+  }
 
   // =============================================
   //  DOCUMENTS — files kept in the vault (DOCUMENTS_DESIGN.md)
@@ -1208,11 +1280,14 @@ const SafeKeepOS = (() => {
    * Slugify a nickname for use as a filename.
    */
   function _passphraseSlug(nickname) {
-    return nickname.trim()
+    const slug = nickname.trim()
       .toLowerCase()
       .replace(/[^a-z0-9\s\-_]/g, '')
       .replace(/\s+/g, '-')
       .substring(0, 80) || 'untitled';
+    // seeds/ is where the file lands first: never under a name the vault
+    // keeps there (a passphrase called "Master Seed" was never stored).
+    return /^(master-seed|seed-vault|2fa-backup)/.test(slug) ? 'pp-' + slug : slug;
   }
 
   /**
@@ -1247,7 +1322,7 @@ const SafeKeepOS = (() => {
       return { saved: false, slug: '', error: 'LUKS vault is not mounted. Cannot save passphrase — data would be lost on reboot.' };
     }
 
-    const slug = _passphraseSlug(nickname);
+    const slug = await _freeSlug(nickname, _passphraseSlug(nickname), _passphraseStore, 'nickname', loadPassphrase);
     const masked = _passphraseMask(passphrase);
 
     // Always write to in-memory store
@@ -1369,18 +1444,10 @@ const SafeKeepOS = (() => {
    * @returns {{ deleted: boolean }}
    */
   async function deletePassphrase(slug) {
+    if (isBootDrive()) return _removeFromVault('passphrase', slug, _passphraseStore);
     _passphraseStore.delete(slug);
-
-    if (isBootDrive()) {
-      // Wipe the combined .json (Sprint 21+) and legacy .txt/.meta.json files
-      _silentDownload(slug + '.json', '');
-      // Note: legacy .txt and .meta.json are left on disk (harmless empty stubs).
-      // A full cleanup would require OS-level file deletion, which the browser cannot do.
-    }
-
     return { deleted: true };
   }
-
 
   // =============================================
   //  RELIQUARY — Encrypted Backup / Restore
@@ -3745,36 +3812,52 @@ const SafeKeepOS = (() => {
       _twofaStore.set(k, _twofaSanitize(a));
     }
 
-    const all = Array.from(_twofaStore.values());
-
-    if (isBootDrive()) {
-      const payload = JSON.stringify({
-        type: TWOFA_MARKER,
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        accounts: all
-      });
-      _silentDownload(TWOFA_FILE, payload);
-
-      // Read-back verification. The host File Router polls on a ~2s cycle
-      // (plus per-cycle index regeneration), so a single fetch fired right
-      // after the download races the daemon and yields a false negative.
-      // Poll the canonical path for up to ~9s before giving up.
-      const deadline = Date.now() + 9000;
-      while (Date.now() < deadline) {
-        await _sleep(700);
-        try {
-          const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
-          if (resp.ok) return { saved: true, added, total: all.length };
-        } catch (e) { /* not routed yet — keep polling */ }
-      }
-
+    const total = _twofaStore.size;
+    if (!(await _twofaWrite())) {
       console.warn('SafeKeepOS/2FA: write triggered but on-disk confirmation timed out.');
-      return { saved: true, added, total: all.length, warning: 'on-disk confirmation timed out — re-open the tool to verify the accounts persisted' };
+      return { saved: true, added, total, warning: 'on-disk confirmation timed out — re-open the tool to verify the accounts persisted' };
     }
+    return { saved: true, added, total };
+  }
 
-    // Demo mode — in-memory only.
-    return { saved: true, added, total: all.length };
+  /**
+   * Write the whole 2FA list to the vault and wait until that very version
+   * is on disk (the File Router moves it there on a ~2 s cycle; before
+   * that, the previous file is still read). true = it's there.
+   */
+  async function _twofaWrite() {
+    if (!isBootDrive()) return true;   // demo: in memory only
+    const updatedAt = new Date().toISOString();
+    _silentDownload(TWOFA_FILE, JSON.stringify({
+      type: TWOFA_MARKER,
+      version: 1,
+      updatedAt,
+      accounts: Array.from(_twofaStore.values())
+    }));
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      await _sleep(700);
+      try {
+        const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
+        if (resp.ok && (await resp.json()).updatedAt === updatedAt) return true;
+      } catch (e) { /* not routed yet — keep polling */ }
+    }
+    return false;
+  }
+
+  /**
+   * Delete one 2FA account (found by issuer + account + secret).
+   * @returns {Promise<{ deleted: boolean, error?: string }>}
+   */
+  async function delete2fa(account) {
+    const k = _twofaKey(account || {});
+    const old = _twofaStore.get(k);
+    if (!old) return { deleted: false, error: 'That account is not in the vault.' };
+    if (isBootDrive() && !(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
+    _twofaStore.delete(k);
+    if (await _twofaWrite()) return { deleted: true };
+    _twofaStore.set(k, old);
+    return { deleted: false, error: 'The vault didn’t confirm the delete. Reopen this tool to see whether it’s gone.' };
   }
 
   /**
@@ -3816,7 +3899,7 @@ const SafeKeepOS = (() => {
     }
     if (!parts.length) return '';
     return '⚠ ' + parts.join(' ') +
-      ' Unplug any network cable, USB network adapter or phone, and don’t load or sign anything until this warning goes away. If it stays, power off and restart from the SafeKeep stick.';
+      ' Unplug any network cable, USB network adapter or phone, and don’t load or sign anything until this warning goes away. If it stays, power off and restart from the SafeKeep flash drive.';
   }
 
   function _showNetworkAlert(text) {
@@ -3906,6 +3989,8 @@ const SafeKeepOS = (() => {
 
     // Codex — Note Storage
     saveNote,
+    findSavedName,
+    confirmSaved,
     listNotes,
     loadNote,
     deleteNote,
@@ -3928,6 +4013,7 @@ const SafeKeepOS = (() => {
 
     // 2FA / Authenticator Backup (Tool 16)
     save2fa,
+    delete2fa,
     load2fa,
     TWOFA_DIR,
 

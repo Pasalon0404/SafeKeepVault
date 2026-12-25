@@ -332,7 +332,14 @@ console.log('\n7. Secure Notes & Passwords, Seed Vault, import mode');
     ck('import refuses in a Temporary Session (no vault)', fn('function ccb_openImport').includes('if (_isEphemeralBoot())'));
     ck('in import mode keys are matched against this vault\'s seed', fn('function _ccbMatchFp').includes('SafeKeepOS.getFingerprint()'));
     const sn = fn('async function _ccbSaveNotes');
-    ck('notes never overwrite: a title in use gets " (COLDCARD)", then a number', sn.includes("title = base + ' (COLDCARD)'") && sn.includes("' (COLDCARD ' + (k++) + ')'") && sn.includes("used['slug:' + slug(title)]"));
+{
+      // Run it: titles in use, two that share a file name, and long ones (which used to loop forever).
+      const long = 'n'.repeat(120), titles = [], run = new Function('window', '_ccbStatus', '_ccbNoteBody', sn + '\nreturn _ccbSaveNotes;');
+      const os = { listNotes: async () => [{ title: 'Pin', slug: 'pin' }, { title: 'C', slug: 'c' }, { title: long, slug: 'n'.repeat(80) }], saveNote: async (t) => { titles.push(t); return { saved: true }; } };
+      const list = ['pin', 'Pin', 'C++', long].map((title) => ({ title }));
+      const msg = sn.includes("'slug:'") ? 'still compares file names' : await run({ SafeKeepOS: os }, () => {}, () => '')(list);
+      ck('notes never overwrite: a title in use gets " (COLDCARD)", then a number', JSON.stringify(titles) === JSON.stringify(['pin (COLDCARD)', 'Pin (COLDCARD 2)', 'C++', long + ' (COLDCARD)']) && msg.includes('Saved 4 notes'), [msg, titles]);
+    }
     ck('note bodies are escaped HTML', fn('function _ccbNoteBody').split('esc(').length > 5 && !/\+ n\.(user|password|site|misc|group) \+/.test(fn('function _ccbNoteBody')));
     ck('Seed Vault words are shown only on request, as text', fn('function ccb_toggleVaultWords').includes('el.textContent = e.mnemonic') && fn('function ccb_toggleVaultWords').includes("el.textContent = ''"));
     ck('restore can use a Seed Vault entry (radio choice)', html.includes('name="ccb-seed-pick"') && fn('function _ccbChosenSeed').includes('s.seedVaultItems[Number(v)]'));

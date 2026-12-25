@@ -7653,21 +7653,21 @@
                                 <label for="settings-display-sleep-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
                                     <span style="letter-spacing: 0.05em;">DISPLAY SLEEP</span>
                                     <input type="number" id="settings-display-sleep-min" min="0" max="240" step="1" value="10"
-                                           oninput="skbIdleTimers.onDisplaySleepInput(this.value)"
+                                           oninput="skbIdleTimers.onDisplaySleepInput(this.value)" onblur="skbIdleTimers.showSaved()"
                                            style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
                                     <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN</span>
                                 </label>
                                 <label for="settings-auto-lock-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
                                     <span style="letter-spacing: 0.05em;">AUTO-LOCK</span>
                                     <input type="number" id="settings-auto-lock-min" min="0" max="240" step="1" value="15"
-                                           oninput="skbIdleTimers.onAutoLockInput(this.value)"
+                                           oninput="skbIdleTimers.onAutoLockInput(this.value)" onblur="skbIdleTimers.showSaved()"
                                            style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
                                     <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN</span>
                                 </label>
                                 <label for="settings-auto-off-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
                                     <span style="letter-spacing: 0.05em;">AUTO-OFF</span>
                                     <input type="number" id="settings-auto-off-min" min="0" max="240" step="1" value="30"
-                                           oninput="skbIdleTimers.onAutoOffInput(this.value)"
+                                           oninput="skbIdleTimers.onAutoOffInput(this.value)" onblur="skbIdleTimers.showSaved()"
                                            style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
                                     <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN (0 = STAY ON)</span>
                                 </label>
@@ -8349,7 +8349,7 @@
                         <!-- Nickname -->
                         <div style="margin-bottom: 0.75rem;">
                             <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Nickname</label>
-                            <input type="text" id="cipher-nickname" placeholder="e.g. hidden wallet #1" autocomplete="off" spellcheck="false"
+                            <input type="text" id="cipher-nickname" oninput="cipher_onNicknameInput()" placeholder="e.g. hidden wallet #1" autocomplete="off" spellcheck="false"
                                    style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.55rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-size: 0.9375rem; color: var(--skb-text);">
                         </div>
 
@@ -9290,7 +9290,7 @@
                     <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; font-size: 0.8125rem;" onclick="desc_exportCore()">Export for Bitcoin Core (.json)</button>
                     <label style="display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.5rem; cursor: pointer;">
                         <input type="checkbox" id="desc-core-new-wallet" style="margin-top: 0.15rem;">
-                        <span>Brand-new wallet that has never received funds: skip Bitcoin Core's blockchain rescan. Leave unticked if it may have been used; Core will then rescan from the start of the chain so no past transactions are missed.</span>
+                        <span>Brand-new wallet that has never received funds: skip Bitcoin Core's blockchain rescan. Leave unchecked if it may have been used; Core will then rescan from the start of the chain so no past transactions are missed.</span>
                     </label>
                     <details id="desc-core-help" style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--skb-text-muted);">
                         <summary style="cursor: pointer;">How to import into Bitcoin Core</summary>
@@ -11443,7 +11443,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                 <button type="button" class="skb-btn" onclick="tfa_startScan()">Start Camera Scan</button>
                 <button type="button" class="skb-btn" onclick="tfa_stopScan()" style="border-color: var(--skb-danger); color: var(--skb-danger);">Stop Scan</button>
-                <button type="button" class="skb-btn btn-secondary" onclick="tfa_init()">Clear</button>
+                <button type="button" class="skb-btn btn-secondary" onclick="tfa_clear()">Clear Unsaved</button>
             </div>
 
             <!-- Camera scanner (hidden until activated) -->
@@ -11471,7 +11471,7 @@ bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMP
                             <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Issuer</th>
                             <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Account</th>
                             <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Secret (base32)</th>
-                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border); text-align: right;">Restore</th>
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border); text-align: right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="tfa-results-body">
@@ -11857,14 +11857,15 @@ document.addEventListener('keydown', function(evt) {
 window.skbIdleTimers = (function _installIdleTimers() {
     var LS_KEY = 'safekeepIdleTimers';
     var DEFAULTS = { displaySleepMinutes: 10, autoLockMinutes: 15, autoOffMinutes: 30 };
-    var AUTO_OFF_WARN_SEC = 60;   // on-screen countdown before Auto-Off
+    var IDLE_WARN_SEC = 60;   // on-screen countdown before Auto-Lock and Auto-Off
     var THROTTLE_MS = 1000;
 
     var state = { displaySleepMinutes: DEFAULTS.displaySleepMinutes,
                   autoLockMinutes:     DEFAULTS.autoLockMinutes,
                   autoOffMinutes:      DEFAULTS.autoOffMinutes };
 
-    var _autoLockTimerId = null;
+    var _autoLockTimerId = null;   // fires the warning
+    var _autoLockTickId  = null;   // 1 s countdown while the warning shows
     var _autoOffTimerId  = null;   // fires the warning
     var _autoOffTickId   = null;   // 1 s countdown while the warning shows
     var _lastActivity    = 0;
@@ -11915,13 +11916,16 @@ window.skbIdleTimers = (function _installIdleTimers() {
             clearTimeout(_autoLockTimerId);
             _autoLockTimerId = null;
         }
+        if (_autoLockTickId !== null) { clearInterval(_autoLockTickId); _autoLockTickId = null; }
+        _removeWarning('sk-auto-lock-warning');
     }
 
     function _scheduleAutoLockTimer() {
         _clearAutoLockTimer();
         if (state.autoLockMinutes <= 0) return;  // 0 = disabled
-        var ms = state.autoLockMinutes * 60 * 1000;
-        _autoLockTimerId = setTimeout(_fireAutoLock, ms);
+        var totalSec = state.autoLockMinutes * 60;
+        var warnSec = Math.min(IDLE_WARN_SEC, totalSec);
+        _autoLockTimerId = setTimeout(function () { _showAutoLockWarning(warnSec); }, (totalSec - warnSec) * 1000);
     }
 
     // Wall-clock backstop. setTimeout counts only while the computer runs,
@@ -11938,24 +11942,50 @@ window.skbIdleTimers = (function _installIdleTimers() {
         }
     }
 
-    function _fireAutoLock() {
-        // Skip auto-lock if there's nothing to lock — no seed loaded, or
-        // we're already on the welcome / unlock screen. Defensive check
-        // in case the user manually navigated to the welcome screen and
-        // the timer kept running.
+    // Is there anything to lock? A loaded seed, or an open vault: its notes,
+    // passphrases and 2FA codes can be read with no seed loaded (a flash
+    // drive that doesn't keep the seed).
+    function _canLock() {
         var hasSeed = !!(window.SeedSession && window.SeedSession.get
                          && window.SeedSession.get() && window.SeedSession.get().mnemonic);
-        if (!hasSeed) return;
+        if (hasSeed) return true;
+        var os = window.SafeKeepOS;
+        return !!(os && typeof os.isBootDrive === 'function' && os.isBootDrive())
+            && !(typeof _isEphemeralBoot === 'function' && _isEphemeralBoot());
+    }
+
+    // Never lock in the middle of a restore or an OS update.
+    function _busy() {
+        return (typeof _updBusy !== 'undefined' && _updBusy)
+            || (typeof rlq_commit === 'function' && !!rlq_commit._busy);
+    }
+
+    function _fireAutoLock() {
+        _clearAutoLockTimer();
+        _lastActivity = Date.now();   // once: the wall-clock check starts over
+        if (_busy()) { _scheduleAutoLockTimer(); return; }
+        if (!_canLock()) return;
         if (typeof vaultLock === 'function') {
-            try { vaultLock(); } catch (_) { /* swallow — defensive */ }
+            try { vaultLock(true); } catch (_) { /* swallow — defensive */ }
         }
+    }
+
+    function _showAutoLockWarning(seconds) {
+        _autoLockTimerId = null;
+        if (_busy()) { _scheduleAutoLockTimer(); return; }
+        if (!_canLock()) return;
+        var unsaved = typeof _unsavedWork === 'function' ? _unsavedWork() : [];
+        _autoLockTickId = _showWarning('sk-auto-lock-warning', 'Locking in ', seconds,
+            'No activity for a while, so SafeKeep will lock the vault (Auto-Lock). Move the mouse or press a key to keep it open.' +
+            (unsaved.length ? ' Not saved yet: ' + unsaved.join(', ') + '.' : ''),
+            'Keep Open', _fireAutoLock);
     }
 
     // ---- Auto-Off (Settings → Idle Timers) ----
     // After autoOffMinutes without mouse / keyboard / touch activity,
     // SafeKeep powers off (which also clears RAM), whether or not a seed
     // is loaded. A 60-second on-screen countdown comes first; any activity
-    // cancels it. 0 = stay on. Only on the SafeKeep stick (file://): the
+    // cancels it. 0 = stay on. Only on the flash drive (file://): the
     // website demo has nothing to power off. With the browser closed (at
     // boot or after a lock), unlock-vault.sh's prompts time out instead.
     function _autoOffAvailable() {
@@ -11965,7 +11995,11 @@ window.skbIdleTimers = (function _installIdleTimers() {
     function _clearAutoOffTimer() {
         if (_autoOffTimerId !== null) { clearTimeout(_autoOffTimerId); _autoOffTimerId = null; }
         if (_autoOffTickId !== null) { clearInterval(_autoOffTickId); _autoOffTickId = null; }
-        var ov = document.getElementById('sk-auto-off-warning');
+        _removeWarning('sk-auto-off-warning');
+    }
+
+    function _removeWarning(id) {
+        var ov = document.getElementById(id);
         if (ov) ov.remove();
     }
 
@@ -11973,15 +12007,22 @@ window.skbIdleTimers = (function _installIdleTimers() {
         _clearAutoOffTimer();
         if (state.autoOffMinutes <= 0 || !_autoOffAvailable()) return;   // 0 = stay on
         var totalSec = state.autoOffMinutes * 60;
-        var warnSec = Math.min(AUTO_OFF_WARN_SEC, totalSec);
+        var warnSec = Math.min(IDLE_WARN_SEC, totalSec);
         _autoOffTimerId = setTimeout(function () { _showAutoOffWarning(warnSec); }, (totalSec - warnSec) * 1000);
     }
 
     function _showAutoOffWarning(seconds) {
         _autoOffTimerId = null;
+        _autoOffTickId = _showWarning('sk-auto-off-warning', 'Turning off in ', seconds,
+            'No activity for a while, so SafeKeep will power off and clear its memory (Auto-Off). Move the mouse or press a key to stay on.',
+            'Stay On', _fireAutoOff);
+    }
+
+    /* A countdown over the whole screen; returns its interval id. */
+    function _showWarning(id, label, seconds, text, button, onEnd) {
         var left = seconds;
         var ov = document.createElement('div');
-        ov.id = 'sk-auto-off-warning';
+        ov.id = id;
         ov.setAttribute('role', 'alertdialog');
         ov.setAttribute('aria-live', 'assertive');
         ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;' +
@@ -11991,22 +12032,22 @@ window.skbIdleTimers = (function _installIdleTimers() {
             'border-radius:12px;padding:1.75rem 2rem;max-width:30rem;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.6);';
         var title = document.createElement('div');
         title.style.cssText = 'font-size:1.25rem;font-weight:800;margin-bottom:0.5rem;';
-        title.textContent = 'Turning off in ' + left + ' s';
+        title.textContent = label + left + ' s';
         var msg = document.createElement('div');
         msg.style.cssText = 'font-size:0.9375rem;line-height:1.5;color:var(--skb-text-muted,#bbb);margin-bottom:1.25rem;';
-        msg.textContent = 'No activity for a while, so SafeKeep will power off and clear its memory (Auto-Off). Move the mouse or press a key to stay on.';
+        msg.textContent = text;
         var row = document.createElement('div');
         row.style.cssText = 'display:flex;gap:0.75rem;justify-content:center;';
         var stay = document.createElement('button');
-        stay.type = 'button'; stay.className = 'skb-btn skb-btn--primary'; stay.textContent = 'Stay On';
+        stay.type = 'button'; stay.className = 'skb-btn skb-btn--primary'; stay.textContent = button;
         stay.onclick = function () { window.skbIdleTimers.stayOn(); };
         row.appendChild(stay);
         box.appendChild(title); box.appendChild(msg); box.appendChild(row); ov.appendChild(box);
         (document.body || document.documentElement).appendChild(ov);
-        _autoOffTickId = setInterval(function () {
+        return setInterval(function () {
             left -= 1;
-            if (left <= 0) { _fireAutoOff(); return; }
-            title.textContent = 'Turning off in ' + left + ' s';
+            if (left <= 0) { onEnd(); return; }
+            title.textContent = label + left + ' s';
         }, 1000);
     }
 
@@ -12050,7 +12091,8 @@ window.skbIdleTimers = (function _installIdleTimers() {
     // Public methods — invoked from oninput on the Device Options inputs.
     function onDisplaySleepInput(raw) {
         var v = parseInt(raw, 10);
-        if (isNaN(v) || v < 0) v = 0;
+        if (isNaN(v)) return;   // emptied: keep the last value
+        if (v < 0) v = 0;
         if (v > 240) v = 240;  // sane upper bound (4h) prevents typos like "9999"
         state.displaySleepMinutes = v;
         _persist();
@@ -12059,7 +12101,8 @@ window.skbIdleTimers = (function _installIdleTimers() {
 
     function onAutoLockInput(raw) {
         var v = parseInt(raw, 10);
-        if (isNaN(v) || v < 0) v = 0;
+        if (isNaN(v)) return;   // emptied: keep the last value
+        if (v < 0) v = 0;
         if (v > 240) v = 240;
         state.autoLockMinutes = v;
         _persist();
@@ -12068,7 +12111,8 @@ window.skbIdleTimers = (function _installIdleTimers() {
 
     function onAutoOffInput(raw) {
         var v = parseInt(raw, 10);
-        if (isNaN(v) || v < 0) v = 0;
+        if (isNaN(v)) return;   // emptied: keep the last value
+        if (v < 0) v = 0;
         if (v > 240) v = 240;
         state.autoOffMinutes = v;
         _persist();
@@ -12101,6 +12145,7 @@ window.skbIdleTimers = (function _installIdleTimers() {
         onDisplaySleepInput: onDisplaySleepInput,
         onAutoLockInput:     onAutoLockInput,
         onAutoOffInput:      onAutoOffInput,
+        showSaved:           _syncInputsToState,   // leaving a box: show what is in effect
         stayOn:              function() { _lastActivity = Date.now(); _scheduleAutoLockTimer(); _scheduleAutoOffTimer(); },
         _checkAutoLockDeadline: _checkAutoLockDeadline,   // tests
         getState:            function() { return { displaySleepMinutes: state.displaySleepMinutes, autoLockMinutes: state.autoLockMinutes, autoOffMinutes: state.autoOffMinutes }; }
@@ -12698,6 +12743,12 @@ window.addEventListener('DOMContentLoaded', () => {
             _devAnnounce('Display Sleep set to ' + seconds + 's (mock)');
         },
 
+        // The slug saved under exactly this name, or '' (shared/boot.js).
+        findSavedName: async function (kind, name) {
+            var store = kind === 'note' ? _notesStore : _passphraseStore, key = kind === 'note' ? 'title' : 'nickname';
+            return Object.keys(store).find(function (s) { return String(store[s][key]).trim() === String(name).trim(); }) || '';
+        },
+
         // --- The Cipher (passphrase archive) ---
         listPassphrases: async function () {
             var out = [];
@@ -12716,7 +12767,7 @@ window.addEventListener('DOMContentLoaded', () => {
                      : { found: false };
         },
         savePassphrase: async function (nickname, passphrase) {
-            var slug = _slugify(nickname) + '-' + Date.now().toString(36);
+            var slug = (await mockOS.findSavedName('passphrase', nickname)) || _slugify(nickname) + '-' + Date.now().toString(36);
             _passphraseStore[slug] = { nickname: nickname, passphrase: passphrase };
             return { saved: true, slug: slug };
         },
@@ -12753,7 +12804,7 @@ window.addEventListener('DOMContentLoaded', () => {
                      : { found: false };
         },
         saveNote: async function (title, content) {
-            var slug = _slugify(title) + '-' + Date.now().toString(36);
+            var slug = (await mockOS.findSavedName('note', title)) || _slugify(title) + '-' + Date.now().toString(36);
             _notesStore[slug] = { title: title, content: content, updatedAt: Date.now() };
             return { saved: true, slug: slug };
         },
@@ -13032,6 +13083,7 @@ window.addEventListener('DOMContentLoaded', () => {
         accounts.forEach(function (a) { var k = _dev2faKey(a); if (!_dev2fa.has(k)) added++; _dev2fa.set(k, JSON.parse(JSON.stringify(a))); });
         return { saved: true, added: added, total: _dev2fa.size };
     };
+    mockOS.delete2fa = async function (a) { return { deleted: _dev2fa.delete(_dev2faKey(a)) }; };
     mockOS.load2fa = async function () { return { accounts: Array.from(_dev2fa.values()).map(function (a) { return JSON.parse(JSON.stringify(a)); }) }; };
 
     // -----------------------------------------------------------
@@ -13855,7 +13907,7 @@ function dashv2_openUpdate() {
 // SafeKeepOS.loadBackupChanges().
 function _dashv2BackupChanges(items) {
     var NOUN = { codex: ['note', 'notes'], cipher: ['passphrase', 'passphrases'], documents: ['document', 'documents'] };
-    var WHOLE = { codex: 'notes', cipher: 'passphrases', documents: 'documents', twofa: '2FA codes', settings: 'settings & saved wallets', seed: 'seed' };
+    var WHOLE = { codex: 'notes', cipher: 'passphrases', documents: 'documents', twofa: '2FA codes', settings: 'settings & saved wallets', seed: 'seeds' };
     var parts = [];
     ['codex', 'cipher', 'documents', 'twofa', 'settings', 'seed'].forEach(function (k) {
         var v = items && items[k];
@@ -15038,8 +15090,8 @@ function _skui_execPowerAction(action) {
     }
 }
 
-function skui_confirmPowerOff() { _skui_execPowerAction('poweroff'); }
-function skui_confirmRestart()  { _skui_execPowerAction('reboot');   }
+function skui_confirmPowerOff() { if (_okToLoseUnsaved('Power off')) _skui_execPowerAction('poweroff'); }
+function skui_confirmRestart()  { if (_okToLoseUnsaved('Restart')) _skui_execPowerAction('reboot');   }
 
 // Back-compat shim: anything that still calls skui_shutdownVault()
 // (external bookmarklets, keybindings) now opens the Power Options modal.
@@ -16432,12 +16484,13 @@ function _globalSeedStatusUpdate() {
         statusEl.style.borderColor = isPassphrase ? 'var(--skb-passphrase-active)' : 'var(--skb-secondary)';
         statusEl.style.background  = isPassphrase ? 'rgba(167, 139, 250, 0.08)' : 'rgba(34, 197, 94, 0.06)';
         labelEl.style.color        = isPassphrase ? 'var(--skb-passphrase-active)' : 'var(--skb-secondary)';
-        // Fingerprint hex always renders white regardless of mode — the
+        // Fingerprint hex always renders in the text color (white, or near
+        // black in the light theme) regardless of mode — the
         // border + label color carry the semantic teal-vs-purple cue,
         // while the fingerprint itself stays high-contrast for legibility.
         // Previously this matched the label color, which left the
         // passphrase-active fingerprint as low-contrast purple-on-purple.
-        fpEl.style.color           = '#fff';
+        fpEl.style.color           = 'var(--skb-text)';
 
         // ── Dashboard badge: same semantic via class toggle ──
         // The dashboard fingerprint badge (.dash-fingerprint-badge) is a
@@ -17934,8 +17987,8 @@ function _wipeAllVolatileSeedState() {
 
 /**
  * User-facing hot-swap entry point. Zeros every RAM-resident
- * seed artifact via _wipeAllVolatileSeedState(), then routes
- * the UI back to the initial Temporary Seed Ingest view
+ * seed artifact via _wipeAllVolatileSeedState(), then reloads
+ * the page, which brings back the initial Temporary Seed Ingest view
  * (the welcome screen in "Temporary Session" mode) so the
  * user can generate or restore a fresh seed without rebooting.
  *
@@ -17952,72 +18005,16 @@ function ephemeralHotSwapSeed() {
         return;
     }
 
-    // 1. Zero every sensitive RAM-resident artifact.
+    if (!_okToLoseUnsaved('Load a new temporary seed')) return;
+
+    // Clear what we can by name, then reload the page. Only the reload
+    // drops everything: tool screens kept the old seed's words, shares and
+    // passphrases when each one had to be cleared by hand. The
+    // #ephemeral=true in the address starts the Temporary Session again.
     _wipeAllVolatileSeedState();
-
-    // 2. Drop tool-active body class so sidebar/hero revert to welcome layout.
-    try { document.body.classList.remove('tool-active'); } catch (_) {}
-    try { document.body.classList.remove('onboarding-forge'); } catch (_) {}
-
-    // 3. Hide dashboard + every tool screen so only welcome remains visible.
-    try {
-        var dashEl = document.getElementById('state-dashboard');
-        if (dashEl) dashEl.style.display = 'none';
-    } catch (_) {}
-    try {
-        var toolIds = (typeof _toolScreens !== 'undefined' && _toolScreens) ? _toolScreens : [];
-        for (var i = 0; i < toolIds.length; i++) {
-            var tEl = document.getElementById(toolIds[i]);
-            if (tEl) tEl.style.display = 'none';
-        }
-    } catch (_) {}
-
-    // 4. Configure welcome into "Temporary Session" ingest mode —
-    //    mirrors the UI-setup portion of startEphemeralSession() without
-    //    re-latching boot flags or re-activating amnesia (already set).
-    try {
-        var wb = document.getElementById('welcome-buttons');
-        var vln = document.getElementById('vault-locked-notice');
-        var heading = document.querySelector('.welcome-message h2');
-        var subtitle = document.querySelector('.welcome-message p');
-        if (wb) wb.style.display = 'flex';
-        if (vln) vln.style.display = 'none';
-        if (heading) heading.textContent = 'Temporary Session';
-        if (subtitle) subtitle.textContent = 'RAM-only mode. Generate or restore a seed — it will live in memory only and vanish on power-off — or sign with a hardware wallet without loading any seed. Nothing is written to disk.';
-        var hwb = document.getElementById('welcome-hw-btn');
-        if (hwb) hwb.style.display = '';
-        { const _tzb = document.getElementById('welcome-tz-btn'); if (_tzb && hwb) _tzb.style.display = hwb.style.display; }
-        ['welcome-vault-btn', 'welcome-vault-note'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ''; });
-    } catch (_) {}
-
-    // 5. Hide any Generate/Restore sub-panels lingering open from the prior session.
-    try {
-        var gp = document.getElementById('generate-panel');
-        if (gp) gp.style.display = 'none';
-        var rp = document.getElementById('restore-panel');
-        if (rp) rp.style.display = 'none';
-    } catch (_) {}
-
-    // 6. Reveal the welcome screen.
-    try {
-        var welcomeEl = document.getElementById('state-welcome');
-        if (welcomeEl) {
-            welcomeEl.style.display = 'block';
-            welcomeEl.classList.add('state-visible');
-        }
-    } catch (_) {}
-
-    // 7. Sync amnesia toggle (still on from the original ephemeral boot).
-    try {
-        var toggle = document.getElementById('amnesia-toggle');
-        if (toggle) toggle.checked = true;
-        if (typeof amnesiaToggleChanged === 'function') amnesiaToggleChanged(true);
-    } catch (_) {}
-
-    if (typeof showStatus === 'function') {
-        showStatus('RAM wiped. Load a new temporary seed phrase to continue.', 'success');
-    }
-    console.log('[TEMPORARY] Hot-swap complete — RAM wiped, welcome screen restored for fresh ingest.');
+    try { _wipeSensitiveDOM(); _wipeClipboard(); } catch (_) {}
+    try { sessionStorage.clear(); sessionStorage.setItem('safekeepSeedCleared', '1'); } catch (_) {}
+    window.location.reload();
 }
 
 // ============================================================
@@ -18050,6 +18047,12 @@ function ephemeralHotSwapSeed() {
             } catch (e) {
                 console.error('[TEMPORARY URL] startEphemeralSession threw:', e);
             }
+            try {   // after ephemeralHotSwapSeed()
+                if (sessionStorage.getItem('safekeepSeedCleared')) {
+                    sessionStorage.removeItem('safekeepSeedCleared');
+                    showStatus('The old seed was cleared. Load a new temporary seed phrase to continue.', 'success');
+                }
+            } catch (_) {}
         };
 
         // Latch the boot flags immediately so SafeKeepOS.boot() can't race us.
@@ -18294,10 +18297,27 @@ var _vtmpSelectedAC = -1;
  */
 function isVolatileSession() { return _vaultVolatile; }
 
+/* What would be lost if the app closed or locked now, in words. */
+function _unsavedWork() {
+    var out = [];
+    try { if (_codexUnsaved()) out.push('a note'); } catch (_) {}
+    try { if (_cipherUnsaved()) out.push('a passphrase'); } catch (_) {}
+    try { if (_tfaAccounts.some(function (a) { return !a.committed; })) out.push('scanned 2FA accounts'); } catch (_) {}
+    return out;
+}
+
+/* Ask before an action that would lose unsaved work. true = go ahead. */
+function _okToLoseUnsaved(action) {
+    var w = _unsavedWork();
+    return !w.length || confirm('Not saved yet: ' + w.join(', ') + '.\n\n' + action + ' anyway? It will be lost.');
+}
+
 /**
- * Lock the vault: zero session, show overlay.
+ * Lock the vault: zero session, show overlay. auto: Auto-Lock, which has
+ * already shown its own warning.
  */
-function vaultLock() {
+function vaultLock(auto) {
+    if (auto !== true && !_okToLoseUnsaved('Lock')) return;
     // CIRCUIT BREAKER: Ephemeral boots never mounted the encrypted vault,
     // so there is literally nothing to "lock back into". Showing the
     // unlock overlay here would just dead-end the user against a password
@@ -19488,7 +19508,11 @@ function _resetToolSeedCaches() {
     try { if (typeof _s39HasWork   !== 'undefined') _s39HasWork   = false; } catch (_) {}
     try { if (typeof _eobHasWork   !== 'undefined') _eobHasWork   = false; } catch (_) {}
     try { if (typeof _bip85HasWork !== 'undefined') _bip85HasWork = false; } catch (_) {}
-    try { if (typeof _codexHasWork !== 'undefined') _codexHasWork = false; } catch (_) {}
+
+    // Shares and child seeds already made from the old seed: off the screen too.
+    try { _xorForget(); } catch (_) {}
+    try { _s39Forget(); } catch (_) {}
+    try { _bip85Forget(); } catch (_) {}
 
     // ── Cached "loaded seed" pointers inside per-tool state objects ──
     // These bypass SeedSession.get() entirely once populated — clearing them
@@ -19548,7 +19572,12 @@ function xor_clearAll() {
         return;
     }
     _wipeClipboard();
+    _xorForget();
+    xor_autoFillMasterSeed();
+}
 
+/* Forget the shares and show step 1. */
+function _xorForget() {
     if (_xorFlow) { try { _xorFlow.destroy(); } catch (_) {} _xorFlow = null; }
     if (_xorChecker) { try { _xorChecker.destroy(); } catch (_) {} _xorChecker = null; }
     (xor_state.generatedShares || []).fill('');
@@ -19562,7 +19591,6 @@ function xor_clearAll() {
     if (flow) flow.innerHTML = '';
     var setup = document.getElementById('xor-setup');
     if (setup) setup.style.display = '';
-    xor_autoFillMasterSeed();
 }
 
 /**
@@ -19570,7 +19598,12 @@ function xor_clearAll() {
  */
 function s39_clearAll() {
     _wipeClipboard();
+    _s39Forget();
+    s39_init();
+}
 
+/* Forget the shares and passphrase and show step 1. */
+function _s39Forget() {
     if (_s39Flow) { try { _s39Flow.destroy(); } catch (_) {} _s39Flow = null; }
     if (_s39Checker) { try { _s39Checker.destroy(); } catch (_) {} _s39Checker = null; }
     (s39_state.generatedShares || []).fill('');
@@ -19587,7 +19620,6 @@ function s39_clearAll() {
     if (flow) flow.innerHTML = '';
     var setup = document.getElementById('s39-setup');
     if (setup) setup.style.display = '';
-    s39_init();
 }
 
 /**
@@ -19689,7 +19721,16 @@ function bip85_clearAll() {
     // Absolute Amnesia: overwrite the system clipboard in case the user
     // copied a child mnemonic or passphrase during this session.
     _wipeClipboard();
+    _bip85Forget();
 
+    // Reload master grid from session
+    bip85_autoFillMasterSeed();
+
+    showStatus('The BIP-85 Child Seeds tool has been reset. All child seed data cleared.', 'info');
+}
+
+/* Forget the child seed: result, QR codes and inputs. */
+function _bip85Forget() {
     // Wipe JS state
     _bip85LastResult.childMnemonic = '';
     _bip85LastResult.childFP = '';
@@ -19718,11 +19759,6 @@ function bip85_clearAll() {
     document.getElementById('bip85-child-index').value = '0';
     var lengthSel = document.getElementById('bip85-child-length');
     if (lengthSel) lengthSel.value = '12';
-
-    // Reload master grid from session
-    bip85_autoFillMasterSeed();
-
-    showStatus('The BIP-85 Child Seeds tool has been reset. All child seed data cleared.', 'info');
 }
 
 
@@ -19805,6 +19841,13 @@ function showState(stateId) {
             _shardSoftIntercept({ kind: 'nav', stateId: stateId })) {
             return;
         }
+    }
+
+    // Passphrase Library: leaving (or reopening) it empties the workspace.
+    var _ppScreen = document.getElementById('state-passphrase');
+    if (_ppScreen && _ppScreen.offsetParent && typeof _cipherUnsaved === 'function' && _cipherUnsaved()) {
+        if (stateId === 'state-passphrase') return;
+        if (!confirm('This passphrase isn’t saved. Leave the Passphrase Library anyway? The passphrase will be lost unless you have written it down.')) return;
     }
 
     if (stateId !== 'state-psbt-signer' && typeof _psbtHwMode !== 'undefined' && _psbtHwMode) {
@@ -24508,7 +24551,7 @@ function _psbtUpdateSignGate() {
             '<strong>Force Sign</strong> is allowing you to proceed anyway. ' +
             'This is correct behavior ONLY when (a) the PSBT was generated by a watch-only ' +
             'wallet that does not know your fingerprint, AND (b) you have manually verified ' +
-            'every destination on your coordinator. If you are unsure, untick Force Sign.';
+            'every destination on your coordinator. If you are unsure, uncheck Force Sign.';
     } else if (unverifiedChange && !dietAcked && !forceSign) {
         // Diet-PSBT soft gate. Render a prominent warning with an
         // Acknowledge & Proceed button. Clicking it flips
@@ -29198,6 +29241,18 @@ async function ccpp_send() {
     var os = window.SafeKeepOS, pw = _ccppValue();
     if (!os || typeof os.coldcardSendPassphrase !== 'function' || !pw || _ccppProblem(pw) || _ccpp.busy) return;
     _ccpp.busy = true;
+    // Asked before anything goes to the Coldcard, so the nickname can still be changed.
+    var keep = true;
+    try {
+        if (_ccpp.source === 'type' && _ccppEl('ccpp-save').checked) keep = await _okToReplaceSaved('passphrase', _ccppEl('ccpp-nick').value.trim(), null);
+    } catch (_) { keep = false; }
+    if (!keep) {
+        _ccpp.busy = false;
+        ccpp_check();
+        _ccppMsg('Nothing was sent or saved. Change the nickname to keep both.', 'warn');
+        _ccppEl('ccpp-nick').focus();
+        return;
+    }
     ['ccpp-send', 'ccpp-cancel', 'ccpp-pass', 'ccpp-pass2', 'ccpp-lib'].forEach(function (id) { _ccppEl(id).disabled = true; });
     _ccppEl('ccpp-result').hidden = true;
 
@@ -31787,7 +31842,7 @@ async function cipher_init() {
     await cipher_refreshArchive();
 
     // Clear workspace for fresh start
-    cipher_new();
+    cipher_new(true);
 }
 
 /**
@@ -31813,7 +31868,7 @@ async function cipher_refreshArchive() {
     for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         var isActive = e.slug === _cipherActiveSlug;
-        html += '<button type="button" onclick="cipher_open(\'' + e.slug.replace(/'/g, "\\'") + '\')" ' +
+        html += '<button type="button" onclick="cipher_open(' + _svEsc(JSON.stringify(e.slug)) + ')" ' +
             'style="display: block; width: 100%; text-align: left; padding: 0.5rem 0.6rem; margin-bottom: 0.25rem; ' +
             'background: ' + (isActive ? 'var(--skb-bg-input)' : 'transparent') + '; ' +
             'border: 1px solid ' + (isActive ? 'var(--skb-primary)' : 'var(--skb-border)') + '; ' +
@@ -31826,12 +31881,38 @@ async function cipher_refreshArchive() {
     container.innerHTML = html;
 }
 
+/* { nickname, passphrase } as last opened or saved; null = a new entry. */
+var _cipherClean = null;
+
+/* Would clearing the workspace lose a passphrase? Not when it's in use. */
+function _cipherUnsaved() {
+    var pp = document.getElementById('cipher-passphrase').value;
+    if (!pp) return false;
+    if (_cipherClean) {
+        var nickname = document.getElementById('cipher-nickname').value.trim();
+        return _cipherClean.nickname !== nickname || _cipherClean.passphrase !== pp;
+    }
+    return !(window.SeedSession && window.SeedSession.getPassphrase && window.SeedSession.getPassphrase() === pp);
+}
+
+function _cipherOkToDrop() {
+    return !_cipherUnsaved() || confirm('This passphrase has changes that aren’t saved. Continue without saving them?');
+}
+
+/* A new nickname can be saved without typing the passphrase again. */
+function cipher_onNicknameInput() {
+    if (!_cipherClean) return;
+    _cipherDirty = true;
+    cipher_onConfirmInput();
+}
+
 /**
  * Open a passphrase from the archive into the workspace.
  */
 async function cipher_open(slug) {
     var os = window.SafeKeepOS;
     if (!os || !os.loadPassphrase) return;
+    if (!_cipherOkToDrop()) return;
 
     var result = await os.loadPassphrase(slug);
     if (!result.found) {
@@ -31840,6 +31921,7 @@ async function cipher_open(slug) {
     }
 
     _cipherActiveSlug = slug;
+    _cipherClean = { nickname: String(result.nickname || '').trim(), passphrase: result.passphrase };
     _cipherSource = 'loaded';
     _cipherVerified = false;
     _cipherGenInfo = null;
@@ -31890,6 +31972,35 @@ async function cipher_open(slug) {
 }
 
 /**
+ * Saving under a name that's in use replaces that note or passphrase: ask
+ * first, unless it's the one that is open (activeSlug). true = go ahead.
+ */
+async function _okToReplaceSaved(kind, name, activeSlug) {
+    var os = window.SafeKeepOS;
+    if (!os || !os.findSavedName) return true;
+    var slug = await os.findSavedName(kind, name);
+    if (!slug || slug === activeSlug) return true;
+    return confirm(kind === 'note'
+        ? 'You already have a note called "' + name + '". Replace it?\n\nThe text saved in it now will be lost. To keep both, choose Cancel and change the title.'
+        : 'You already have a saved passphrase called "' + name + '". Replace it?\n\nThe passphrase saved there now will be lost. If a wallet uses it and you have no other copy, you could lose access to that wallet. To keep both, choose Cancel and change the nickname.');
+}
+
+/* The open item is being saved under another name. true = rename it. */
+function _askRename(kind, from, to) {
+    return confirm('Rename the ' + (kind === 'note' ? 'note' : 'saved passphrase') + ' "' + from + '" to "' + to + '"?\n\nOK renames it. Cancel saves "' + to + '" and keeps "' + from + '" as well.');
+}
+
+/* After a rename: remove the old item, but only once the new one is really
+   in the vault. false = the old one is still there. */
+async function _finishRename(kind, oldSlug, newSlug) {
+    if (!oldSlug || oldSlug === newSlug) return true;
+    var os = window.SafeKeepOS;
+    if (os.confirmSaved && !(await os.confirmSaved(kind, newSlug))) return false;
+    var r = await (kind === 'note' ? os.deleteNote(oldSlug) : os.deletePassphrase(oldSlug));
+    return !(r && r.deleted === false);
+}
+
+/**
  * Save the current workspace to the vault.
  */
 async function cipher_save() {
@@ -31924,11 +32035,23 @@ async function cipher_save() {
         return;
     }
 
+    if (!(await _okToReplaceSaved('passphrase', nickname, _cipherActiveSlug))) {
+        showStatus('Not saved. Change the nickname to keep both.', 'info');
+        document.getElementById('cipher-nickname').focus();
+        return;
+    }
+
+    // Same passphrase, new nickname: a rename. A different passphrase is a new entry.
+    var renameFrom = _cipherActiveSlug && _cipherClean && _cipherClean.passphrase === passphrase && _cipherClean.nickname !== nickname
+        && _askRename('passphrase', _cipherClean.nickname, nickname) ? _cipherActiveSlug : null;
+
     var result = await os.savePassphrase(nickname, passphrase);
     if (result.saved) {
         _cipherActiveSlug = result.slug;
+        _cipherClean = { nickname: nickname, passphrase: passphrase };
         _cipherDirty = false; // just saved — mark clean
-        showStatus('Passphrase saved: ' + nickname, 'success');
+        if (await _finishRename('passphrase', renameFrom, result.slug)) showStatus('Passphrase saved: ' + nickname, 'success');
+        else showStatus('Saved as "' + _cipherEscape(nickname) + '", but the old entry couldn’t be removed. Both are in the list.', 'error');
 
         // Dim the save button (clean state)
         var saveBtnPost = document.getElementById('cipher-save-btn');
@@ -31947,8 +32070,10 @@ async function cipher_save() {
 /**
  * Clear the workspace for a new entry.
  */
-function cipher_new() {
+function cipher_new(force) {
+    if (force !== true && !_cipherOkToDrop()) return;
     _cipherActiveSlug = null;
+    _cipherClean = null;
     _cipherDirty = true; // fresh workspace is always saveable
     _cipherSource = 'typed';
     _cipherVerified = false;
@@ -31990,9 +32115,10 @@ async function cipher_delete() {
     var os = window.SafeKeepOS;
     if (!os || !os.deletePassphrase) return;
 
-    await os.deletePassphrase(_cipherActiveSlug);
+    var del = await os.deletePassphrase(_cipherActiveSlug);
+    if (del && del.deleted === false) { showStatus('Not deleted: ' + (del.error || 'unknown error'), 'error'); return; }
     showStatus('Passphrase deleted: ' + nickname, 'success');
-    cipher_new();
+    cipher_new(true);
     await cipher_refreshArchive();
 }
 
@@ -35112,8 +35238,28 @@ async function desc_printPDF() {
 // =============================================
 // Auto-fill from SeedSession on navigation
 // =============================================
+/* Both passphrase boxes follow the wallet in use: filled in (or emptied)
+   whenever the seed or the session's passphrase has changed since the last
+   visit. What the user typed here stays until then. */
+var _descPpFor = null;
+function _descSyncPassphrase(seed) {
+    var pp = window.SeedSession?.getPassphrase?.() || window.SafeKeepOS?.getPassphrase?.() || '';
+    var now = (seed || '') + '\u0000' + pp;
+    if (_descPpFor === now) return;
+    _descPpFor = now;
+    ['desc-passphrase', 'desc-ms-passphrase'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.value = pp;
+        // Confirmed when it was set, so no second typing here.
+        if (pp) _ppFromLibrary[id] = pp; else delete _ppFromLibrary[id];
+        desc_onPassphraseInput(id);
+    });
+}
+
 function desc_autoFillMasterSeed() {
     var seed = window.SeedSession?.get()?.mnemonic;
+    _descSyncPassphrase(seed);
     document.getElementById('desc-output').style.display = 'none';
 
     // Single-sig: populate seed grid
@@ -37018,7 +37164,7 @@ async function _descSetSingleForm(p) {
     if (same) return { filled: true };
     return { filled: false, reason: 'The form above is set to its address type, but its key isn’t this seed’s key at m/' + bip + '’/0’/0’ (fingerprint ' +
         root.fingerprint.toString(16).padStart(8, '0') + (passphrase ? ', with the passphrase entered' : '') + '), so Generate Descriptor would build a different wallet.' +
-        (passphrase ? '' : ' If the wallet uses a passphrase for this seed, enter it and open the wallet again.') };
+        (passphrase ? ' If the wallet doesn’t use that passphrase, clear it and open the wallet again.' : ' If the wallet uses a passphrase for this seed, enter it and open the wallet again.') };
 }
 
 /*
@@ -39500,6 +39646,69 @@ function xfr_cleanup() {
 
 var _codexActiveSlug = null; // slug of the note currently in the editor
 var _codexHasWork = false;   // Tracks whether The Codex has unsaved content to preserve
+var _codexClean = null;      // { title, html } as last opened or saved; null = a new note
+
+/* Does the editor hold changes that aren't saved? */
+function _codexUnsaved() {
+    var title = document.getElementById('codex-title').value;
+    var ed = document.getElementById('codex-editor');
+    if (_codexClean) return title !== _codexClean.title || ed.innerHTML !== _codexClean.html;
+    return !!(title.trim() || ed.textContent.trim());
+}
+
+function _codexOkToDrop() {
+    return !_codexUnsaved() || confirm('This note has changes that aren’t saved. Continue without saving them?');
+}
+
+/* A note's saved HTML, rebuilt from the formatting the editor can make and
+   nothing else: a note can come from someone else's backup, so no scripts,
+   event handlers, clickable links (the address stays as text) or outside images. Nodes are made one by one, so
+   the note's own markup is never handed to the page. */
+var _CODEX_TAGS = ('B I U S STRONG EM STRIKE DEL SUB SUP SMALL MARK P DIV SPAN BR HR UL OL LI H1 H2 H3 H4 H5 H6 ' +
+    'BLOCKQUOTE PRE CODE FONT TABLE THEAD TBODY TFOOT TR TD TH').split(' ');
+var _CODEX_DROP = ('SCRIPT STYLE TEMPLATE IFRAME FRAME OBJECT EMBED SVG MATH NOSCRIPT HEAD TITLE LINK META BASE ' +
+    'AUDIO VIDEO TEXTAREA SELECT').split(' ');
+var _CODEX_STYLES = ['font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'text-align', 'font-size',
+    'font-family', 'color', 'background-color', 'margin-left', 'padding-left', 'white-space', 'list-style-type'];
+function _codexSafe(html) {
+    var out = document.createDocumentFragment();
+    (function copy(from, to) {
+        for (var n = from.firstChild; n; n = n.nextSibling) {
+            if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.data)); continue; }
+            if (n.nodeType !== 1) continue;
+            var tag = n.nodeName.toUpperCase();
+            if (_CODEX_DROP.indexOf(tag) >= 0) continue;
+            if (tag === 'IMG') {   // a pasted picture, stored in the note itself
+                var src = n.getAttribute('src') || '';
+                if (/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=\s]+$/.test(src)) {
+                    var img = document.createElement('img');
+                    img.setAttribute('src', src);
+                    img.style.maxWidth = '100%';
+                    to.appendChild(img);
+                }
+                continue;
+            }
+            if (_CODEX_TAGS.indexOf(tag) < 0) {   // unknown: keep its text
+                copy(n, to);
+                var href = tag === 'A' ? (n.getAttribute('href') || '') : '';
+                if (/^(https?:|mailto:)/i.test(href) && n.textContent.indexOf(href) < 0) to.appendChild(document.createTextNode(' (' + href + ')'));
+                continue;
+            }
+            var el = document.createElement(tag);
+            if (n.style) _CODEX_STYLES.forEach(function (p) {
+                var v = n.style.getPropertyValue(p);
+                if (v && !/[(\\]/.test(v.replace(/^(rgb|hsl)a?\([\d.,%\s/]+\)$/, ''))) el.style.setProperty(p, v);
+            });
+            ['colspan', 'rowspan', 'size', 'color', 'align', 'start'].forEach(function (a) {
+                var v = n.getAttribute(a);
+                if (v && /^[#\w]{1,20}$/.test(v)) el.setAttribute(a, v);
+            });
+            copy(n, el);
+            to.appendChild(el);
+        }
+    })(new DOMParser().parseFromString(String(html || ''), 'text/html').body, out);
+    return out;
+}
 
 /**
  * Execute a formatting command from the toolbar.
@@ -40076,7 +40285,7 @@ async function codex_init() {
     await codex_refreshArchive();
 
     // If the editor has content the user was working on, preserve it
-    if (_codexHasWork) {
+    if (_codexHasWork || _codexUnsaved()) {
         // Re-check: if both title and editor are truly empty, allow fresh start
         var titleVal = document.getElementById('codex-title').value.trim();
         var editorContent = document.getElementById('codex-editor').innerHTML.trim();
@@ -40084,7 +40293,7 @@ async function codex_init() {
     }
 
     // Clear editor for a fresh start
-    codex_new();
+    codex_new(true);
 }
 
 /**
@@ -40110,7 +40319,7 @@ async function codex_refreshArchive() {
     for (var i = 0; i < notes.length; i++) {
         var n = notes[i];
         var isActive = n.slug === _codexActiveSlug;
-        html += '<button type="button" onclick="codex_open(\'' + n.slug.replace(/'/g, "\\'") + '\')" ' +
+        html += '<button type="button" onclick="codex_open(' + _svEsc(JSON.stringify(n.slug)) + ')" ' +
             'style="display: block; width: 100%; text-align: left; padding: 0.5rem 0.6rem; margin-bottom: 0.25rem; ' +
             'background: ' + (isActive ? 'var(--skb-bg-input)' : 'transparent') + '; ' +
             'border: 1px solid ' + (isActive ? 'var(--skb-primary)' : 'var(--skb-border)') + '; ' +
@@ -40138,6 +40347,7 @@ function _codexEscape(str) {
 async function codex_open(slug) {
     var os = window.SafeKeepOS;
     if (!os || !os.loadNote) return;
+    if (!_codexOkToDrop()) return;
 
     var result = await os.loadNote(slug);
     if (!result.found) {
@@ -40148,7 +40358,9 @@ async function codex_open(slug) {
     _codexActiveSlug = slug;
     _codexHasWork = true;
     document.getElementById('codex-title').value = result.title;
-    document.getElementById('codex-editor').innerHTML = result.content;
+    var ed = document.getElementById('codex-editor');
+    ed.replaceChildren(_codexSafe(result.content));
+    _codexClean = { title: document.getElementById('codex-title').value, html: ed.innerHTML };
 
     // Show delete button for existing notes
     var deleteBtn = document.getElementById('codex-delete-btn');
@@ -40198,7 +40410,8 @@ async function codex_save() {
             return;
         }
 
-        var title = document.getElementById('codex-title').value.trim();
+        var rawTitle = document.getElementById('codex-title').value;
+        var title = rawTitle.trim();
         var content = document.getElementById('codex-editor').innerHTML;
 
         if (!title) {
@@ -40213,9 +40426,21 @@ async function codex_save() {
             return;
         }
 
+        if (!(await _okToReplaceSaved('note', title, _codexActiveSlug))) {
+            showStatus('Not saved. Change the title to keep both.', 'info');
+            document.getElementById('codex-title').focus();
+            return;
+        }
+
+        var oldSlug = _codexActiveSlug;
+        var renameFrom = oldSlug && _codexClean && _codexClean.title.trim() !== title
+            && _askRename('note', _codexClean.title.trim(), title) ? oldSlug : null;
+
         var result = await os.saveNote(title, content);
         if (result.saved) {
             _codexActiveSlug = result.slug;
+            _codexClean = { title: rawTitle, html: content };
+            var renamed = await _finishRename('note', renameFrom, result.slug);
 
             // Show delete button now that it's persisted
             var deleteBtn = document.getElementById('codex-delete-btn');
@@ -40225,7 +40450,8 @@ async function codex_save() {
 
             // Transfer-drive copy is handled by the Codex Watcher daemon
             // in safekeep-boot.sh — no frontend file write needed.
-            showStatus('Note saved: ' + title, 'success');
+            if (renamed) showStatus('Note saved: ' + title, 'success');
+            else showStatus('Saved as "' + _codexEscape(title) + '", but the old note couldn’t be removed. Both are in the list.', 'error');
         } else {
             showStatus('Save failed: ' + (result.error || 'Unknown error'), 'error');
         }
@@ -40243,8 +40469,10 @@ async function codex_save() {
 /**
  * Clear the editor for a new note.
  */
-function codex_new() {
+function codex_new(force) {
+    if (force !== true && !_codexOkToDrop()) return;
     _codexActiveSlug = null;
+    _codexClean = null;
     _codexHasWork = false;
     document.getElementById('codex-title').value = '';
     document.getElementById('codex-editor').innerHTML = '';
@@ -40265,9 +40493,10 @@ async function codex_delete() {
     var os = window.SafeKeepOS;
     if (!os || !os.deleteNote) return;
 
-    await os.deleteNote(_codexActiveSlug);
+    var del = await os.deleteNote(_codexActiveSlug);
+    if (del && del.deleted === false) { showStatus('Not deleted: ' + (del.error || 'unknown error'), 'error'); return; }
     showStatus('Note deleted: ' + title, 'success');
-    codex_new();
+    codex_new(true);
     await codex_refreshArchive();
 }
 
@@ -41006,6 +41235,11 @@ function _rlqCollectAppSettings() {
     }
     var saved   = window._skbVaultDeviceSettings ? canon(window._skbVaultDeviceSettings) : null;
     var pending = null;
+    // After a restore, save once more though nothing differs: the OS also
+    // keeps the Auto-Off time outside the vault, for the unlock prompt.
+    try {
+        if (localStorage.getItem('safekeepDeviceSettingsResave') === '1') { saved = null; localStorage.removeItem('safekeepDeviceSettingsResave'); }
+    } catch (e) { /* noop */ }
     setInterval(function () {
         var cur = _rlqCollectAppSettings();
         if (Object.keys(cur).length === 0) return;
@@ -41928,6 +42162,7 @@ async function rlq_commit() {
         }
         if (result.committed) {
             showStatus('Vault restored successfully. Reloading application...', 'success');
+            var broughtSettings = !!(_rlqLastManifest && _rlqLastManifest.settings);
             _rlqLastManifest = null;
 
             // Full page reload to reinitialize the entire boot sequence.
@@ -41936,6 +42171,16 @@ async function rlq_commit() {
             // Short delay so the success toast is visible before reload.
             // Button stays disabled through the reload (success is terminal).
             setTimeout(function() {
+                // Restored Device Options: drop this session's, so the loader
+                // in <head> takes the vault's on reload. Otherwise the sync
+                // below saved the old ones over them seconds later.
+                if (broughtSettings) {
+                    try {
+                        _RLQ_APP_SETTINGS_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+                        localStorage.removeItem('safekeepDeviceSettingsApplied');
+                        localStorage.setItem('safekeepDeviceSettingsResave', '1');
+                    } catch (e) { /* storage blocked: nothing was kept there */ }
+                }
                 window.location.reload();
             }, 1500);
             return;
@@ -43215,21 +43460,24 @@ async function wrec_pullDescriptor() {
     } catch (_) { activePP = ''; }
 
     if (activePP) {
-        // In a multisig, the passphrase belongs to this device's key: the one
-        // whose fingerprint matches the loaded seed + passphrase.
+        // The passphrase belongs to this device's key: the one whose
+        // fingerprint matches the loaded seed + passphrase. No match: this
+        // wallet was made without it, so it must not go on the record.
         var idx = 0;
-        if (_wrecMeta.isMulti && typeof desc_state !== 'undefined' && desc_state.loadedSeed) {
+        if (typeof desc_state !== 'undefined' && desc_state.loadedSeed && _wrecKeys.every(function (k) { return !!k.fp; })) {
             try {
-                var localFp = await _ppFingerprint(desc_state.loadedSeed, activePP);
-                for (var i = 0; i < _wrecKeys.length; i++) {
-                    if (_wrecKeys[i].fp === localFp) { idx = i; break; }
-                }
+                var localFp = String(await _ppFingerprint(desc_state.loadedSeed, activePP)).toLowerCase();
+                idx = _wrecKeys.findIndex(function (k) { return String(k.fp).toLowerCase() === localFp; });
             } catch (_) { idx = 0; }
         }
-        _wrecKeys[idx].ppOn = true;
-        _wrecKeys[idx].pp = activePP;
-        _wrecRenderKeys();
-        wrec_buildPreview();
+        if (idx < 0) {
+            activePP = '';
+        } else {
+            _wrecKeys[idx].ppOn = true;
+            _wrecKeys[idx].pp = activePP;
+            _wrecRenderKeys();
+            wrec_buildPreview();
+        }
     }
 
     showStatus('Wallet added: ' + (_wrecMeta.isMulti ? _wrecMeta.msM + '-of-' + _wrecMeta.msN + ' multisig' : 'single-signature') +
@@ -49635,17 +49883,16 @@ async function _ccbSaveNotes(notes) {
     if (!notes.length) return '';
     if (!os || typeof os.saveNote !== 'function') return ' The notes weren’t saved: notes aren’t available here.';
     var used = {};
-    try { (await os.listNotes()).forEach(function (x) { used[String(x.title || '').toLowerCase()] = 1; used['slug:' + x.slug] = 1; }); } catch (_) {}
-    var slug = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9\s\-_]/g, '').replace(/\s+/g, '-').substring(0, 80) || 'untitled'; };
+    try { (await os.listNotes()).forEach(function (x) { used[String(x.title || '').toLowerCase()] = 1; }); } catch (_) {}
     var saved = 0, failed = [];
     for (var i = 0; i < notes.length; i++) {
         var n = notes[i], base = n.title.slice(0, 120), title = base, k = 2;
-        if (used[title.toLowerCase()] || used['slug:' + slug(title)]) title = base + ' (COLDCARD)';
-        while (used[title.toLowerCase()] || used['slug:' + slug(title)]) title = base + ' (COLDCARD ' + (k++) + ')';
+        if (used[title.toLowerCase()]) title = base + ' (COLDCARD)';
+        while (used[title.toLowerCase()]) title = base + ' (COLDCARD ' + (k++) + ')';
         _ccbStatus('', 'Saving note ' + (i + 1) + ' of ' + notes.length + '…');
         try {
             var r = await os.saveNote(title, _ccbNoteBody(n));
-            if (r && r.saved) { saved++; used[title.toLowerCase()] = 1; used['slug:' + slug(title)] = 1; }
+            if (r && r.saved) { saved++; used[title.toLowerCase()] = 1; }
             else failed.push(n.title + (r && r.error ? ' (' + r.error + ')' : ''));
         } catch (e) { failed.push(n.title); }
     }
@@ -50924,7 +51171,9 @@ function tfa_key(a) {
  * vault so the table reflects committed state on entry. Async, but callers
  * (dashboard onclick) don't need to await it.
  */
-async function tfa_init() {
+async function tfa_init(discard) {
+    // Scanned but not saved: still there when the user comes back.
+    var pending = discard === true ? [] : _tfaAccounts.filter(function (a) { return !a.committed; });
     tfa_stopScan();
     _tfaSeen = Object.create(null);
     _tfaAcctSeen = Object.create(null);
@@ -50947,10 +51196,55 @@ async function tfa_init() {
             }
         }
     } catch (_) { /* empty vault / demo mode — fine */ }
+    pending.forEach(function (a) {
+        if (_tfaAcctSeen[tfa_key(a)]) return;
+        _tfaAcctSeen[tfa_key(a)] = true;
+        _tfaAccounts.push(a);
+        _tfaDirty = true;
+    });
 
     tfa_renderTable();
     tfa_renderVaultState();
     tfa_setStatus('Idle — camera off.');
+}
+
+/* Clear Unsaved: drop what was scanned but not saved. */
+function tfa_clear() {
+    var n = _tfaAccounts.filter(function (a) { return !a.committed; }).length;
+    if (n && !confirm('Discard ' + n + ' scanned account' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'isn’t' : 'aren’t') + ' saved?')) return;
+    tfa_init(true);
+}
+
+/* Delete one account from the vault, or drop it if it isn't saved yet. */
+async function tfa_delete(index) {
+    var a = _tfaAccounts[index];
+    if (!a || _tfaSaving) return;
+    var name = [a.issuer, a.account].filter(Boolean).join(' - ') || a.otpType;
+    if (!confirm(a.committed
+        ? 'Delete "' + name + '" from the vault? This cannot be undone.\n\nIf you have no other copy of this code, you could lose access to that account.'
+        : 'Discard "' + name + '"? It isn’t saved.')) return;
+    if (a.committed) {
+        _tfaSaving = true;
+        tfa_renderVaultState();
+        tfa_setStatus('Deleting…');
+        var r;
+        try { r = await window.SafeKeepOS.delete2fa(tfa_stripFlags(a)); }
+        catch (e) { r = { deleted: false, error: e && e.message }; }
+        _tfaSaving = false;
+        if (!r || !r.deleted) {
+            tfa_renderVaultState();
+            tfa_setStatus('Not deleted: ' + ((r && r.error) || 'unknown error'), 'error');
+            return;
+        }
+    }
+    _tfaAccounts = _tfaAccounts.filter(function (x) { return x !== a; });
+    delete _tfaAcctSeen[tfa_key(a)];
+    _tfaSeen = Object.create(null);   // its QR code can be scanned again
+    _tfaPayloads = [];
+    tfa_renderRaw();
+    tfa_renderTable();
+    tfa_renderVaultState();
+    tfa_setStatus('"' + name + '" was ' + (a.committed ? 'deleted from the vault.' : 'discarded.'));
 }
 
 function tfa_setStatus(msg, kind) {
@@ -51025,7 +51319,6 @@ function tfa_onScan(text, binaryData) {
     if (_tfaSeen[raw]) return;
     _tfaSeen[raw] = true;
     _tfaPayloads.push(raw);
-    try { console.log('[tfa] payload #' + _tfaPayloads.length + ':', raw); } catch (_) {}
     tfa_renderRaw();
 
     // Decode + merge accounts.
@@ -51271,7 +51564,8 @@ function tfa_renderTable() {
             '<td style="' + cell + '">' + (a.account ? tfa_esc(a.account) : dim) + '</td>' +
             '<td style="' + cell + ' font-family: var(--skb-mono); word-break: break-all;">' + (a.secret ? tfa_esc(a.secret) : dim) + '</td>' +
             '<td style="' + cell + ' text-align: right; white-space: nowrap;">' +
-                '<button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem;" onclick="tfa_showQR(' + i + ')">Show QR</button>' +
+                '<button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem;" onclick="tfa_showQR(' + i + ')">Show QR</button> ' +
+                '<button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="tfa_delete(' + i + ')">Delete</button>' +
             '</td>' +
             '</tr>';
     }
@@ -51541,6 +51835,7 @@ function tfa_renderTable() {
     --fs-xl:  1.5rem;     /* 24px */
     --fs-2xl: 1.875rem;   /* 30px */
   }
+  :root { --skb-bg-card: var(--skb-bg-secondary); }   /* both themes */
   [data-theme="light"] {
     --skb-bg-primary:   #f6f6f8;
     --skb-bg-secondary: #ffffff;
@@ -51947,6 +52242,7 @@ function tfa_renderTable() {
       color: var(--dv2-ok); font-family: var(--skb-sans); font-size: 0.8125rem; font-weight: 600; }
     .dash-status-summary__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent); }
     .dash-status-summary.is-warn { color: var(--dv2-warn); border-color: color-mix(in srgb, var(--dv2-warn) 45%, transparent); background: color-mix(in srgb, var(--dv2-warn) 10%, transparent); }
+    [data-theme="light"] .dash-status-summary.is-warn { color: #8a5300; }
     .dash-status-details { position: absolute; left: 0; top: calc(100% + 8px); z-index: 50; display: grid; gap: 0.4rem; min-width: 280px; padding: 0.75rem;
       background: var(--skb-bg-secondary); border: 1px solid var(--skb-border); border-radius: var(--dv2-radius); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
     .dash-status-details[hidden] { display: none; }

@@ -49,7 +49,7 @@ console.log('1. OS scripts');
   ck('backup: documents is a backup item', /'documents': 'documents',/.test(boot));
   ck('restore: documents is copied, overwritten and counted', (boot.match(/for VDIR in codex passphrases twofa settings seeds documents; do/g) || []).length === 2
     && /DIRS = \['codex', 'passphrases', 'twofa', 'settings', 'seeds', 'documents'\]/.test(boot)
-    && /"\$VAULT_MOUNT\/seeds" "\$VAULT_MOUNT\/documents"/.test(boot) && /\\"documentsCount\\":\$DOCS_COUNT/.test(boot) && /documentsCount=len\(/.test(boot));
+    && /sudo rm -rf "\$VAULT_MOUNT\/codex" .*"\$VAULT_MOUNT\/documents"\n/.test(boot) && /\\"documentsCount\\":\$DOCS_COUNT/.test(boot) && /documentsCount=len\(/.test(boot));
   ck('restore: the documents index is rebuilt afterwards', /safekeep-documents\.py index "\$VAULT_MOUNT\/documents"/.test(boot));
   ck('wipe: documents is wiped with the other vault folders', /for dir in codex passphrases twofa settings documents; do/.test(boot));
   // Requests must never be taken by another router: none matches *.html / *.json.

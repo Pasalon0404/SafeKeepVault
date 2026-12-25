@@ -13,6 +13,61 @@
 
 ### On `main` since v1.75, not yet released
 
+- **Review of boot.html** (automated checks of the whole file and all 19
+  screens, the riskier code read by hand), fixed, **for the release notes**.
+  Tests: `test-session-state.mjs`, `test-auto-off.mjs`, `test-backup-roundtrip.mjs`.
+  - **Output Descriptor ignored the passphrase wallet in use** and built the
+    descriptor and addresses of the base wallet. Its passphrase boxes now
+    follow the session (`_descSyncPassphrase`), and a Wallet Record lists the
+    passphrase only for the key it belongs to.
+  - **Old seed data stayed after a seed change**: Seed XOR and Shamir shares
+    and BIP-85 child seeds (`_resetToolSeedCaches` now clears them). "Load new
+    temporary seed phrase" reloads the page, so nothing has to be cleared by name.
+  - **Auto-Lock did nothing with no seed loaded** though the vault was open.
+    It also gets a 60-second countdown now, and waits for a restore or update.
+    Emptying a timer box keeps the last value (it meant "off").
+  - **Unsaved work was dropped without asking**: notes, passphrases, scanned
+    2FA accounts; also on Lock, Power Off and Restart (`_unsavedWork`).
+  - **A note's HTML could run code** when opened (a tampered backup):
+    `_codexSafe` rebuilds it from allowed formatting.
+  - Renaming a note or passphrase kept the old one; 2FA accounts couldn't be
+    deleted; the light theme hid the sidebar fingerprint and the countdown.
+  - Known, not fixed: the Restore preview doesn't list 2FA or the Seed Vault.
+- **Backup and restore checked from end to end**: `test-backup-roundtrip.mjs`
+  (69; the built app, the real watchers, real `.7z` files) fills one vault with
+  one of everything, restores it on another, restarts, and compares each item
+  and file. It fails if safekeep-boot.sh names a new settings or seeds file
+  the test doesn't fill. What it found, all fixed, **for the release notes**:
+  - **Restored Device Options were lost**: after the reload the app saved the
+    old ones over them. It now drops its own first, when the backup has
+    settings, and saves once so the Auto-Off time outside the vault matches.
+  - **Deleting a saved passphrase never deleted it.** It came back at the next
+    start and went into backups. Deleted notes came back empty. The app now
+    sends `SKREMOVE-<id>.skrm`; `_skb_removals` deletes the files and the app
+    waits until the index no longer lists it. Passphrases deleted before the
+    fix are NOT removed by the update (someone may rely on one that came
+    back): they must be deleted again, and older backups still hold them.
+  - **Names starting with "Master seed"** (a note, or a passphrase) were never
+    filed, so they vanished at the next start. Stuck ones are filed at the
+    next start; such passphrases now get file names starting with `pp-`.
+  - **"Changes since your last backup" ignored the Seed Vault.**
+  - **Different names that make the same file name overwrote each other**:
+    "C" and "C++", any two in a non-Latin script, or long ones that start with
+    the same 80 characters (notes and passphrases). The second now gets `-2`
+    (`_freeSlug`). What was already overwritten can't be brought back.
+  - **A new note or passphrase with a name already in use replaced the old one
+    without asking.** Notes, the Passphrase Library and "Send a passphrase" to
+    a COLDCARD now ask first (`_okToReplaceSaved`); saving the open entry
+    doesn't ask.
+  - Importing a COLDCARD backup could freeze on two such long note titles.
+- **Restore brings back the Seed Vault again** (broken in v1.69 to v1.75,
+  since `391a80b`): it skipped `seed-vault.json`, deleted the drive's own and
+  reported success. It also deleted the vault marker, so saves were refused
+  until a restart, and `seeds/` itself for a backup without the seed, so the
+  app reported a timeout. The backups are complete: restoring one again with
+  the fix brings the seeds back. **Put this in the next release notes.** Test:
+  `tests/test-restore-watcher.py` (12, the real watcher from start to finish).
+  Not yet tried on a flash drive.
 - **README corrected**: it said "lean", no UR library, "stateless by
   default" and no compiled binaries, none of which was true. It now lists
   the limits too (no independent audit, code size, browser runs as root,
@@ -1667,6 +1722,9 @@ Transfer Drive filled the drive. Not yet tried: Windows, and an 8 GB drive.
    web page, a remote script, or networking on while the app runs. The
    plan then: (1) run Chromium as its own non-root account, (2) add the
    AppArmor user-namespace profile and drop `--no-sandbox`.
+   `BROWSER_PRIVILEGES_DESIGN.md` (Dec 22) proposes a smaller step that
+   keeps the root account but removes its powers. Not built. Its watcher
+   review (Dec 24) advises leaving it as it is.
 5. Not supported yet: Taproot script-path / miniscript signing, saving
    Silent Payment wallets, matching inputs whose PSBT has no derivation
    path.
