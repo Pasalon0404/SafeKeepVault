@@ -18,6 +18,11 @@ placeholders in capitals (date, build, commit, hashes): fill them in after
 the release build. The code up to `cbbd3bf` was tested on a flash drive;
 the 2FA and Seed Vault lines below came after that.
 
+- **The first `v1.76` tag (`6ef242f`) failed and published nothing**:
+  `release.yml` had its own list of tests to hold back until after the
+  build, and `test-backup-roundtrip.mjs` wasn't on it. The release now runs
+  `tests.yml`, the same run as a pull request, and only publishes an app
+  with the SHA-256 that was tested. The tag has to move to the fixed commit.
 - **Restore's list and "Check a Backup" show 2FA accounts and Seed Vault
   seeds**, and a backup of 2FA codes alone opens (it was refused as "no
   vault data", since `twofa/` wasn't among the folders looked for).
@@ -584,8 +589,8 @@ job; the released file was copied and the build ran.
   (`<id>.<ext>` + `<id>.meta.json`), writes `.documents-index.json` and
   `README - document names.txt`. Previews run in `shared/document-viewer.js`,
   an iframe sandboxed with `allow-scripts` only; PDFs by pdfjs-dist 6.5.438,
-  `.odt` by our own zip + XML reader. Tests: `test-documents.mjs` (runs after
-  the build in `release.yml`) and `usbbootdrive/tests/test-documents-helper.py`.
+  `.odt` by our own zip + XML reader. Tests: `test-documents.mjs` (opens the
+  built app) and `usbbootdrive/tests/test-documents-helper.py`.
 - **Vault partition 900 MB** (`DATA_SIZE_MB`; image 7,304 MB). Drives
   updated in place keep 300 MB; the larger vault needs backup, new flash,
   restore.

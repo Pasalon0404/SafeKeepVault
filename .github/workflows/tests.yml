@@ -1,4 +1,5 @@
-# Run every test on each pull request, and on main after a merge.
+# Run every test on each pull request, on main after a merge, and before a
+# release (release.yml calls this file).
 #
 # app/run-tests.sh runs them all, so a new test file needs no change here.
 # The tools installed below are what some tests need to run in full: with
@@ -13,6 +14,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      app_sha256:
+        description: SHA-256 of the dist/boot.html that was tested
+        value: ${{ jobs.tests.outputs.app_sha256 }}
 
 permissions:
   contents: read
@@ -25,6 +31,8 @@ jobs:
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      app_sha256: ${{ steps.build.outputs.app_sha256 }}
     defaults:
       run:
         working-directory: app
@@ -50,7 +58,10 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build
-        run: npm run build
+        id: build
+        run: |
+          npm run build
+          echo "app_sha256=$(sha256sum dist/boot.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Run every test
         run: |
