@@ -3063,23 +3063,31 @@ try:
         raise RuntimeError("7z extraction failed (code %d): %s" % (p.returncode, " ".join(msg.split())[-300:]))
     root = None
     for c in (work + vault_mount, work, os.path.join(work, ".safekeep-vault")):
-        if any(os.path.isdir(os.path.join(c, d)) for d in ("codex", "passphrases", "settings", "seeds", "documents")):
+        if any(os.path.isdir(os.path.join(c, d)) for d in ("codex", "passphrases", "settings", "seeds", "documents", "twofa")):
             root = c
             break
     if root is None:
         for dp, dns, _ in os.walk(work):
-            if "codex" in dns or "passphrases" in dns or "documents" in dns:
+            if "codex" in dns or "passphrases" in dns or "documents" in dns or "twofa" in dns:
                 root = dp
                 break
     if root is None:
-        raise RuntimeError("This backup holds no vault data: no notes, documents, saved passphrases, settings or seed.")
+        raise RuntimeError("This backup holds no vault data: no notes, documents, saved passphrases, 2FA codes, settings or seed.")
     isdir = lambda d: os.path.isdir(os.path.join(root, d))
+    def entries(path, key):   # how many 2FA accounts or Seed Vault seeds
+        try:
+            with open(os.path.join(root, path), encoding="utf-8") as f:
+                return len(list(json.load(f)[key]))
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0
     out.update(ok=True, codex=isdir("codex"), settings=isdir("settings"),
                cipher=isdir("passphrases"), seed=False, seedMatch=None,
                codexCount=len([f for f in os.listdir(os.path.join(root, "codex")) if f.endswith(".html")]) if isdir("codex") else 0,
-               cipherCount=len(os.listdir(os.path.join(root, "passphrases"))) if isdir("passphrases") else 0,
+               cipherCount=len([f for f in os.listdir(os.path.join(root, "passphrases")) if not f.startswith(".")]) if isdir("passphrases") else 0,
                documents=isdir("documents"),
-               documentsCount=len([f for f in os.listdir(os.path.join(root, "documents")) if f.endswith(".meta.json")]) if isdir("documents") else 0)
+               documentsCount=len([f for f in os.listdir(os.path.join(root, "documents")) if f.endswith(".meta.json")]) if isdir("documents") else 0,
+               twofaCount=entries("twofa/2fa-backup.json", "accounts"),
+               seedVaultCount=entries("seeds/seed-vault.json", "seeds"))
     seed_file = os.path.join(root, "seeds", "master-seed.json")
     if os.path.isfile(seed_file):
         try:
@@ -3210,7 +3218,7 @@ except Exception as e:
                     "$RELIQUARY_TMP/.safekeep-vault" \
                     ; do
                     if [ -d "$CANDIDATE/codex" ] || [ -d "$CANDIDATE/passphrases" ] || \
-                       [ -d "$CANDIDATE/settings" ] || [ -d "$CANDIDATE/seeds" ] || [ -d "$CANDIDATE/documents" ]; then
+                       [ -d "$CANDIDATE/settings" ] || [ -d "$CANDIDATE/seeds" ] || [ -d "$CANDIDATE/documents" ] || [ -d "$CANDIDATE/twofa" ]; then
                         PROBE_ROOT="$CANDIDATE"
                         break
                     fi
@@ -3219,7 +3227,7 @@ except Exception as e:
                 # Fallback: search the tree for any 'codex' or 'passphrases' dir
                 if [ -z "$PROBE_ROOT" ]; then
                     echo "Restore Watcher: known candidates failed, searching tree..."
-                    FOUND_DIR=$(find "$RELIQUARY_TMP" -maxdepth 5 -type d \( -name codex -o -name passphrases -o -name documents \) -print -quit 2>/dev/null)
+                    FOUND_DIR=$(find "$RELIQUARY_TMP" -maxdepth 5 -type d \( -name codex -o -name passphrases -o -name documents -o -name twofa \) -print -quit 2>/dev/null)
                     if [ -n "$FOUND_DIR" ]; then
                         PROBE_ROOT=$(dirname "$FOUND_DIR")
                         echo "Restore Watcher: found vault dir at $FOUND_DIR → PROBE_ROOT=$PROBE_ROOT"
@@ -3228,7 +3236,7 @@ except Exception as e:
 
                 if [ -z "$PROBE_ROOT" ]; then
                     echo "Restore Watcher: FATAL — no vault directories found anywhere in extraction"
-                    echo "{\"ok\":false,\"error\":\"This backup holds no vault data: no notes, documents, saved passphrases, settings or seed.\"}" > "$RESTORE_INSPECT_RESULT"
+                    echo "{\"ok\":false,\"error\":\"This backup holds no vault data: no notes, documents, saved passphrases, 2FA codes, settings or seed.\"}" > "$RESTORE_INSPECT_RESULT"
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     rm -rf "$RELIQUARY_TMP"
                     sleep 1
@@ -3243,7 +3251,19 @@ except Exception as e:
                 [ -d "$PROBE_ROOT/codex" ] && HAS_CODEX=true
                 [ -d "$PROBE_ROOT/settings" ] && HAS_SETTINGS=true
                 [ -d "$PROBE_ROOT/passphrases" ] && HAS_CIPHER=true
-                [ -d "$PROBE_ROOT/seeds" ] && HAS_SEED=true
+                [ -f "$PROBE_ROOT/seeds/master-seed.json" ] && HAS_SEED=true
+                # How many 2FA accounts and Seed Vault seeds; always two numbers.
+                read -r TWOFA_COUNT SVAULT_COUNT < <(python3 -I - "$PROBE_ROOT" <<'COUNT_PY'
+import json, os, sys
+def n(path, key):
+    try:
+        with open(os.path.join(sys.argv[1], path), encoding="utf-8") as f:
+            return len(list(json.load(f)[key]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+print(n("twofa/2fa-backup.json", "accounts"), n("seeds/seed-vault.json", "seeds"))
+COUNT_PY
+                )
                 if [ -d "$PROBE_ROOT/documents" ]; then
                     HAS_DOCS=true
                     DOCS_COUNT=$(ls "$PROBE_ROOT/documents/"*.meta.json 2>/dev/null | wc -l)
@@ -3256,7 +3276,7 @@ except Exception as e:
                     CIPHER_COUNT=$(ls "$PROBE_ROOT/passphrases/" 2>/dev/null | wc -l)
                 fi
 
-                echo "{\"ok\":true,\"codex\":$HAS_CODEX,\"settings\":$HAS_SETTINGS,\"cipher\":$HAS_CIPHER,\"seed\":$HAS_SEED,\"codexCount\":$CODEX_COUNT,\"cipherCount\":$CIPHER_COUNT,\"documents\":$HAS_DOCS,\"documentsCount\":$DOCS_COUNT}" > "$RESTORE_INSPECT_RESULT"
+                echo "{\"ok\":true,\"codex\":$HAS_CODEX,\"settings\":$HAS_SETTINGS,\"cipher\":$HAS_CIPHER,\"seed\":$HAS_SEED,\"codexCount\":$CODEX_COUNT,\"cipherCount\":$CIPHER_COUNT,\"documents\":$HAS_DOCS,\"documentsCount\":$DOCS_COUNT,\"twofaCount\":${TWOFA_COUNT:-0},\"seedVaultCount\":${SVAULT_COUNT:-0}}" > "$RESTORE_INSPECT_RESULT"
                 rm -f "$RESTORE_INSPECT_TRIGGER"
                 echo "Restore Watcher: inspect SUCCESS — codex=$HAS_CODEX settings=$HAS_SETTINGS cipher=$HAS_CIPHER seed=$HAS_SEED"
 
@@ -3374,7 +3394,7 @@ except Exception:
                     done
 
                     if [ -z "$PROBE_ROOT" ]; then
-                        FOUND_DIR=$(find "$RELIQUARY_TMP" -maxdepth 5 -type d \( -name codex -o -name passphrases -o -name documents \) -print -quit 2>/dev/null)
+                        FOUND_DIR=$(find "$RELIQUARY_TMP" -maxdepth 5 -type d \( -name codex -o -name passphrases -o -name documents -o -name twofa \) -print -quit 2>/dev/null)
                         if [ -n "$FOUND_DIR" ]; then
                             PROBE_ROOT=$(dirname "$FOUND_DIR")
                         fi

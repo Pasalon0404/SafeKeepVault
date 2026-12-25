@@ -197,11 +197,12 @@ try {
     if (s.tagName === 'SELECT') s.add(new Option(f, f)); s.value = f;
     document.getElementById('rlq-restore-password').value = p;
     await rlq_unlock();
-    const r = _rlqLastManifest;
+    const r = Object.assign({ shown: document.getElementById('rlq-manifest-display').innerText }, _rlqLastManifest);
     rlq_commit();
     return r;
   }, [bk.filename, PW]);
   ck('it unlocks, and Restore Backup finishes with a reload', insp && insp.settings && insp.seed && await reloaded, insp);
+  ck('the list shown first has 2FA and the Seed Vault', /✓ 2FA Accounts \(1 account\)/.test(insp.shown) && new RegExp(`✓ Seed Vault \\(${a.seedVault.length} seed`).test(insp.shown), insp.shown);
   await B.ready(); await sleep(8000); await B.settle();
 
   const LABELS = { master: 'the master seed', seedVault: 'the Seed Vault', notes: 'notes', passphrases: 'passphrases', twofa: '2FA codes', documents: 'documents', wallets: 'saved wallets', receive: 'receive address positions',

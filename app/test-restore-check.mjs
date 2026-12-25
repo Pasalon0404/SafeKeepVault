@@ -66,12 +66,13 @@ const seeds = join(W, 'seeds'); mkdirSync(seeds);
 const script = join(W, 'check.py'); writeFileSync(script, PY);
 const VAULT = '/media/.safekeep-vault';
 
-function makeVault(dir, { seed = WORDS, notes = 2, pass: pp = 1, settings = true } = {}) {
+function makeVault(dir, { seed = WORDS, notes = 2, pass: pp = 1, settings = true, extra = {} } = {}) {
   mkdirSync(dir, { recursive: true });
   if (seed !== null) { mkdirSync(join(dir, 'seeds')); writeFileSync(join(dir, 'seeds/master-seed.json'), JSON.stringify({ mnemonic: seed, fingerprint: '73c5da0a' })); }
   if (notes) { mkdirSync(join(dir, 'codex')); for (let i = 0; i < notes; i++) writeFileSync(join(dir, `codex/note-${i}.html`), '<p>n</p>'); }
   if (pp) { mkdirSync(join(dir, 'passphrases')); for (let i = 0; i < pp; i++) writeFileSync(join(dir, `passphrases/p${i}.json`), '{}'); }
   if (settings) { mkdirSync(join(dir, 'settings')); writeFileSync(join(dir, 'settings/s.json'), '{}'); }
+  for (const f in extra) { mkdirSync(join(dir, f, '..'), { recursive: true }); writeFileSync(join(dir, f), extra[f]); }
   return dir;
 }
 // As the stick makes them: 7z a with absolute folders → folders at the root
@@ -103,6 +104,9 @@ if (!has7z) {
   makeArchive('good.7z', 'correct horse', {});
   makeArchive('other-seed.7z', 'pw2', { seed: OTHER });
   makeArchive('no-seed.7z', 'pw3', { seed: null, notes: 0, pp: 0 });
+  const TWOFA = { 'twofa/2fa-backup.json': JSON.stringify({ accounts: [{}, {}] }) };
+  makeArchive('extras.7z', 'pw5', { extra: { ...TWOFA, 'seeds/seed-vault.json': JSON.stringify({ seeds: [{ mnemonic: OTHER }] }), 'passphrases/.passphrase-index.json': '[]' } });
+  makeArchive('only-2fa.7z', 'pw6', { seed: null, notes: 0, pp: 0, settings: false, extra: TWOFA });
   makeArchive('old layout.7z', 'pw4', {}, { fullPath: true });
 
   let r = check({ id: 'a1', filename: 'good.7z', password: 'correct horse', seedHash: hash(WORDS) });
@@ -129,6 +133,11 @@ if (!has7z) {
   r = check({ id: 'a6', filename: 'old layout.7z', password: 'pw4', seedHash: hash(WORDS) });
   ck('older layout (full vault path) and a name with a space', r.out && r.out.ok && r.out.seedMatch === true && r.out.codexCount === 2, r.raw);
 
+  r = check({ id: 'a7', filename: 'extras.7z', password: 'pw5', seedHash: hash(WORDS) });
+  ck('2FA accounts and Seed Vault seeds are counted, the list file isn\'t', r.out && r.out.twofaCount === 2 && r.out.seedVaultCount === 1 && r.out.cipherCount === 1 && !/zoo/.test(r.raw), r.raw);
+  r = check({ id: 'a8', filename: 'only-2fa.7z', password: 'pw6', seedHash: '' });
+  ck('a backup of 2FA codes alone opens', r.out && r.out.ok && r.out.twofaCount === 2 && r.out.seedVaultCount === 0, r.raw);
+
   r = check({ id: 'b1', filename: 'good.7z', password: 'wrong', seedHash: hash(WORDS) });
   ck('wrong password: error from 7z', r.out && r.out.ok === false && /7z extraction failed \(code 2\)/.test(r.out.error) && /Wrong password|Cannot open encrypted archive/i.test(r.out.error) && !/Igor Pavlov/.test(r.out.error), r.raw);
   ck('wrong password: nothing left behind', r.leftover === 0 && !r.trigLeft, '');
@@ -148,6 +157,7 @@ if (!has7z) {
   const R = app.A.render;
   let h = R('b<x>.7z', { ok: true, seed: true, seedMatch: true, codex: true, codexCount: 3, settings: true });
   ck('display: opens, same seed, notes count', /opens with that password/.test(h) && /the same seed as the one loaded now/.test(h) && /Private Notes: 3/.test(h) && /Nothing was restored or changed\./.test(h), h);
+  ck('display: 2FA and Seed Vault only when there are any', !/2FA|Seed Vault/.test(h) && /2FA Accounts: 2.*Seed Vault seeds: 1/.test(R('a.7z', { ok: true, twofaCount: 2, seedVaultCount: 1 })), h);
   ck('display: file name escaped', /b&lt;x&gt;\.7z/.test(h) && !/<x>/.test(h), h);
   h = R('a.7z', { ok: true, seed: true, seedMatch: false });
   ck('display: different seed warned', /a <strong>different<\/strong> seed/.test(h), h);

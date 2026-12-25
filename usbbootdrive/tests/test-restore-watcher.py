@@ -101,6 +101,7 @@ try:
                            'seeds/.vault-sentinel.json': 'another session', 'codex/n.html': 'backup',
                            'documents/fedcba9876543210.pdf': 'backup'})
     b = case('no-seed', {'codex/n.html': 'backup', 'settings/s.json': '{}'})
+    d = case('only-2fa', {'twofa/2fa-backup.json': '{"accounts": [{}, {}]}'})
     c = case('chosen-root', {'codex/n.html': 'backup', '.probe_root': os.path.join(root, 'elsewhere')})
     write(os.path.join(root, 'elsewhere', 'codex', 'planted.html'), 'planted')
 
@@ -125,6 +126,11 @@ try:
     ck('the vault was replaced: the old seed and Seed Vault are gone',
        b.read('seeds', 'master-seed.json') is None and b.read('seeds', 'seed-vault.json') is None)
     ck('seeds/ and the vault marker stay', b.read('seeds', '.vault-sentinel.json') == 'this session', log)
+
+    ins, com = d.restore()
+    ck('a backup of 2FA codes alone is counted and restored', ins and ins.get('ok') and ins.get('twofaCount') == 2
+       and ins.get('seedVaultCount') == 0 and ins.get('seed') is False and com == {'ok': True}
+       and '"accounts"' in (d.read('twofa', '2fa-backup.json') or ''), open(d.log).read())
 
     print('3. A backup that names a folder to copy from (unpacked again at commit)')
     com = c.commit()
