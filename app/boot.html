@@ -13138,7 +13138,8 @@ window.addEventListener('DOMContentLoaded', () => {
             codex: !!items.codex, codexCount: n(items.codex),
             documents: !!items.documents, documentsCount: n(items.documents),
             settings: !!items.settings, cipher: !!items.cipher, cipherCount: n(items.cipher),
-            twofa: !!items.twofa, seed: !!(items.seed && items.seed.master)
+            twofaCount: n(items.twofa), seedVaultCount: n(items.seed && items.seed.seedVault),
+            seed: !!(items.seed && items.seed.master)
         };
     }
     mockOS.createReliquary = async function (selections, password, payload, opts) {
@@ -41966,6 +41967,8 @@ function rlq_renderCheckResult(filename, r) {
     if (r.codex) row('var(--skb-text)', 'Private Notes: ' + esc(r.codexCount));
     if (r.documents) row('var(--skb-text)', 'Documents: ' + esc(r.documentsCount));
     if (r.cipher) row('var(--skb-text)', 'Saved Passphrases: ' + esc(r.cipherCount));
+    if (r.twofaCount) row('var(--skb-text)', '2FA Accounts: ' + esc(r.twofaCount));
+    if (r.seedVaultCount) row('var(--skb-text)', 'Seed Vault seeds: ' + esc(r.seedVaultCount));
     if (r.settings) row('var(--skb-text)', 'Application Settings');
     var border = r.seedMatch === false ? WARN : GOOD;
     return '<div style="padding: 0.75rem; background: rgba(0, 200, 150, 0.06); border: 1px solid ' + border + '; border-radius: var(--skb-radius-sm);">' +
@@ -42081,14 +42084,16 @@ async function rlq_unlock() {
             { key: 'documents', label: 'Documents', count: m.documentsCount },
             { key: 'settings', label: 'Application Settings', count: null },
             { key: 'cipher', label: 'Saved Passphrases', count: m.cipherCount },
-            { key: 'seed', label: 'Master Seed', count: null }
+            { key: 'twofaCount', label: '2FA Accounts', count: m.twofaCount, unit: 'account' },
+            { key: 'seed', label: 'Master Seed', count: null },
+            { key: 'seedVaultCount', label: 'Seed Vault', count: m.seedVaultCount, unit: 'seed' }
         ];
         html += '<div style="font-size: 0.82rem; color: var(--skb-text-dim); margin-bottom: 0.5rem;">This .7z backup contains:</div>';
         for (var i = 0; i < items.length; i++) {
             var found = m[items[i].key];
             var icon = found ? '<span style="color: var(--skb-secondary, #03dac6);">&#10003;</span>' : '<span style="color: var(--skb-text-dim);">&#10007;</span>';
-            var countStr = (found && items[i].count) ? ' (' + items[i].count + ' files)' : '';
-            var style = items[i].key === 'seed' && found ? ' color: var(--skb-danger, #ff3c3c); font-weight: 600;' : '';
+            var countStr = (found && items[i].count) ? ' (' + items[i].count + ' ' + (items[i].unit || 'file') + (items[i].count === 1 ? '' : 's') + ')' : '';
+            var style = /^seed/.test(items[i].key) && found ? ' color: var(--skb-danger, #ff3c3c); font-weight: 600;' : '';
             html += '<div style="padding: 0.3rem 0;' + style + '">' + icon + ' ' + items[i].label + countStr + '</div>';
         }
         document.getElementById('rlq-manifest-display').innerHTML = html;

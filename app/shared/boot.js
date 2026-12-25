@@ -1809,7 +1809,9 @@ const SafeKeepOS = (() => {
       codexCount: 0,
       cipherCount: 0,
       documents: false,
-      documentsCount: 0
+      documentsCount: 0,
+      twofaCount: 0,
+      seedVaultCount: 0
     };
 
     if (!isBootDrive()) {
@@ -1819,6 +1821,8 @@ const SafeKeepOS = (() => {
         if (manifest.codex) manifest.codexCount = 3;
         if (manifest.cipher) manifest.cipherCount = 1;
         if (manifest.documents) manifest.documentsCount = _docMem.size;
+        if (manifest.twofa) manifest.twofaCount = _twofaStore.size;
+        if (manifest.seed) manifest.seedVaultCount = _seedVaultMem.length;
       }
       return { unlocked: true, manifest, command: extractCmd, demo: true };
     }
@@ -1885,6 +1889,8 @@ const SafeKeepOS = (() => {
             manifest.cipherCount = result.cipherCount || 0;
             manifest.documents = !!result.documents;
             manifest.documentsCount = result.documentsCount || 0;
+            manifest.twofaCount = result.twofaCount || 0;
+            manifest.seedVaultCount = result.seedVaultCount || 0;
             return { unlocked: true, manifest, command: extractCmd };
           } else {
             // Sanitize the daemon's raw 7z output before surfacing it
@@ -1962,7 +1968,8 @@ const SafeKeepOS = (() => {
               cipher: !!result.cipher, seed: !!result.seed,
               seedMatch: result.seedMatch === true ? true : (result.seedMatch === false ? false : null),
               codexCount: result.codexCount || 0, cipherCount: result.cipherCount || 0,
-              documents: !!result.documents, documentsCount: result.documentsCount || 0
+              documents: !!result.documents, documentsCount: result.documentsCount || 0,
+              twofaCount: result.twofaCount || 0, seedVaultCount: result.seedVaultCount || 0
             };
           }
           // result.id !== id: an earlier check's answer — keep waiting
