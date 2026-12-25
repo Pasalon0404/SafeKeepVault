@@ -88,7 +88,7 @@ const yaml = (p) => {
     return null;
 };
 const usesPinned = (wf) => {
-    const uses = Object.values(wf.jobs).flatMap((j) => j.steps.filter((s) => s.uses).map((s) => s.uses));
+    const uses = Object.values(wf.jobs).flatMap((j) => (j.steps || []).filter((s) => s.uses).map((s) => s.uses));
     return { uses, ok: uses.length > 0 && uses.every((u) => /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/.test(u)) };
 };
 
@@ -111,7 +111,16 @@ else {
     ck('Node version from .nvmrc', job.steps.some((s) => s.with?.['node-version-file'] === 'app/.nvmrc'));
     ck('tag must equal v$(cat VERSION)', run.includes('want="v$(cat VERSION)"') && run.includes('"$TAG" != "$want"'));
     ck('npm ci', run.includes('npm ci'));
-    ck('runs every test-*.mjs', run.includes('for f in test-*.mjs') && run.includes('node "$f"'));
+    // One list of tests, run after the build, for pull requests and releases
+    // alike: v1.76's first tag failed because release.yml kept its own.
+    const tests = yaml('.github/workflows/tests.yml');
+    const tj = tests.jobs.tests, step = (re) => tj.steps.findIndex((s) => re.test(s.run || ''));
+    ck('the release waits for the same tests as a pull request', rel.jobs.tests?.uses === './.github/workflows/tests.yml' && job.needs === 'tests' && !job.if && 'workflow_call' in (tests.on || tests[true]));
+    ck('they are every test, after the build, no skips', step(/npm run build/) >= 0 && step(/run-tests\.sh --no-skips/) > step(/npm run build/));
+    ck('the release job runs no tests of its own', !/node test-|run-tests/.test(run));
+    ck('the published app must be the tested one', /app_sha256=\$\(sha256sum dist\/boot\.html/.test(tj.steps[step(/npm run build/)].run)
+        && tj.outputs.app_sha256 === '${{ steps.build.outputs.app_sha256 }}' && tj.steps[step(/npm run build/)].id === 'build'
+        && job.steps.some((s) => s.env?.TESTED === '${{ needs.tests.outputs.app_sha256 }}' && s.run.includes('[ "$built" = "$TESTED" ]')));
     ck('builds twice and compares bytes', (run.match(/npm run build/g) || []).length >= 2 && run.includes('cmp "$RUNNER_TEMP/boot-first.html" dist/boot.html'));
     ck('refuses "+ local changes" and "+ shallow clone"', run.includes("for mark in '+ local changes' '+ shallow clone'") && run.includes('for f in dist/boot.html dist-demo-file/SafeKeep-Demo-v*.html') && run.includes('grep -qF "$mark" "$f"'));
     ck('builds the demo file twice and compares bytes', (run.match(/npm run build:demo-file/g) || []).length >= 2 && run.includes('cmp "$RUNNER_TEMP/demo-first.html" "dist-demo-file/$demo"'));
@@ -125,8 +134,9 @@ else {
     ck('stamps boot.html', run.includes('ots stamp "$GITHUB_WORKSPACE/release/boot.html"'));
     ck('OTS failure does not block the release', job.steps.find((s) => s.name === 'OpenTimestamps proof')?.['continue-on-error'] === true);
     {
-        const wf = ['release.yml', 'ots-upgrade.yml'].map((f) => readFileSync(new URL('../.github/workflows/' + f, import.meta.url), 'utf8')).join('\n');
-        const uses = wf.match(/uses: \S+/g) || [];
+        const wf = ['release.yml', 'tests.yml', 'ots-upgrade.yml'].map((f) => readFileSync(new URL('../.github/workflows/' + f, import.meta.url), 'utf8')).join('\n');
+        // ./… is our own file at the same commit
+        const uses = (wf.match(/uses: \S+/g) || []).filter((u) => !u.startsWith('uses: ./'));
         ck('every action is pinned to a full commit hash', uses.length >= 6 && uses.every((u) => /@[0-9a-f]{40}$/.test(u)), uses.join(' | '));
         const node20 = ['11bd71901bbe5b1630ceea73d27597364c9af683', '49933ea5288caeca8642d1e84afbd3f7d6820020', 'a26af69be951a213d495a4c3e4e4022e16d87065', 'e8998f949152b193b063cb0ec769d69d929409be'];
         ck('no action version made for Node.js 20 (GitHub retired it)', !node20.some((h) => wf.includes(h)));

@@ -28,7 +28,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Every test, exactly as on a pull request. They run in their own job: the
+  # one below, which may publish, installs none of the tools they need.
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   release:
+    needs: tests
     runs-on: ubuntu-24.04
     permissions:
       contents: write       # create the GitHub Release
@@ -64,32 +70,6 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Run tests
-        run: |
-          for f in test-*.mjs; do
-            # These open the built app (dist/): they run after the build.
-            [ "$f" = test-entropy-built.mjs ] && continue
-            [ "$f" = test-courier-receive.mjs ] && continue
-            [ "$f" = test-documents.mjs ] && continue
-            [ "$f" = test-backup-changes.mjs ] && continue
-            [ "$f" = test-device-settings-save.mjs ] && continue
-            [ "$f" = test-psbt-wallet-format.mjs ] && continue
-            [ "$f" = test-psbt-flash-drive.mjs ] && continue
-            [ "$f" = test-psbt-seed-vault-sign.mjs ] && continue
-            [ "$f" = test-psbt-qr-reply.mjs ] && continue
-            [ "$f" = test-psbt-review-layout.mjs ] && continue
-            [ "$f" = test-psbt-nonce-check.mjs ] && continue
-            [ "$f" = test-descriptor-backup.mjs ] && continue
-            [ "$f" = test-backup-spend-warning.mjs ] && continue
-            [ "$f" = test-print-scale.mjs ] && continue
-            [ "$f" = test-usb-sheets.mjs ] && continue
-            [ "$f" = test-entropy-preview-built.mjs ] && continue
-            [ "$f" = test-entropy-save-vault.mjs ] && continue
-            echo "::group::$f"
-            node "$f"
-            echo "::endgroup::"
-          done
-
       - name: Build
         run: |
           npm run build
@@ -112,56 +92,13 @@ jobs:
           cmp "$RUNNER_TEMP/demo-first.html" "dist-demo-file/$demo"
           echo "Two demo file builds produced identical bytes."
 
-      - name: Test seed generation in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-built.mjs
-
-      - name: Test the Courier's Receive tab in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-courier-receive.mjs
-
-      - name: Test Documents in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-documents.mjs
-
-      - name: Test the Dashboard's changes-since-backup line in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-backup-changes.mjs
-
-      - name: Test that Device Options and "Not now" survive a restart in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-device-settings-save.mjs
-
-      - name: Test the PSBT Signer's wallet choice in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-wallet-format.mjs
-
-      - name: Test the PSBT Signer's flash drive in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-flash-drive.mjs
-
-      - name: Test co-signing with a Seed Vault seed in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-seed-vault-sign.mjs
-
-      - name: Test adding a QR hardware wallet's signatures in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-qr-reply.mjs
-
-      - name: Test the PSBT Signer's Review layout in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-review-layout.mjs
-
-      - name: Test the PSBT Signer's signature and nonce check in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-psbt-nonce-check.mjs
-
-      - name: Test encrypted descriptor backups (BIP-138) in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-descriptor-backup.mjs
-
-      - name: Test the Encrypted Backup multisig warning in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-backup-spend-warning.mjs
-
-      - name: Test printouts at every Display Scaling setting in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-print-scale.mjs
-
-      - name: Test printing every sheet on a USB printer in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-usb-sheets.mjs
-
-      - name: Test the seed-so-far preview in the Entropy Generator in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-preview-built.mjs
-
-      - name: Test saving a new seed from the Entropy Generator to the Seed Vault in the built app
-        run: CHROMIUM_BINARY="$(command -v google-chrome || command -v chromium)" node test-entropy-save-vault.mjs
+      - name: The app must be the one that was tested
+        env:
+          TESTED: ${{ needs.tests.outputs.app_sha256 }}
+        run: |
+          built="$(sha256sum dist/boot.html | cut -d' ' -f1)"
+          echo "tested $TESTED, built $built"
+          [ "$built" = "$TESTED" ]
 
       - name: Check the version stamp
         run: |
