@@ -65,23 +65,33 @@ if (!chrome || !has('Xvfb') || !has('openbox') || !has('import') || !has('conver
   console.log('  SKIP real-Chromium check (needs Chromium, Xvfb, openbox and ImageMagick)');
 } else {
   const tmp = mkdtempSync(join(tmpdir(), 'sk-quiet-'));
-  // A plain dark page that downloads one request file after 3 s, like the
-  // app's _rawBlobDownload.
+  const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (ok()) return true; return false; };
+  // A plain dark page that downloads one request file, like the app's
+  // _rawBlobDownload, once go.js exists: the test writes it when it has seen
+  // the page, so the message can't come and go before that.
+  const go = join(tmp, 'go.js');
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<html><body style="margin:0;background:#102030"><script>
-setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['{}'])); a.download = 'REQUEST.json'; document.body.appendChild(a); a.click(); }, 3000);
+function start() { clearInterval(t); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['{}'])); a.download = 'REQUEST.json'; document.body.appendChild(a); a.click(); }
+var n = 0, t = setInterval(function () { var s = document.createElement('script'); s.src = 'go.js?' + n++; document.head.appendChild(s); }, 200);
 </script></body></html>`);
-  const display = ':' + (90 + Math.floor(Math.random() * 9));
-  const env = { ...process.env, DISPLAY: display };
-  const xvfb = spawn('Xvfb', [display, '-screen', '0', '1280x800x24'], { stdio: 'ignore' });
-  await sleep(1000);
-  const wm = spawn('openbox', [], { env, stdio: 'ignore' });
-  await sleep(800);
+  // Xvfb picks a free display and says which once it is ready. Then openbox
+  // must be running before Chromium: starting later, it can put a title bar
+  // on the kiosk window, in the band that is watched for the message.
+  let num = '';
+  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x800x24'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
+  xvfb.stdio[3].on('data', (d) => { num += d; });
+  ck('Xvfb is ready', await until(() => num.endsWith('\n'), 30000));
+  const env = { ...process.env, DISPLAY: ':' + num.trim() };
+  const wmReady = join(tmp, 'wm-ready');
+  const wm = spawn('openbox', ['--startup', 'touch ' + wmReady], { env, stdio: 'ignore' });
+  ck('openbox is ready', await until(() => existsSync(wmReady), 30000));
 
   // Returns { file, message }: was the file written, and did any screenshot
   // show something other than the page's background in the top band, where
   // Chromium puts the message.
   async function run(tag, extra) {
+    rmSync(go, { force: true });
     const home = join(tmp, tag);
     mkdirSync(join(home, 'Downloads'), { recursive: true });
     // What the stick's policy sets: save to a fixed folder without asking.
@@ -107,6 +117,7 @@ setTimeout(function () { var a = document.createElement('a'); a.href = URL.creat
       const [red, green] = await look('start');
       ready = Math.abs(red - 0x10) < 8 && Math.abs(green - 0x20) < 8;
     }
+    writeFileSync(go, 'start();');
     let message = false;
     for (let i = 0; i < 16; i++) {
       const [red, green] = await look(i);
