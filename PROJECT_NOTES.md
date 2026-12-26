@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 20, 2026, v1.75).**
+> **Start with the "Current state" section below (updated Dec 25, 2026, v1.76).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,20 +9,27 @@
 
 ---
 
-## Current state (Dec 20, 2026) — v1.75
+## Current state (Dec 25, 2026) — v1.76
 
-### v1.76, being prepared (not tagged or released)
+### v1.76 (Dec 25, 2026)
 
-`app/VERSION` is 1.76. The draft `release-notes/v1.76.md` still has
-placeholders in capitals (date, build, commit, hashes): fill them in after
-the release build. The code up to `cbbd3bf` was tested on a flash drive;
-the 2FA and Seed Vault lines below came after that.
+**v1.76** (`v1.76 · build 732 · 37bc842`, #165 to #170). Image
+`92fd5870…46f1fc23`, app `6463bbfb…e20933`, demo file `1d82d84c…a4ffe2`.
+Full `build.sh --release 1.76` and `make-update.sh --release 1.76` on the
+ZBook (Chromium pinned 155.0.8059.84-1). Release notes in
+`release-notes/v1.76.md`. `3f433cc` was tested on a flash drive; nothing in
+the app or the OS changed after it.
+- Checked after upload: all three signatures verify, every file in the
+  update matches its signed manifest, the zip's image hashes to the ZBook's
+  `safekeep.img`, and the Mac's rebuilds of the app and demo file match.
+- Still open: the published update file hasn't been installed on a flash
+  drive yet; the website isn't updated yet.
 
 - **The first `v1.76` tag (`6ef242f`) failed and published nothing**:
   `release.yml` had its own list of tests to hold back until after the
   build, and `test-backup-roundtrip.mjs` wasn't on it. The release now runs
   `tests.yml`, the same run as a pull request, and only publishes an app
-  with the SHA-256 that was tested. The tag has to move to the fixed commit.
+  with the SHA-256 that was tested (#170). The tag was moved to `37bc842`.
 - **Restore's list and "Check a Backup" show 2FA accounts and Seed Vault
   seeds**, and a backup of 2FA codes alone opens (it was refused as "no
   vault data", since `twofa/` wasn't among the folders looked for).
