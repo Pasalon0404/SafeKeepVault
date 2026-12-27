@@ -15111,7 +15111,7 @@ function backupVerifyScan() {
     if (_backupVerifyScanner) { _backupVerifyScanner.stop(); _backupVerifyScanner = null; }
     area.style.display = 'block';
 
-    _backupVerifyScanner = SKScanner.create('backup-verify-qr-reader');
+    _backupVerifyScanner = SKScanner.create('backup-verify-qr-reader', backupVerifyStopScan);
     _backupVerifyScanner.start({ fps: 10 }, function(text, binaryData) {
         backupVerifyStopScan();
         var scannedWords = sqr_wordsFromScan(text, binaryData);
@@ -15481,7 +15481,7 @@ async function rst_scanQR() {
     if (_rstQrScanner) { _rstQrScanner.stop(); _rstQrScanner = null; }
     area.style.display = 'block';
     try {
-        _rstQrScanner = SKScanner.create('rst-qr-reader');
+        _rstQrScanner = SKScanner.create('rst-qr-reader', rst_stopQR);
         await _rstQrScanner.start({ fps: 10 }, function(text, binaryData) {
             rst_stopQR();
             const words = sqr_wordsFromScan(text, binaryData);
@@ -18103,7 +18103,7 @@ async function vaultUnlockScanQR() {
     if (_vaultUnlockQrScanner) { _vaultUnlockQrScanner.stop(); _vaultUnlockQrScanner = null; }
     area.style.display = 'block';
     try {
-        _vaultUnlockQrScanner = SKScanner.create('vault-unlock-qr-reader');
+        _vaultUnlockQrScanner = SKScanner.create('vault-unlock-qr-reader', vaultUnlockStopQR);
         await _vaultUnlockQrScanner.start({ fps: 10 }, function(text, binaryData) {
             vaultUnlockStopQR();
             // Route through universal QR parser (shared/qr-parser.js).
@@ -18334,7 +18334,7 @@ async function vtmp_scanQR() {
     if (_vtmpQrScanner) { _vtmpQrScanner.stop(); _vtmpQrScanner = null; }
     area.style.display = 'block';
     try {
-        _vtmpQrScanner = SKScanner.create('vtmp-qr-reader');
+        _vtmpQrScanner = SKScanner.create('vtmp-qr-reader', vtmp_stopQR);
         await _vtmpQrScanner.start({ fps: 10 }, function(text, binaryData) {
             vtmp_stopQR();
             var words = sqr_wordsFromScan(text, binaryData);
@@ -19380,6 +19380,9 @@ function showState(stateId) {
     var isTool = _toolScreens.indexOf(stateId) !== -1;
     var isDashboard = (stateId === 'state-dashboard');
 
+    // Camera off, whichever tool had it on.
+    if (window.SKScanner && SKScanner.stopAll) SKScanner.stopAll();
+
     // Cleanup active scanners/streams when leaving tools
     // (skip eob_cleanup when navigating TO state-entropy — listeners were just attached by eob_init)
     if (typeof sqr_cleanup === 'function') sqr_cleanup();
@@ -20115,7 +20118,7 @@ async function psbtStartCameraScan(forReply) {
 
     try {
         if (_psbtCameraScanner) { _psbtCameraScanner.stop(); _psbtCameraScanner = null; }
-        _psbtCameraScanner = SKScanner.create('psbt-camera-reader');
+        _psbtCameraScanner = SKScanner.create('psbt-camera-reader', psbtCancelCameraScan);
         await _psbtCameraScanner.start({ fps: 10 },
             function(text, binaryData) { _psbtOnQrScanned(text, binaryData); }
         );
@@ -20563,7 +20566,7 @@ async function psbtStartSeedScan() {
 
     try {
         if (_psbtCameraScanner) { _psbtCameraScanner.stop(); _psbtCameraScanner = null; }
-        _psbtCameraScanner = SKScanner.create('psbt-seed-camera-reader');
+        _psbtCameraScanner = SKScanner.create('psbt-seed-camera-reader', psbtStopSeedScan);
         await _psbtCameraScanner.start({ fps: 10 },
             function(text, binaryData) { _psbtOnQrScanned(text, binaryData); }
         );
@@ -23915,7 +23918,7 @@ async function psbtCompareScan(idx) {
     if (!area) return;
     area.style.display = 'block';
     try {
-        _psbtCompareScanner = SKScanner.create(area.id);
+        _psbtCompareScanner = SKScanner.create(area.id, psbtCompareStopScan);
         await _psbtCompareScanner.start({ fps: 10 }, function(text, binaryData) {
             psbtCompareStopScan();
             const parsed = window.QRParser ? window.QRParser.parseQRScan(text, binaryData) : text;
@@ -28145,7 +28148,7 @@ async function ssSettingsScan() {
     ssSettingsStopScan();
     _ssShow('settings-seed-qr-area', true);
     try {
-        _ssScanner = SKScanner.create('settings-seed-qr-reader');
+        _ssScanner = SKScanner.create('settings-seed-qr-reader', ssSettingsStopScan);
         await _ssScanner.start({ fps: 10 }, function (text, binaryData) {
             ssSettingsStopScan();
             var words = (typeof sqr_wordsFromScan === 'function') ? sqr_wordsFromScan(text, binaryData) : null;
@@ -28935,7 +28938,7 @@ async function ccsd_startScan() {
     ccsd_stopScan();
     _ccsdEl('ccsd-scan').hidden = false;
     try {
-        _ccsd.scanner = SKScanner.create('ccsd-qr-reader');
+        _ccsd.scanner = SKScanner.create('ccsd-qr-reader', ccsd_stopScan);
         await _ccsd.scanner.start({ fps: 10 }, function (text, binaryData) {
             ccsd_stopScan();
             var words = (typeof sqr_wordsFromScan === 'function') ? sqr_wordsFromScan(text, binaryData) : null;
@@ -31959,7 +31962,7 @@ async function _xorVerifyTyped(typedShares) {
 function _xorScanShare(reader, onWords, onError) {
     let scanner = null, stopped = false;
     try {
-        scanner = SKScanner.create(reader.id);
+        scanner = SKScanner.create(reader.id, function() { xor_stopScanning(); xrr_stopAllQR(); });
         scanner.start({ fps: 10 }, function(text, binaryData) {
             const words = (typeof sqr_wordsFromScan === 'function') ? sqr_wordsFromScan(text, binaryData) : null;
             onWords(words || null);
@@ -32949,7 +32952,7 @@ async function desc_scanSeedQR() {
     if (_descSeedQrScanner) { _descSeedQrScanner.stop(); _descSeedQrScanner = null; }
     area.style.display = 'block';
     try {
-        _descSeedQrScanner = SKScanner.create('desc-input-qr-reader');
+        _descSeedQrScanner = SKScanner.create('desc-input-qr-reader', desc_stopSeedQR);
         await _descSeedQrScanner.start({ fps: 10 }, function(text, binaryData) {
             desc_stopSeedQR();
             var w = sqr_wordsFromScan(text, binaryData);
@@ -33410,7 +33413,7 @@ async function desc_scanCosignerQR(idx) {
     if (_descCosignerScanners[idx]) { _descCosignerScanners[idx].stop(); _descCosignerScanners[idx] = null; }
     area.style.display = 'block';
     try {
-        _descCosignerScanners[idx] = SKScanner.create('desc-ms-qr-reader-' + idx);
+        _descCosignerScanners[idx] = SKScanner.create('desc-ms-qr-reader-' + idx, function() { desc_stopCosignerQR(idx); });
         await _descCosignerScanners[idx].start({ fps: 10 }, function(text, binaryData) {
             desc_stopCosignerQR(idx);
             // Route through universal QR parser (passthrough for xpubs — they
@@ -34453,7 +34456,7 @@ async function desc_recvScan() {
     desc_recvStopScan();
     area.style.display = 'block';
     try {
-        _descRecvScanner = SKScanner.create('desc-recv-qr-reader');
+        _descRecvScanner = SKScanner.create('desc-recv-qr-reader', desc_recvStopScan);
         await _descRecvScanner.start({ fps: 10 }, function(text, binaryData) {
             desc_recvStopScan();
             var parsed = window.QRParser ? window.QRParser.parseQRScan(text, binaryData) : text;
@@ -34792,7 +34795,7 @@ async function descv_scanQR() {
     if (statusEl) statusEl.textContent = 'Awaiting QR code...';
 
     try {
-        _descvQrScanner = SKScanner.create('descv-qr-reader');
+        _descvQrScanner = SKScanner.create('descv-qr-reader', descv_stopQR);
         await _descvQrScanner.start({ fps: 10 }, function(text, binaryData) {
             _descvOnQrScanned(text, binaryData);
         });
@@ -36324,7 +36327,7 @@ async function dbk_scan() {
     dbk_stopScan();
     area.style.display = 'block';
     try {
-        _dbkScanner = SKScanner.create('dbk-qr-reader');
+        _dbkScanner = SKScanner.create('dbk-qr-reader', dbk_stopScan);
         await _dbkScanner.start({ fps: 10 }, function (text) {
             dbk_stopScan();
             dbk_openText(text);
@@ -36911,7 +36914,7 @@ function sqr_bytesEqual(a, b) {
 //  giving us clean, un-mangled bytes for Compact SeedQR.
 //
 //  Usage:
-//    var scanner = SKScanner.create('my-reader-div');
+//    var scanner = SKScanner.create('my-reader-div', myStopFunction);
 //    scanner.start({ fps: 10 }, function(text, binaryData) {
 //        // text        = decoded string (same as code.data)
 //        // binaryData  = Uint8ClampedArray of raw QR bytes
@@ -36921,16 +36924,22 @@ function sqr_bytesEqual(a, b) {
 // ============================================================
 var SKScanner = (function() {
 
-    // Track all active scanners so panel switches can kill zombies
+    // Scanners whose camera is on or opening, for stopAll().
     var _activeInstances = [];
 
-    function create(containerId) {
+    /**
+     * onLeave: the tool's own stop function (stops this scanner and closes its
+     * camera panel). Called when the camera has to go off without the user
+     * pressing Cancel: leaving the screen, locking, or its panel being hidden.
+     */
+    function create(containerId, onLeave) {
         var video = null;
         var canvas = null;
         var ctx = null;
         var stream = null;
         var animFrameId = null;
         var scanning = false;
+        var run = 0;            // goes up on every start and stop
         var lastScanTime = 0;
         var instance = null;
         // QR chunks already read in this scan: each new one plays the hover
@@ -36957,6 +36966,8 @@ var SKScanner = (function() {
 
             // Clean up any previous session
             stop();
+            _activeInstances.push(instance);
+            var thisRun = run;
             container.innerHTML = '';
             seenChunks = new Set();
 
@@ -36987,12 +36998,18 @@ var SKScanner = (function() {
                     height: { ideal: 720 }
                 }
             }).then(function(mediaStream) {
+                // Stopped while the camera was still opening: turn it off again.
+                if (run !== thisRun) {
+                    mediaStream.getTracks().forEach(function(t) { t.stop(); });
+                    return;
+                }
                 stream = mediaStream;
                 video.srcObject = stream;
                 scanning = true;
 
                 return new Promise(function(resolve) {
                     video.onloadedmetadata = function() {
+                        if (run !== thisRun) { resolve(); return; }
                         video.play();
                         canvas.width = video.videoWidth;
                         canvas.height = video.videoHeight;
@@ -37003,6 +37020,8 @@ var SKScanner = (function() {
                         // QR decode is throttled to decodeFps (CPU-friendly).
                         function tick() {
                             if (!scanning) return;
+                            // Its panel was hidden (another tab, another screen).
+                            if (!container.getClientRects().length) { leave(); return; }
                             animFrameId = requestAnimationFrame(tick);
 
                             var now = performance.now();
@@ -37031,12 +37050,15 @@ var SKScanner = (function() {
                         resolve();
                     };
                 });
+            }, function(err) {
+                if (run === thisRun) throw err;   // no error for a scan already stopped
             });
             // Caller handles .catch() for camera permission errors
         }
 
         function stop() {
             scanning = false;
+            run++;
             if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
             if (stream) { stream.getTracks().forEach(function(t) { t.stop(); }); stream = null; }
             if (video) { video.srcObject = null; video.remove(); video = null; }
@@ -37053,17 +37075,22 @@ var SKScanner = (function() {
             if (idx !== -1) _activeInstances.splice(idx, 1);
         }
 
-        instance = { start: start, stop: stop };
-        _activeInstances.push(instance);
+        function leave() {
+            if (onLeave) { try { onLeave(); } catch (_) {} }
+            stop();     // off whatever the tool's own function did
+        }
+
+        instance = { start: start, stop: stop, leave: leave };
         return instance;
     }
 
     /**
-     * Stop ALL active scanner instances. Called by panel switches to kill zombies.
+     * Turn off every camera and close its panel: leaving a screen (showState),
+     * locking, and switching panels on the lock screen.
      */
     function stopAll() {
         var copy = _activeInstances.slice();
-        copy.forEach(function(inst) { inst.stop(); });
+        copy.forEach(function(inst) { inst.leave(); });
         _activeInstances.length = 0;
     }
 
@@ -37378,7 +37405,7 @@ function sqr_startImportScan() {
     document.getElementById('sqr-import-camera').style.display = 'block';
 
     if (sqr_state.importScanner) { sqr_state.importScanner.stop(); sqr_state.importScanner = null; }
-    sqr_state.importScanner = SKScanner.create('sqr-import-reader');
+    sqr_state.importScanner = SKScanner.create('sqr-import-reader', sqr_stopImportScan);
     sqr_state.importScanner.start({ fps: 10 }, function(text, binaryData) {
         sqr_stopImportScan();
         var words = sqr_wordsFromScan(text, binaryData);
@@ -37412,7 +37439,7 @@ function sqr_startVerify() {
     document.getElementById('sqr-verify-result').style.display = 'none';
 
     if (sqr_state.verifyScanner) { sqr_state.verifyScanner.stop(); sqr_state.verifyScanner = null; }
-    sqr_state.verifyScanner = SKScanner.create('sqr-verify-reader');
+    sqr_state.verifyScanner = SKScanner.create('sqr-verify-reader', sqr_stopVerify);
     sqr_state.verifyScanner.start({ fps: 10 }, function(scannedText, binaryData) {
         sqr_stopVerify();
 
@@ -38640,7 +38667,7 @@ function xfr_startReceive() {
     document.getElementById('xfr-recv-filename').textContent = 'Scanning...';
 
     if (xfr_state.recvScanner) { xfr_state.recvScanner.stop(); xfr_state.recvScanner = null; }
-    xfr_state.recvScanner = SKScanner.create('xfr-recv-reader');
+    xfr_state.recvScanner = SKScanner.create('xfr-recv-reader', xfr_stopReceive);
     xfr_state.recvScanner.start({ fps: 15 }, function(text, binaryData) {
         xfr_processQR(text, binaryData);
     }).catch(function(err) {
@@ -40263,7 +40290,7 @@ async function rlq_scanPassword(target) {
     document.getElementById(wrapperId).style.display = 'block';
 
     try {
-        _rlqPwScanner = SKScanner.create(readerId);
+        _rlqPwScanner = SKScanner.create(readerId, function() { rlq_stopPasswordScan(target); });
         await _rlqPwScanner.start({ fps: 10 }, function(text, binaryData) {
             // On successful scan: populate the password field and stop
             rlq_stopPasswordScan(target);
@@ -40982,7 +41009,7 @@ async function rlq_courierStart() {
     document.getElementById('rlq-courier-progress').style.width = '0%';
     document.getElementById('rlq-courier-status').textContent = 'Waiting for the Courier loop...';
     try {
-        _rlqCourierScanner = SKScanner.create('rlq-courier-reader');
+        _rlqCourierScanner = SKScanner.create('rlq-courier-reader', rlq_courierStop);
         await _rlqCourierScanner.start({ fps: 15 }, function(text, binaryData) {
             _rlqCourierOnScan(text, binaryData);
         });
@@ -42763,7 +42790,7 @@ async function wrec_scanQR() {
     var statusEl = document.getElementById('wrec-scan-status');
     if (statusEl) statusEl.textContent = 'Point the camera at the descriptor QR code…';
     try {
-        _wrecQrScanner = SKScanner.create('wrec-qr-reader');
+        _wrecQrScanner = SKScanner.create('wrec-qr-reader', wrec_stopQR);
         await _wrecQrScanner.start({ fps: 10 }, _wrecOnQrScanned);
     } catch (err) {
         showStatus('Camera failed: ' + err.message, 'error');
@@ -48883,7 +48910,7 @@ async function ccb_courierStart() {
     document.getElementById('ccb-courier-progress').style.width = '0%';
     document.getElementById('ccb-courier-status').textContent = 'Waiting for the Courier loop...';
     try {
-        _ccbCourierScanner = SKScanner.create('ccb-courier-reader');
+        _ccbCourierScanner = SKScanner.create('ccb-courier-reader', ccb_courierStop);
         await _ccbCourierScanner.start({ fps: 15 }, function (text, binaryData) { _ccbCourierOnScan(text, binaryData); });
     } catch (err) {
         ccb_courierStop();
@@ -49445,7 +49472,7 @@ async function sv_startScan() {
     sv_stopScan();
     document.getElementById('sv-scan').hidden = false;
     try {
-        _svScanner = SKScanner.create('sv-qr-reader');
+        _svScanner = SKScanner.create('sv-qr-reader', sv_stopScan);
         await _svScanner.start({ fps: 10 }, function (text, binaryData) {
             sv_stopScan();
             var words = (typeof sqr_wordsFromScan === 'function') ? sqr_wordsFromScan(text, binaryData) : null;
@@ -50205,7 +50232,7 @@ async function _s39VerifyTyped(typedShares, passphrase) {
 function _s39ScanShare(reader, onWords, onError) {
     var scanner = null, stopped = false;
     try {
-        scanner = SKScanner.create(reader.id);
+        scanner = SKScanner.create(reader.id, s39_stopScanning);
         scanner.start({ fps: 10 }, function(text, binaryData) {
             var parsed = window.QRParser ? window.QRParser.parseQRScan(text, binaryData) : text;
             onWords(parsed ? window.ShareFlow.splitWords(parsed) : null);
@@ -50529,7 +50556,7 @@ async function tfa_startScan() {
     tfa_setStatus('Awaiting QR code…');
     try {
         if (_tfaScanner) { try { _tfaScanner.stop(); } catch (_) {} _tfaScanner = null; }
-        _tfaScanner = SKScanner.create('tfa-camera-reader');
+        _tfaScanner = SKScanner.create('tfa-camera-reader', tfa_stopScan);
         await _tfaScanner.start({ fps: 10 }, function (text, binaryData) {
             tfa_onScan(text, binaryData);
         });
