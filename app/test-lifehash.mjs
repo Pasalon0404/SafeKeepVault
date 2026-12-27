@@ -16,6 +16,7 @@
  * Run:  node test-lifehash.mjs
  */
 
+import { readApp } from './shared/assemble.mjs';
 import { LifeHash } from 'lifehash';
 import { lifeHashImage, fingerprintFromText } from './shared/lifehash-icons.js';
 import { createHash } from 'node:crypto';
@@ -63,7 +64,7 @@ for (const [text, want] of [
 
 console.log('\n5. Wiring');
 {
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
     ck('boot-entry.js imports the module', entry.includes("import './shared/lifehash-icons.js'"));
     ck('dashboard badge marked', /id="dash-fingerprint" data-lifehash="\d+"/.test(html));

@@ -26,6 +26,7 @@
  * Run:  node test-entropy-sources.mjs
  */
 
+import { readApp } from './shared/assemble.mjs';
 import {
     ENTROPY_CREDIT, MOUSE_SHARE_MAX, mouseCredit, VERIFIABLE_DICE_ROLLS, verifiableRollsNeeded,
     diceRollsToEntropy, cameraFrameLsbs, cameraFrameCredit,
@@ -79,7 +80,7 @@ ck('COLDCARD "123456" example uses the same method',
         Buffer.from(e).equals(sha(rolls).subarray(0, 16)));
     ck('Coleman "Dice" (6 counted as 0) gives different entropy',
         !Buffer.from(e).equals(sha(rolls.replace(/6/g, '0')).subarray(0, 16)));
-    const ui = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const ui = readApp();
     ck('Verifiable Dice explains the Coleman check: Base 10, not Dice, not raw entropy',
         /Ian Coleman&rsquo;s BIP39 tool:<\/strong>[\s\S]{0,200}<em>Show entropy details<\/em>[\s\S]{0,120}entropy type <strong>Base 10<\/strong> \(not Dice/.test(ui) && ui.includes('Its default, &ldquo;Use Raw Entropy&rdquo;'));
     ck('the Mnemonic Length step is highlighted and shows the live word count',
@@ -169,7 +170,7 @@ console.log('\n6. Playing cards');
 
 console.log('\n7. boot.html wiring');
 {
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
     const fn = (name) => {
         const start = html.indexOf(name);
@@ -260,7 +261,7 @@ console.log('\n7. boot.html wiring');
 console.log('\n8. Draw Your Own Words (final word)');
 {
     const WL = bip39.wordlists.english;
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const fn = (name) => {
         const start = html.indexOf(name);
         if (start < 0) return '';

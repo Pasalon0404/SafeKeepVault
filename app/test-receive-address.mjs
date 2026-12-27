@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -15,7 +16,7 @@ import * as btcSigner from '@scure/btc-signer';
  * Run: node test-receive-address.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const SRC = readApp();
 function extractBlock(start) {
   let i = SRC.indexOf('{', start), j = i, depth = 0, str = null;
   for (; j < SRC.length; j++) {

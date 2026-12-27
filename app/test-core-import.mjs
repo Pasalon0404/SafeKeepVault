@@ -17,6 +17,7 @@
  * Run:  node test-core-import.mjs
  */
 
+import { readApp } from './shared/assemble.mjs';
 import { buildCoreImport, coreImportInstructions, descriptorChecksum, CORE_RANGE_END } from './shared/core-import.js';
 import * as bip39 from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
@@ -26,7 +27,7 @@ import { readFileSync } from 'node:fs';
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 
 // The Descriptor tool's own checksum function, extracted verbatim from boot.html.
 const descChecksumSrc = (() => {

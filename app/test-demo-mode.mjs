@@ -31,6 +31,7 @@
  * Needs a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-demo-mode.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -47,7 +48,7 @@ check('on: the demo file\'s marker, opened from disk', isDemoActive(win('file', 
 check('off: the old online marker (true) over http(s), or anywhere', !isDemoActive(win(true, 'https:')) && !isDemoActive(win(true, 'http:')) && !isDemoActive(win(true, 'file:')));
 check('off: the file marker over http(s) (a copy put on a website)', !isDemoActive(win('file', 'https:')) && !isDemoActive(win('file', 'http:')));
 check('off: no marker (the flash drive)', !isDemoActive(win(undefined, 'file:')) && !isDemoActive(win('true', 'file:')) && !isDemoActive(win(1, 'file:')));
-const boot = read('boot.html'), build = read('build-offline.mjs'), entry = read('boot-entry.js'), demoSrc = read('shared/demo-mode.js'), session = read('shared/seed-session.js');
+const boot = readApp(), build = read('build-offline.mjs'), entry = read('boot-entry.js'), demoSrc = read('shared/demo-mode.js'), session = read('shared/seed-session.js');
 check('boot.html never sets a demo marker itself', !/window\.SKV_DEMO\s*=(?!=)/.test(boot));
 check('the release build refuses a file carrying the demo flag', /if \(DEMO_FLAG_RE\.test\(stripped\)\)/.test(build));
 if (existsSync(new URL('./dist/boot.html', import.meta.url))) check('the built release (dist/boot.html) has no demo marker', !/window\.SKV_DEMO\s*=(?!=)/.test(read('dist/boot.html')));

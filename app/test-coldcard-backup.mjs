@@ -27,6 +27,7 @@
  *
  * Run:  node test-coldcard-backup.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import {
     openColdcardBackup, parseColdcard7z, parseBackupText, summarizeBackup,
     multisigToDescriptor, xfpToHex, crc32, deriveKey, toStandardXpub,
@@ -272,7 +273,7 @@ console.log('\n5. Multisig wallets → descriptors');
 
 console.log('\n6. boot.html wiring');
 {
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
     const fn = (name) => { const a = html.indexOf(name); if (a < 0) return ''; const n = [html.indexOf('\nfunction ', a + 10), html.indexOf('\nasync function ', a + 10)].filter((i) => i > 0); return html.slice(a, Math.min(...n)); };
     ck('boot-entry.js loads the module', entry.includes("import './shared/coldcard-backup.js'"));
@@ -324,7 +325,7 @@ console.log('\n7. Secure Notes & Passwords, Seed Vault, import mode');
     const pw = summarizeBackup(parseBackupText(backupText((() => { const f = walletFields(M2, { 'setting.seeds': [[fpOf(M3), enc(M3, 0x80), 'Kids', 'Imported']] }); delete f.mnemonic; f.raw_secret = '01ab'; return f; })())));
     ck('a passphrase-wallet backup can still offer its Seed Vault words', pw.passphraseWallet && pw.seedVaultItems[0].mnemonic === M3);
 
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const fn = (name) => { const a = html.indexOf(name); if (a < 0) return ''; const nx = [html.indexOf('\nfunction ', a + 10), html.indexOf('\nasync function ', a + 10)].filter((i) => i > 0); return html.slice(a, Math.min(...nx)); };
     ck('Device Options has "Import from a COLDCARD Backup"', html.includes('id="settings-ccb-section"') && html.includes('onclick="ccb_openImport()"'));
     ck('import mode moves the same panel into an overlay and puts it back', fn('function ccb_openImport').includes('ov.appendChild(panel)') && fn('function _ccbCloseImport').includes('_ccbHome.parent.insertBefore(panel, _ccbHome.next)') && fn('function hideColdcardRecoveryPanel').includes("if (_ccbMode === 'import') { _ccbCloseImport(); return; }"));

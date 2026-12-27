@@ -12,11 +12,12 @@
  *
  * Run:  node test-file-picker.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 const fn = (name) => { const a = html.indexOf(name); if (a < 0) return ''; const n = [html.indexOf('\nfunction ', a + 10), html.indexOf('\nasync function ', a + 10), html.indexOf('\n// Catch every', a + 10)].filter((i) => i > 0); return html.slice(a, Math.min(...n)); };
 
 console.log('\n1. Every file input is caught on the flash drive');

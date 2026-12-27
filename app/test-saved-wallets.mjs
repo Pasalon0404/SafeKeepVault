@@ -20,6 +20,7 @@
  *     files, too many wallets and bad names.
  * Needs python3. Run: node test-saved-wallets.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -35,7 +36,7 @@ import { createBase58check } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 const BOOTJS = readFileSync(join(HERE, 'shared', 'boot.js'), 'utf8');
 const BOOTSH = readFileSync(join(HERE, '..', 'usbbootdrive', 'safekeep-boot.sh'), 'utf8');
 

@@ -20,6 +20,7 @@
  *      is refused, Fair needs a deliberate "Use this one anyway", Strong
  *      goes straight through, and the passphrase is never shown.
  */
+import { readApp } from './shared/assemble.mjs';
 import { buildDictionary, ratePassword, describeRating, BANDS } from './shared/pwcheck.js';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, chmodSync, rmSync } from 'node:fs';
@@ -148,7 +149,7 @@ const read = (u) => readFileSync(new URL(u, USB), 'utf8');
 const setupOnly = read('setup-vault.sh'), dialogs = read('passphrase-dialogs.sh');
 const setup = setupOnly + dialogs, bootSh = read('safekeep-boot.sh'), build = read('build.sh'), quick = read('quick-update.sh');
 const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 ck('build.sh requires and installs the checker and its lists',
     build.includes('safekeep-pwcheck.py pwcheck-lists.json ') &&
     build.includes('install -m 755 safekeep-pwcheck.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-pwcheck.py"') &&

@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -9,8 +10,7 @@ import vm from 'node:vm';
  * Run: node test-sha256-impl.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(__dirname, 'boot.html'), 'utf8');
-process.env.BOOT = join(__dirname, 'boot.html');
+const SRC = readApp();
 // Extract a named top-level function from boot.html (brace matching, string/comment aware).
 function extract(name) {
   const re = new RegExp('(^|\\n)([ \\t]*)(async\\s+)?function\\s+' + name + '\\s*\\(', 'g');

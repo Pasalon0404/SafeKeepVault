@@ -19,6 +19,7 @@
  *      only the rating in RAM; the image installs everything; the app's
  *      Device Options section and dashboard banner.
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, chmodSync, rmSync, truncateSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -179,7 +180,7 @@ printf '%s' "$out"; exit "$rc"`);
     }
     ck('build.sh installs change-passphrase as a command', build.includes('cp change-passphrase.sh "$CHROOT_DIR/usr/local/bin/change-passphrase"'));
 
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const bootJs = readFileSync(new URL('./shared/boot.js', import.meta.url), 'utf8');
     ck('boot.js: "passphrase" is a power action the app can send', bootJs.includes("action !== 'passphrase'") && bootJs.includes("return _submitPowerAction('passphrase');"));
     ck('boot.js: exports changeMasterPassphrase and getPassphraseRating', /\n\s+changeMasterPassphrase,\n\s+getPassphraseRating,/.test(bootJs));

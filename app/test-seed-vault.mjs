@@ -14,12 +14,13 @@
  *
  * Run:  node test-seed-vault.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
 const read = (u) => readFileSync(new URL(u, import.meta.url), 'utf8');
-const html = read('./boot.html');
+const html = readApp();
 const bridge = read('./shared/boot.js');
 const boot = read('../usbbootdrive/safekeep-boot.sh');
 const fn = (name) => { const a = html.indexOf(name); return a < 0 ? '' : html.slice(a, html.indexOf('\n}\n', a)); };

@@ -24,6 +24,7 @@
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-backup-changes.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { existsSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -119,7 +120,7 @@ ck('after a new backup, new changes: the warning again (a pause never outlives i
 await page.evaluate(() => localStorage.removeItem('safekeepBackupPause'));
 {
     const { readFileSync } = await import('node:fs');
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const boot = readFileSync(new URL('../usbbootdrive/safekeep-boot.sh', import.meta.url), 'utf8');
     ck('safekeepBackupPause is allowed in all three places (head loader, app list, Settings Watcher)',
         /_skbDsKeys = \[[^\]]*'safekeepBackupPause'/.test(html) && /_RLQ_APP_SETTINGS_KEYS = \[[\s\S]*?'safekeepBackupPause'[\s\S]*?\];/.test(html) && /ALLOWED = \([^)]*'safekeepBackupPause'/.test(boot));

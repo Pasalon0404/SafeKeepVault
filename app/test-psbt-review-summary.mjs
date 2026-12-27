@@ -12,6 +12,7 @@
  *  4. The full review builder carries the summary, the comparison box and the lock rows.
  * Run: node test-psbt-review-summary.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -22,7 +23,7 @@ import * as bip39 from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 function extractBlock(start) {
   let i = SRC.indexOf('{', start), j = i, depth = 0, str = null;
   for (; j < SRC.length; j++) {

@@ -17,6 +17,7 @@
  *
  * Run:  node test-qr-draw.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { templateGridMm, blocksFor, rowRuns, countDark } from './shared/qr-draw.js';
 import { readFileSync } from 'node:fs';
 import QRCode from 'qrcode';
@@ -60,7 +61,7 @@ console.log('\n4. A real SeedQR');
 }
 
 console.log('\n5. Wiring');
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
 const fn = (name) => { const a = html.indexOf(name); if (a < 0) return ''; const n = [html.indexOf('\nfunction ', a + 10), html.indexOf('\nasync function ', a + 10), html.indexOf('\n// ', a + 10)].filter((i) => i > 0); return html.slice(a, Math.min(...n)); };
 ck('boot-entry.js loads the module', entry.includes("import './shared/qr-draw.js'"));

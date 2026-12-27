@@ -10,6 +10,7 @@
  *
  * Run: node test-psbt-change-audit.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -21,8 +22,7 @@ import { HDKey } from '@scure/bip32';
 import { createBase58check } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(__dirname, 'boot.html'), 'utf8');
-process.env.BOOT = join(__dirname, 'boot.html');
+const SRC = readApp();
 function extract(name) {
   const re = new RegExp('(^|\\n)([ \\t]*)(async\\s+)?function\\s+' + name + '\\s*\\(', 'g');
   const m = re.exec(SRC); if (!m) throw new Error('not found: ' + name);

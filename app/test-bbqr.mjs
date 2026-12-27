@@ -17,6 +17,7 @@
  *
  * Run:  node test-bbqr.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { createRequire } from 'node:module';
@@ -24,7 +25,7 @@ const require = createRequire(import.meta.url);
 
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 const fn = (name) => { const a = html.indexOf(name); return a < 0 ? '' : html.slice(a, html.indexOf('\n}\n', a) + 2); };
 
 // The decoder and the helpers it uses, run as they are in the app.

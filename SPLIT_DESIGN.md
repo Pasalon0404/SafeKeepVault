@@ -1,6 +1,6 @@
 # Splitting `boot.html` into source files
 
-**Status: plan, waiting for approval. No code has moved.** (Dec 27, 2026)
+**Status: step 1 is done (private notes and documents). Steps 2 and 3 are next.** (Dec 27, 2026)
 
 ## In short
 
@@ -32,11 +32,13 @@ Done on a scratch copy of `main` (`063d427`), not in the repo:
 | `npm run build` from one file and from the pieces | same SHA-256 (`9894afe6…`) |
 | `npm run build:demo-file` from one file and from the pieces | same SHA-256 (`e3aeecb0…`) |
 
-The full test suite has not been run on the split copy; that is part of step 1.
+The full test suite wasn't run on that copy. Step 1 did run it, and all tests pass.
 
 ## How it works
 
 `app/boot.html` stays, as a short frame that lists the pieces in order:
+
+Each include is alone on its line:
 
 ```
 @@include js/psbt/ingest.js@@
@@ -50,7 +52,8 @@ No new npm package is needed.
 
 It stops with an error if a listed file is missing, a file is listed twice, a
 file in `src/` isn't listed, or a path leads outside `src/`. A forgotten piece
-must never build quietly.
+must never build quietly. A file in `src/` that was never added to git marks
+the build `+ local changes`, so it can't pass for a release.
 
 **The pieces are not JavaScript modules.** They still share one script, as
 now, so any function can call any other and the order of the list matters.
@@ -124,8 +127,3 @@ still be rebuilt and checked, because each tag has its own build code.
 
 No rewriting, renaming or deleting of code, no change to how anything looks,
 no version bump, and no release needed for it.
-
-## Decision needed
-
-Approve step 1 and step 2 as described, or keep `boot.html` as one file. My
-recommendation is to do it, and to do it before the next feature.

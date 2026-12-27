@@ -1,6 +1,7 @@
 import { build } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { includeParts } from './shared/assemble.mjs';
 import { resolve, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'fs';
@@ -38,7 +39,7 @@ async function buildOfflineSuite() {
             configFile: false, // Bypass standard config
             root: __dirname,
             base: './', // Ensures relative links work offline
-            plugins: [nodePolyfills(), viteSingleFile()],
+            plugins: [includeParts(), nodePolyfills(), viteSingleFile()],
             build: {
                 emptyOutDir: i === 0, // Only wipe the dist folder on the first run
                 outDir: OUT_DIR,
@@ -323,11 +324,13 @@ function versionStamp() {
         const date = git('log', '-1', '--format=%cs');
         // Uncommitted changes to tracked app source (built output in dist/ ignored).
         const dirty = git('status', '--porcelain', '--untracked-files=no', '--', '.', ':(exclude)dist') !== '';
+        // A piece in src/ that was never added to git: nobody else could build this.
+        const unadded = git('ls-files', '--others', '--', 'src').split('\n').some((f) => f && !f.endsWith('.DS_Store'));
         // A shallow clone counts only part of the history, so its build
         // number is wrong and the file can't match a release. Say so.
         const shallow = git('rev-parse', '--is-shallow-repository') === 'true';
         if (shallow) console.warn('[VERSION] ⚠ shallow git clone: the build number is wrong. Run `git fetch --unshallow`.');
-        return `v${release} · build ${count} · ${hash} · ${date}` + (dirty ? ' + local changes' : '') + (shallow ? ' + shallow clone' : '');
+        return `v${release} · build ${count} · ${hash} · ${date}` + (dirty || unadded ? ' + local changes' : '') + (shallow ? ' + shallow clone' : '');
     } catch (_) {
         return `v${release} · build unknown`;
     }

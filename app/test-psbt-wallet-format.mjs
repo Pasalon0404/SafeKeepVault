@@ -22,6 +22,7 @@
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-psbt-wallet-format.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -127,7 +128,7 @@ ck('large Electrum hex: not split; points to a file', /too large for one QR code
 ck('small hex: one static QR', /Static QR \(1 of 1\)/.test(hex.small), hex.small);
 
 console.log('7. The saved-settings key is allowed everywhere it must be');
-const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const html = readApp();
 const boot = readFileSync(new URL('../usbbootdrive/safekeep-boot.sh', import.meta.url), 'utf8');
 ck('in the app\'s save list, its boot-time loader, and the OS\'s allowlist',
     /'safekeepPsbtWallet',?\s+\/\/ PSBT Signer/.test(html) && /_skbDsKeys = \[[^\]]*'safekeepPsbtWallet'[^\]]*\]/.test(html) && /ALLOWED = \([^)]*'safekeepPsbtWallet'[^)]*\)/.test(boot));
