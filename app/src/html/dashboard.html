@@ -1,0 +1,832 @@
+        <!-- ======== STATE B: DASHBOARD (Seed loaded) ======== -->
+        <div id="state-dashboard">
+
+            <!-- Amnesia Mode Ghost Badge (hidden by default) -->
+            <div id="amnesia-ghost-badge" style="display: none; margin: 1.5rem 0 0; padding: 0.85rem 1.25rem; background: rgba(139, 92, 246, 0.08); border: 2px solid rgba(139, 92, 246, 0.4); text-align: center;">
+                <div id="amnesia-ghost-title" style="font-family: var(--skb-mono); font-size: 0.8125rem; font-weight: 900; color: #8b5cf6; letter-spacing: 0.15em; text-transform: uppercase;">TEMPORARY SESSION ACTIVE</div>
+                <div id="amnesia-ghost-subtext" style="font-family: var(--skb-mono); font-size: 0.6875rem; color: #8b5cf6; opacity: 0.8; margin-top: 0.25rem; letter-spacing: 0.04em;">Volatile RAM only — nothing is saved to disk. Seed vanishes on power off.</div>
+                <button id="amnesia-save-btn" type="button" class="dash-pp-btn" style="margin-top: 0.65rem; border-color: rgba(139, 92, 246, 0.5); color: #8b5cf6; background: rgba(139, 92, 246, 0.1);" onclick="amnesiaSaveToVault()">Save to Vault (Exit Temporary Session)</button>
+            </div>
+
+            <!-- Seed Vault banner: a stored seed (not the master) is in use (sv_*) -->
+            <div id="sv-banner" role="status" hidden style="margin: 1.25rem 0 0; padding: 0.85rem 1.1rem; background: rgba(247, 147, 26, 0.08); border: 2px solid rgba(247, 147, 26, 0.5); border-left: 6px solid var(--skb-primary); display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 14rem;">
+                    <div style="font-family: var(--skb-mono); font-size: 0.8rem; font-weight: 900; color: var(--skb-primary); letter-spacing: 0.1em; text-transform: uppercase;">Seed Vault seed in use</div>
+                    <div style="font-size: 0.85rem; color: var(--skb-text); margin-top: 0.25rem;"><span id="sv-banner-name"></span> &middot; <span id="sv-banner-fp" style="font-family: var(--skb-mono);"></span>. Signing, addresses and every tool use this seed until you switch back.</div>
+                </div>
+                <button type="button" class="skb-btn" onclick="sv_backToMaster()">Back to Master Seed</button>
+            </div>
+
+            <!-- Temporary Seed Warning Banner (persistent, non-dismissible) —
+                 shown when a volatile/temp seed is active from a NORMAL (non-ephemeral)
+                 boot. Reminds the user that the encrypted vault is still available but
+                 the seed in RAM will be lost on lock/reboot. -->
+            <div id="temp-seed-warning-banner" role="alert" style="display: none; margin: 1.25rem 0 0; padding: 1rem 1.25rem; background: rgba(245, 158, 11, 0.1); border: 2px solid rgba(245, 158, 11, 0.6); border-left: 6px solid #f59e0b; text-align: left;">
+                <!-- Task #95: stripped leading &#9888;&#65039; (⚠️ warning-sign +
+                     emoji variation selector) from the temporary-seed warning
+                     label. The banner's left border (6px solid #f59e0b) and
+                     tinted background already carry the urgency signal; the
+                     emoji was visually redundant and clashed with the
+                     professional typography direction. No color / weight /
+                     letter-spacing changes — only the emoji text is gone. -->
+                <div style="font-family: var(--skb-mono); font-size: 0.875rem; font-weight: 900; color: #f59e0b; letter-spacing: 0.12em; text-transform: uppercase;">TEMPORARY SEED ACTIVE</div>
+                <div style="font-family: var(--skb-mono); font-size: 0.75rem; color: #f59e0b; margin-top: 0.35rem; letter-spacing: 0.03em; line-height: 1.5;">
+                    A temporary seed is loaded into RAM only. This seed will be erased on <strong>lock or reboot</strong> — your master vault remains safe on disk. Lock the vault to return to the master seed.
+                </div>
+            </div>
+
+            <!-- Weak Master Passphrase warning (PASSPHRASE_STRENGTH_DESIGN.md,
+                 Part 3): shown when the passphrase that unlocked this session
+                 rates Weak (vaults set up before the strength check existed).
+                 Only the rating reaches the app, never the passphrase. -->
+            <div id="dash-weak-passphrase-banner" role="alert" style="display: none; margin: 1.25rem 0 0; padding: 1rem 1.25rem; background: rgba(255, 60, 60, 0.08); border: 2px solid rgba(255, 60, 60, 0.55); border-left: 6px solid var(--skb-danger);">
+                <div style="font-family: var(--skb-mono); font-size: 0.875rem; font-weight: 900; color: var(--skb-danger); letter-spacing: 0.12em; text-transform: uppercase;">Weak Master Passphrase</div>
+                <div style="font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); margin-top: 0.35rem; letter-spacing: 0.03em; line-height: 1.5;">
+                    The passphrase that unlocked this vault is easy to guess (<span id="dash-weak-passphrase-bits">about 0 bits</span>). Anyone who finds this flash drive could copy the vault and try likely passwords until one works. Change it to a long random password from a password manager, or 6 or more random words.
+                </div>
+                <button type="button" class="skb-btn" style="margin-top: 0.65rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="ppSettingsOpen()">Change Master Passphrase</button>
+            </div>
+
+            <!-- Amnesia and Vault Fingerprint now live in the unified
+                 Command Center status bar at the top of the page. -->
+
+            <!-- Transfer Drive mount prompt — a fallback only. The drive
+                 mounts by itself (_transferAutoMount), so this stays hidden
+                 unless that attempt fails; it used to flash on screen for an
+                 instant at every unlock. Once mounted, the status light in
+                 the Command Center is the sole indicator. -->
+            <div id="dash-mount-btn-wrap" style="display: none; margin: 1rem 0 0; padding: 0.75rem 1.25rem; text-align: center;">
+                <button type="button" class="skb-btn skb-btn-primary" onclick="dashMountTransferDrive()" style="padding: 0.65rem 2rem; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em;">
+                    MOUNT TRANSFER DRIVE
+                </button>
+                <div style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); margin-top: 0.4rem; letter-spacing: 0.03em;">
+                    Courier, PSBT Signer, and Backup Archive require the exFAT transfer partition. Once per session.
+                </div>
+            </div>
+
+            <div class="dash-inner">
+
+                <!-- ---- Sidebar Seed Status (visible only in sidebar/tool-active mode) ---- -->
+                <div id="sidebar-seed-status" style="display: none; margin-bottom: 0.75rem; padding: 0.6rem 0.65rem; border: 2px solid var(--skb-danger); background: rgba(239, 68, 68, 0.06); cursor: pointer;" onclick="sidebar_goHome()">
+                    <div id="sidebar-seed-label" style="font-size: 0.75rem; font-weight: 700; color: var(--skb-danger); letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Vault Locked</div>
+                    <div id="sidebar-seed-fp" data-lifehash="36" data-lifehash-place="parent-right" style="font-family: var(--skb-mono); font-size: 1rem; font-weight: 900; letter-spacing: 0.12em; color: var(--skb-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">No seed loaded</div>
+                    <div id="sidebar-seed-home" style="margin-top: 0.4rem; font-family: var(--skb-mono); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--skb-text-muted); text-align: right;">&#8592; Dashboard</div>
+                </div>
+
+                <!-- ---- Unified Command Row ----
+                     Consolidated header that merges the former .dash-identity
+                     (Fingerprint / Wallet Active status) with the .dash-passphrase
+                     input row. Visual layout left-to-right (via CSS order):
+                         [Fingerprint + Wallet status]  [passphrase input]  [action buttons]
+                     DOM source order is unchanged — the buttons still sit
+                     between identity and input in the markup so tab order
+                     and querySelector walks are unaffected. Visual order
+                     is set by `order: 1/2/3` on the three children.
+                     Flexbox wraps to multi-row on narrow viewports.
+                     IDs preserved exactly — no JS wiring touched.
+
+                     NOTE: The legacy classes `.dash-identity` and `.dash-passphrase`
+                     are retained on the new row as a compound class list so that
+                     existing selectors (notably the sidebar-mode hide rule under
+                     body.tool-active) continue to match without any CSS edits. -->
+                <!-- ================================================================
+                     Dashboard redesign (2026-11): the wallet first, its health,
+                     what you can do, saved wallets; then all tools. Shown only on
+                     the full Dashboard (never in a tool's sidebar). Reads the
+                     existing elements below (fingerprint, nickname, word count),
+                     which keep their own wiring. See dashv2_render().
+                     ================================================================ -->
+                <section class="dashv2" id="dashv2" aria-label="Your wallet">
+                    <div class="dashv2-top">
+                        <div class="dashv2-wallet">
+                            <div class="dashv2-lh"><span class="dashv2-lh-src" id="dashv2-lh-src" data-lifehash="104"></span></div>
+                            <div class="dashv2-wallet-body">
+                                <div class="dashv2-eyebrow" id="dashv2-eyebrow">Your wallet</div>
+                                <h2 class="dashv2-name" id="dashv2-name">Wallet</h2>
+                                <p class="dashv2-nick-note" id="dashv2-nick-note" hidden>A nickname to help you recognize this seed. It is not part of your recovery words.</p>
+                                <div class="dashv2-chips">
+                                    <span class="dashv2-chip dashv2-chip--mono" id="dashv2-fp" title="Master fingerprint">--------</span>
+                                    <span class="dashv2-chip" id="dashv2-words"></span>
+                                    <span class="dashv2-chip" id="dashv2-pp">No passphrase</span>
+                                </div>
+                                <div class="dashv2-row">
+                                    <button type="button" class="skb-btn" id="dashv2-pp-btn" aria-expanded="false" onclick="dashv2_togglePassphrase()">Use a passphrase wallet</button>
+                                    <button type="button" class="skb-btn" id="dashv2-switch-btn" hidden aria-expanded="false" aria-controls="dashv2-switcher" onclick="sv_toggleSwitcher()">Seed Vault &#9662;</button>
+                                    <button type="button" class="skb-btn" onclick="vaultLock()" title="Lock the vault and switch seed">Lock or switch seed</button>
+                                </div>
+                                <div id="dashv2-switcher" hidden role="menu" aria-label="Seed Vault"></div>
+                            </div>
+                        </div>
+                        <div class="dashv2-health">
+                            <div class="dashv2-title">Health</div>
+                            <div id="dashv2-health-list"></div>
+                        </div>
+                    </div>
+
+                </section>
+
+                <div class="dash-identity dash-passphrase dash-command-row">
+
+                    <!-- LEFT: Wallet Active / Fingerprint -->
+                    <div class="dash-command-identity">
+                        <div class="dash-fingerprint-badge" id="dash-fingerprint" data-lifehash="44"
+                             role="button"
+                             tabindex="0"
+                             aria-label="Lock vault and switch seed"
+                             title="Lock the vault — opens the seed-switching menu"
+                             onclick="vaultLock()"
+                             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaultLock();}">--------</div>
+                        <div class="dash-identity-info">
+                            <h3 id="dash-identity-label">Master Seed Active</h3>
+                            <p id="dash-word-count">-- words loaded into RAM</p>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT (visual) / MIDDLE (DOM): Passphrase action
+                         buttons. Rendered at the far right via `order: 3`
+                         so the passphrase input sits between identity and
+                         these controls. -->
+                    <div class="dash-pp-btn-cluster dash-command-btns">
+                        <button type="button" class="dash-pp-btn btn-apply" id="dash-pp-apply-btn" title="Apply passphrase to derive a new wallet"
+                                style="display: none;"
+                                onclick="dash_applyPassphrase()">Apply</button>
+                        <button type="button" class="dash-pp-btn" id="dash-pp-vis-btn"
+                                onclick="togglePassphraseVisibility()">Show</button>
+                        <button type="button" class="dash-pp-btn btn-clear" id="dash-pp-clear-btn" title="Clear passphrase from RAM"
+                                style="display: none;"
+                                onclick="dash_clearPassphrase()">&#10005;</button>
+                        <button type="button" class="dash-pp-btn btn-library" id="dash-pp-load-btn" title="Load from Passphrase Library"
+                                onclick="dash_showCipherDropdown()">&#9919; Library</button>
+                    </div>
+
+                    <!-- MIDDLE (visual) / RIGHT (DOM): Passphrase input.
+                         Rendered in the middle of the row via `order: 2`,
+                         flex-growing to fill space between the identity
+                         block and the buttons. The standalone "PASSPHRASE"
+                         caption was removed so the input sits vertically
+                         centered with the Show / Library / Apply / Clear
+                         buttons. The placeholder now carries the hint
+                         copy the label used to. -->
+                    <div class="dash-command-input-wrap">
+                        <input type="password" id="dash-pp-input" class="dash-command-input" placeholder="Optional passphrase - type or load from library to derive a different wallet"
+                               spellcheck="false" autocomplete="off"
+                               oninput="_dash_onPassphraseInput()">
+                    </div>
+                </div>
+
+                <!-- Passphrase confirmation (Dashboard) — shown when Apply is
+                     clicked for a typed passphrase. A typo would silently open a
+                     different, empty wallet, so it must be typed twice. Paste and
+                     drop are blocked so the check can't be skipped. -->
+                <div id="dash-pp-confirm" class="dash-pp-confirm" style="display: none;">
+                    <label for="dash-pp-confirm-input" class="dash-pp-confirm__label">Type the passphrase again to confirm it. A typo would open a different, empty wallet.</label>
+                    <div class="dash-pp-confirm__row">
+                        <input type="password" id="dash-pp-confirm-input" class="dash-command-input" spellcheck="false" autocomplete="off"
+                               onpaste="return cipher_blockPaste(event)" ondrop="return false"
+                               onkeydown="if (event.key === 'Enter') dash_confirmPassphrase(); else if (event.key === 'Escape') dash_cancelPassphraseConfirm();">
+                        <button type="button" class="dash-pp-btn btn-apply" id="dash-pp-confirm-btn" onclick="dash_confirmPassphrase()">Confirm &amp; Apply</button>
+                        <button type="button" class="dash-pp-btn" onclick="dash_cancelPassphraseConfirm()">Cancel</button>
+                    </div>
+                    <div id="dash-pp-confirm-error" class="dash-pp-confirm__error" role="alert" style="display: none;"></div>
+                </div>
+
+                <!-- Cipher Library Dropdown (Dashboard) — full-width, anchored
+                     directly beneath the command row. Kept outside so its width
+                     matches the entire row rather than just the input column. -->
+                <div id="dash-cipher-dropdown" style="display: none; margin-top: 0.5rem; margin-bottom: 1.5rem; padding: 0.5rem; background: var(--skb-bg-tertiary); border: 2px solid var(--skb-primary); max-height: 180px; overflow-y: auto;">
+                    <div id="dash-cipher-list" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text-dim); text-align: center; padding: 0.5rem 0;">Loading...</div>
+                </div>
+
+                <!-- ================================================================
+                     FOUNDATIONAL TOOLS (Always Visible)
+                     The three workflows a retail user reaches for every session:
+                     signing transactions, managing passphrases, and inspecting
+                     their seed + derived keys. Everything else lives in the
+                     Advanced Tools drawer below.
+
+                     Each tile preserves its ORIGINAL onclick handler verbatim —
+                     only visible label text changes in UX refactors.
+
+                     The visible "Foundational Tools" label was removed in a
+                     later UX pass — the trio now reads as the top of the
+                     dashboard with no section heading above it. The code
+                     comment and cols-3 grid structure below are unchanged.
+                     ================================================================ -->
+                <div class="dash-tool-grid cols-3">
+                    <!-- 1. PSBT Signer (formerly "The Scribe") -->
+                    <button type="button" class="dash-tool-card" data-state="state-psbt-signer" onclick="openPsbtSigner()" style="text-align: left; cursor: pointer;">
+                        <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
+                        <span class="dash-tool-label">
+                            <span class="dash-tool-name">PSBT Signer</span>
+                            <span class="dash-tool-subtitle">sign a transaction</span>
+                        </span>
+                        <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </button>
+                    <!-- Show an address (redesign 2026-11) -->
+                    <button type="button" class="dash-tool-card" onclick="rcv_open('state-receive')" style="text-align: left; cursor: pointer;">
+                        <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span>
+                        <span class="dash-tool-label">
+                            <span class="dash-tool-name">Show an Address</span>
+                            <span class="dash-tool-subtitle">Receive: the next address as a QR code</span>
+                        </span>
+                        <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </button>
+                    <!-- Connect a wallet app (redesign 2026-11) -->
+                    <button type="button" class="dash-tool-card" onclick="connect_open('state-connect')" style="text-align: left; cursor: pointer;">
+                        <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg></span>
+                        <span class="dash-tool-label">
+                            <span class="dash-tool-name">Connect a Wallet App</span>
+                            <span class="dash-tool-subtitle">Blue Wallet, Electrum, Nunchuk, Sparrow, Specter</span>
+                        </span>
+                        <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </button>
+                    <!-- 2. Seed Management (formerly "The Armory" / "Seed Phrase Viewer") — promoted to slot 2 -->
+                    <button type="button" class="dash-tool-card" onclick="showState('state-armory')" style="text-align: left; cursor: pointer;">
+                        <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+                        <span class="dash-tool-label">
+                            <span class="dash-tool-name">Seed Management</span>
+                            <span class="dash-tool-subtitle">View seed words, xpubs, addresses</span>
+                        </span>
+                        <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </button>
+                    <!-- 3. Transfer Hub (formerly "The Archive", previously "File Transfer Hub") — promoted UP from the drawer -->
+                    <button type="button" class="dash-tool-card" onclick="showState('state-archive')" style="text-align: left; cursor: pointer;">
+                        <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>
+                        <span class="dash-tool-label">
+                            <span class="dash-tool-name">Transfer Hub</span>
+                            <span class="dash-tool-subtitle">Manage files on the transfer drive</span>
+                        </span>
+                        <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </button>
+                </div>
+
+                <!-- ================================================================
+                     ADVANCED TOOLS DRAWER
+                     Collapsed by default on the full dashboard; auto-expanded in
+                     sidebar/tool-active mode so power users can still navigate
+                     while a tool is open.
+
+                     Toggle state is tracked via the `.is-open` class on
+                     `.dash-advanced` and a matching `aria-expanded` attribute on
+                     the toggle button. Animation is a pure-CSS max-height
+                     transition on `.dash-advanced-content` — no layout thrash.
+                     ================================================================ -->
+                <section class="dashv2 dashv2-lower" aria-label="What would you like to do?">
+                    <div class="dashv2-title">What would you like to do?</div>
+                    <div class="dashv2-actions">
+                        <button type="button" class="dashv2-action" onclick="openPsbtSigner()"><span class="dashv2-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><b>Sign a transaction</b><span>Scan/load a PSBT, check it, sign it</span></button>
+                        <button type="button" class="dashv2-action" onclick="rcv_open('state-receive')"><span class="dashv2-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span><b>Show an address</b><span>The next receive address as a QR code</span></button>
+                        <button type="button" class="dashv2-action" onclick="connect_open('state-connect')"><span class="dashv2-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg></span><b>Connect a wallet app</b><span>Blue Wallet, Electrum, Nunchuk, Sparrow, Specter</span></button>
+                        <button type="button" class="dashv2-action" onclick="showState('state-archive')"><span class="dashv2-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M5 13 7.5 4h9L19 13M6 17h.01M10 17h.01"/></svg></span><b>Transfer files</b><span>Files on the Transfer Drive, the Courier</span></button>
+                        <button type="button" class="dashv2-action" onclick="showState('state-reliquary')"><span class="dashv2-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Back up</b><span>Encrypted backup, send it to your phone, check it</span></button>
+                    </div>
+
+                </section>
+                <div class="dashv2-title dashv2-alltools-title">All tools</div>
+                <div class="dash-advanced" id="dash-advanced">
+                    <button type="button" class="dash-advanced-toggle"
+                            aria-expanded="false"
+                            aria-controls="dash-advanced-content"
+                            onclick="dash_toggleAdvanced(this)">
+                        <span class="dash-advanced-label-col">
+                            <span class="dash-advanced-label">Advanced Tools</span>
+                            <span class="dash-advanced-sublabel">13 specialist tools &mdash; click to expand</span>
+                        </span>
+                        <span class="dash-advanced-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </button>
+                    <div class="dash-advanced-content" id="dash-advanced-content" aria-hidden="true">
+                        <div class="dash-tool-grid cols-3">
+                            <div class="dash-tool-group-label" role="presentation">Keys &amp; Seeds</div>
+                            <!-- Seed Management on the full Dashboard. The top row of tools
+                                 (where it lives in the sidebar) is hidden there, and the
+                                 task tiles have no Seed Management tile, so it is listed
+                                 here too; hidden in the sidebar to avoid a duplicate. -->
+                            <button type="button" class="dash-tool-card dash-tool-card--dash-only" onclick="showState('state-armory')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Seed Management</span>
+                                    <span class="dash-tool-subtitle">View seed words, xpubs, addresses</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 4. Entropy Generator (formerly "Dice/Coin Entropy" / "The Forge") -->
+                            <button type="button" class="dash-tool-card" onclick="eob_init('forge'); showState('state-entropy');" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Entropy Generator</span>
+                                    <span class="dash-tool-subtitle">Generate a seed from physical entropy</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 5. BIP-85 Child Seeds (formerly "Child Seed Derivation" / "The Lineage") -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-bip85')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">BIP-85 Child Seeds</span>
+                                    <span class="dash-tool-subtitle">Child Seed Derivation</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 8. Seed QR Code (formerly "The Glyph") -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-seedqr')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Seed QR Code</span>
+                                    <span class="dash-tool-subtitle">Encode your seed phrase as a QR code</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 2. Passphrase Library (formerly "The Cipher") — demoted DOWN from the Core trio -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-passphrase')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Passphrase Library</span>
+                                    <span class="dash-tool-subtitle">Save and load BIP-39 passphrases</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 3. Output Descriptor (formerly "Multisig Setup" / "The Script"; legacy id state-descriptor / "armory" family) -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-descriptor')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Output Descriptor</span>
+                                    <span class="dash-tool-subtitle">Build and verify an output descriptor</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <div class="dash-tool-group-label" role="presentation">Backup &amp; Recovery</div>
+                            <!-- 6. Seed XOR Splitter (formerly "The Shard") -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-seedxor')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Seed XOR Splitter</span>
+                                    <span class="dash-tool-subtitle">Split your seed into XOR shares</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 7. Shamir Backup (formerly "Recovery Shards" / "The Covenant"; legacy id state-slip39) -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-slip39')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Shamir Backup</span>
+                                    <span class="dash-tool-subtitle">Shamir secret-sharing backup</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 11. Encrypted Backup (formerly "The Reliquary"; legacy id state-reliquary) -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-reliquary')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Encrypted Backup</span>
+                                    <span class="dash-tool-subtitle">Export vault as an encrypted 7z archive</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 12. Wallet Record (formerly "Inheritance Map") -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-designer')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Wallet Record</span>
+                                    <span class="dash-tool-subtitle">Print a wallet record with descriptor</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <div class="dash-tool-group-label" role="presentation">Signing &amp; Transfer</div>
+                            <!-- 9. Message Signer (formerly "The Witness") -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-authenticator')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Message Signer</span>
+                                    <span class="dash-tool-subtitle">Prove ownership of an address</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- Task #128 (UX reorder): Transfer Hub promoted to the
+                                 Core trio; Passphrase Library demoted into the drawer.
+                                 Advanced tools now read top-to-bottom as: Courier,
+                                 Passphrase Library, Descriptor, Entropy, BIP-85, Seed
+                                 XOR, Shamir, Seed QR, Message Signer, Private Notes,
+                                 Encrypted Backup, Inheritance Map. (Earlier Task #94
+                                 grouped advanced tools by workflow with Transfer Hub
+                                 leading; that layout is superseded by this one.)
+                                 This DOM block is the single source of truth for both
+                                 the full-screen dashboard grid (cols-3) AND the
+                                 collapsed tool-active sidebar — the sidebar layout is
+                                 pure CSS (body.tool-active .dash-tool-grid flips to
+                                 flex-direction: column), so reordering here updates
+                                 both views in lockstep. Every attribute, class, onclick
+                                 handler, icon/SVG, and subtitle below is byte-identical
+                                 to the previous ordering — only position changes. -->
+                            <!-- 1. Courier Tool (formerly "Watch-Only Export" / "The Courier") — promoted to slot 1 -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-transfer')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Courier Tool</span>
+                                    <span class="dash-tool-subtitle">optical data transfer via QR code</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <div class="dash-tool-group-label" role="presentation">Private Data</div>
+                            <!-- 10. Private Notes (formerly "Encrypted Notes", before that "The Codex"; legacy id state-securenote) -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-securenote')" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><rect width="8" height="5" x="8" y="12" rx="1"/><path d="M10 12v-2a2 2 0 1 1 4 0v2"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">Private Notes</span>
+                                    <span class="dash-tool-subtitle">Write and store notes in the vault</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                            <!-- 13. 2FA Backup (Tool 16) — scan & back up authenticator (TOTP) secrets -->
+                            <button type="button" class="dash-tool-card" onclick="showState('state-2fa'); if (typeof tfa_init === 'function') tfa_init();" style="text-align: left; cursor: pointer;">
+                                <span class="dash-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                                <span class="dash-tool-label">
+                                    <span class="dash-tool-name">2FA Backup</span>
+                                    <span class="dash-tool-subtitle">Back up authenticator (TOTP) secrets</span>
+                                </span>
+                                <span class="dash-tool-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ---- Settings ---- -->
+                <details class="dash-settings" ontoggle="if (this.open && typeof ccSettingsRefresh === 'function') ccSettingsRefresh(); if (this.open && typeof tzSettingsRefresh === 'function') tzSettingsRefresh(); if (this.open && typeof updSettingsRefresh === 'function') updSettingsRefresh(); if (this.open && typeof ppSettingsRefresh === 'function') ppSettingsRefresh(); if (this.open && typeof skSettingsRefresh === 'function') skSettingsRefresh(); if (this.open && typeof ssSettingsRefresh === 'function') ssSettingsRefresh(); if (this.open && typeof skbright_refresh === 'function') skbright_refresh()">
+                    <summary>Device Options</summary>
+                    <div class="settings-panel">
+                        <!--
+                            #settings-lock-section is intentionally retained as an empty placeholder.
+                            It is hidden in normal boot, but ephemeral (Temporary Mode) boots
+                            inject a hot-swap UI into this container at runtime via
+                            _updateSettingsLockBtn() in the JS layer (see Task #89). Removing
+                            this div would break the temporary-mode "Load New Temporary Seed
+                            Phrase" feature. The redundant Lock Vault button itself has been
+                            removed; vaultLock() is still invoked from the lock-screen path.
+                        -->
+                        <div id="settings-lock-section" style="display: none;"></div>
+                        <!-- // DISPLAY SCALING -->
+                        <div id="settings-uiscale-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Display Scaling</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 1rem; line-height: 1.6;">Resize the entire interface for high-DPI Macs versus standard Linux laptops. Applied instantly; persists across soft reloads.</p>
+                            <div class="skb-scale-group" role="radiogroup" aria-label="UI scale preset">
+                                <button type="button" class="skb-scale-btn" data-scale="0.5"  role="radio" aria-checked="false" onclick="skui_setUiScale(0.5)">
+                                    <span class="skb-scale-pct">50%</span>
+                                    <span class="skb-scale-label">Smallest</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="0.67" role="radio" aria-checked="false" onclick="skui_setUiScale(0.67)">
+                                    <span class="skb-scale-pct">67%</span>
+                                    <span class="skb-scale-label">Tiny</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="0.75" role="radio" aria-checked="false" onclick="skui_setUiScale(0.75)">
+                                    <span class="skb-scale-pct">75%</span>
+                                    <span class="skb-scale-label">Smaller</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="0.8"  role="radio" aria-checked="false" onclick="skui_setUiScale(0.8)">
+                                    <span class="skb-scale-pct">80%</span>
+                                    <span class="skb-scale-label">Compact</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="0.9"  role="radio" aria-checked="false" onclick="skui_setUiScale(0.9)">
+                                    <span class="skb-scale-pct">90%</span>
+                                    <span class="skb-scale-label">Comfort</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="1"    role="radio" aria-checked="true"  onclick="skui_setUiScale(1)">
+                                    <span class="skb-scale-pct">100%</span>
+                                    <span class="skb-scale-label">Standard</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="1.1"  role="radio" aria-checked="false" onclick="skui_setUiScale(1.1)">
+                                    <span class="skb-scale-pct">110%</span>
+                                    <span class="skb-scale-label">Roomy</span>
+                                </button>
+                                <button type="button" class="skb-scale-btn" data-scale="1.25" role="radio" aria-checked="false" onclick="skui_setUiScale(1.25)">
+                                    <span class="skb-scale-pct">125%</span>
+                                    <span class="skb-scale-label">Large</span>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Sound -->
+                        <div id="settings-audio-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Sound</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 1rem; line-height: 1.6;">Sound on hover and click for supported devices</p>
+                            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                                <label for="settings-audio-toggle" style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); user-select: none;">
+                                    <input type="checkbox" id="settings-audio-toggle" checked
+                                           onchange="skui_audio.setEnabled(this.checked)"
+                                           style="width: 1rem; height: 1rem; accent-color: var(--skb-primary); cursor: pointer;">
+                                    <span style="letter-spacing: 0.05em;">SOUND ENABLED</span>
+                                </label>
+                                <!--
+                                  Volume slider track is constrained to ~1/3 of the viewport
+                                  width via the parent container's max-width:33vw rule, so
+                                  the slider never stretches the full row on wide displays.
+                                  flex:1 + min-width:200px keeps it usable on narrow screens.
+                                -->
+                                <div style="flex: 1; min-width: 200px; max-width: 33vw; display: flex; align-items: center; gap: 0.6rem;">
+                                    <span style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); letter-spacing: 0.06em;">VOL</span>
+                                    <input type="range" id="settings-audio-volume" min="0" max="100" step="1" value="50"
+                                           oninput="skui_audio.setVolume(parseFloat(this.value) / 100)"
+                                           style="flex: 1; accent-color: var(--skb-primary); cursor: pointer;">
+                                    <span id="settings-audio-volume-label" style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); min-width: 3rem; text-align: right; letter-spacing: 0.05em;">50%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Screen Brightness (skbright_*) -->
+                        <div id="settings-brightness-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Screen Brightness</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 1rem; line-height: 1.6;">Dims the picture on any screen; 100% is the screen&rsquo;s own brightness. On many laptops the keyboard&rsquo;s brightness keys also work.</p>
+                            <div class="skbright-row" style="flex: 1; min-width: 200px; max-width: 33vw; display: flex; align-items: center; gap: 0.6rem;">
+                                <span style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); letter-spacing: 0.06em;">DIM</span>
+                                <input type="range" id="settings-brightness" class="skbright-range" min="30" max="100" step="5" value="100"
+                                       oninput="skbright_set(this.value)" aria-label="Screen brightness"
+                                       style="flex: 1; accent-color: var(--skb-primary); cursor: pointer;">
+                                <span style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); letter-spacing: 0.06em;">BRIGHT</span>
+                                <span class="skbright-label" style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); min-width: 3rem; text-align: right; letter-spacing: 0.05em;">100%</span>
+                            </div>
+                        </div>
+                        <!-- Idle Timers -->
+                        <div id="settings-idle-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Idle Timers</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 1rem; line-height: 1.6;">
+                                Auto-Lock returns the vault to the password prompt after the chosen number of idle minutes. Display Sleep blanks the screen via the OS power-management bridge. Auto-Off powers SafeKeep down (clearing its memory) after the chosen idle minutes, in the app and at the password prompt, with a 60-second warning first. Set any of them to <strong>0</strong> to turn it off; Auto-Off at 0 means stay on.
+                            </p>
+                            <div style="display: flex; gap: 1.25rem; flex-wrap: wrap;">
+                                <label for="settings-display-sleep-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
+                                    <span style="letter-spacing: 0.05em;">DISPLAY SLEEP</span>
+                                    <input type="number" id="settings-display-sleep-min" min="0" max="240" step="1" value="10"
+                                           oninput="skbIdleTimers.onDisplaySleepInput(this.value)" onblur="skbIdleTimers.showSaved()"
+                                           style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
+                                    <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN</span>
+                                </label>
+                                <label for="settings-auto-lock-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
+                                    <span style="letter-spacing: 0.05em;">AUTO-LOCK</span>
+                                    <input type="number" id="settings-auto-lock-min" min="0" max="240" step="1" value="15"
+                                           oninput="skbIdleTimers.onAutoLockInput(this.value)" onblur="skbIdleTimers.showSaved()"
+                                           style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
+                                    <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN</span>
+                                </label>
+                                <label for="settings-auto-off-min" style="display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">
+                                    <span style="letter-spacing: 0.05em;">AUTO-OFF</span>
+                                    <input type="number" id="settings-auto-off-min" min="0" max="240" step="1" value="30"
+                                           oninput="skbIdleTimers.onAutoOffInput(this.value)" onblur="skbIdleTimers.showSaved()"
+                                           style="width: 5rem; padding: 0.4rem 0.55rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem; text-align: right;">
+                                    <span style="color: var(--skb-text-muted); letter-spacing: 0.05em;">MIN (0 = STAY ON)</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="settings-coldcard-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Coldcard</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Pair a Coldcard so the PSBT Signer can ask it for a co-signature over USB. Every signature is approved on the Coldcard's own screen. SafeKeep only ever uses the Coldcard paired here.
+                            </p>
+                            <div id="settings-coldcard-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem;">Checking…</div>
+                            <div id="settings-coldcard-confirm" style="display: none; margin-bottom: 0.75rem;"></div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-coldcard-pair-btn" onclick="ccSettingsStartPair()">Pair Coldcard</button>
+                                <button type="button" class="skb-btn" id="settings-coldcard-forget-btn" style="display: none;" onclick="ccSettingsForget()">Forget Coldcard</button>
+                            </div>
+                            <!-- Send a passphrase to the Coldcard (ccpp_*): typed here or from the Passphrase Library, sent over USB -->
+                            <div id="ccpp-block" style="margin-top: 1.1rem;">
+                                <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.6rem; line-height: 1.6;">
+                                    Type a BIP-39 passphrase here instead of on the Coldcard&rsquo;s keys. The Coldcard shows it, and switches to that passphrase wallet only when you press OK. With Seed Vault turned on in the Coldcard, it offers to keep the wallet there, so you never type it again. No pairing needed.
+                                </p>
+                                <button type="button" class="skb-btn" id="ccpp-open-btn" onclick="ccpp_open()">Send a Passphrase to the Coldcard</button>
+                                <div id="ccpp-panel" class="ccpp-panel" hidden>
+                                    <div class="ccpp-src" role="radiogroup" aria-label="Where the passphrase comes from">
+                                        <label><input type="radio" name="ccpp-src" value="type" checked onchange="ccpp_setSource('type')"> Type a passphrase</label>
+                                        <label><input type="radio" name="ccpp-src" value="library" onchange="ccpp_setSource('library')"> Choose from the Passphrase Library</label>
+                                    </div>
+                                    <div id="ccpp-type">
+                                        <label class="ccpp-label" for="ccpp-pass">Passphrase</label>
+                                        <div class="ccpp-row">
+                                            <input type="password" id="ccpp-pass" maxlength="99" autocomplete="off" spellcheck="false" oninput="ccpp_check()">
+                                            <button type="button" class="skb-btn" id="ccpp-eye" aria-pressed="false" onclick="ccpp_toggleShow()">Show</button>
+                                        </div>
+                                        <label class="ccpp-label" for="ccpp-pass2">Type it again</label>
+                                        <div class="ccpp-row"><input type="password" id="ccpp-pass2" maxlength="99" autocomplete="off" spellcheck="false" oninput="ccpp_check()"></div>
+                                        <label class="ccpp-check"><input type="checkbox" id="ccpp-save" onchange="ccpp_check()"> Also save it in the Passphrase Library, as</label>
+                                        <div class="ccpp-row" id="ccpp-nick-row" hidden><input type="text" id="ccpp-nick" maxlength="60" autocomplete="off" placeholder="Nickname, e.g. Savings" oninput="ccpp_check()"></div>
+                                    </div>
+                                    <div id="ccpp-library" hidden>
+                                        <label class="ccpp-label" for="ccpp-lib">Saved passphrase</label>
+                                        <div class="ccpp-row"><select id="ccpp-lib" onchange="ccpp_pickLibrary()"></select></div>
+                                    </div>
+                                    <div class="ccpp-count" id="ccpp-count"></div>
+                                    <div class="ccpp-msg" id="ccpp-msg" role="status"></div>
+                                    <p class="ccpp-note">Start from the Coldcard&rsquo;s main wallet: it adds the passphrase to whichever wallet it is using now. Spaces and capital letters count.</p>
+                                    <div class="ccpp-row" style="gap: 0.5rem;">
+                                        <button type="button" class="skb-btn skb-btn--primary" id="ccpp-send" disabled onclick="ccpp_send()">Send to Coldcard</button>
+                                        <button type="button" class="skb-btn" id="ccpp-cancel" onclick="ccpp_close()">Cancel</button>
+                                    </div>
+                                    <div id="ccpp-steps" class="ccpp-steps" hidden>
+                                        <strong>Now, on the Coldcard:</strong>
+                                        <ol>
+                                            <li>Check the length it shows: <b id="ccpp-len"></b> characters. Press <b>2</b> to see the passphrase itself, and compare it.</li>
+                                            <li>Press <b>OK</b> to switch to that wallet (<b>X</b> cancels).</li>
+                                            <li>If it offers Seed Vault, press <b>1</b> to keep this wallet there, or <b>OK</b> to use it until the Coldcard is turned off.</li>
+                                        </ol>
+                                        <div id="ccpp-expect"></div>
+                                    </div>
+                                    <div id="ccpp-result" class="ccpp-result" role="status" hidden></div>
+                                </div>
+                            </div>
+                            <!-- Send a seed to the Coldcard (ccsd_*): loaded there as a temporary seed, to keep in its Seed Vault -->
+                            <div id="ccsd-block" style="margin-top: 1.1rem;">
+                                <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.6rem; line-height: 1.6;">
+                                    Put a seed on the Coldcard without typing its words there: a seed from SafeKeep&rsquo;s Seed Vault, or words you type or scan. The Coldcard loads it as a temporary seed &mdash; never in place of its own seed &mdash; and, with Seed Vault turned on, offers to keep it.
+                                </p>
+                                <button type="button" class="skb-btn" id="ccsd-open-btn" onclick="ccsd_open()">Send a Seed to the Coldcard</button>
+                                <div id="ccsd-panel" class="ccpp-panel" hidden>
+                                    <div class="ccpp-src" role="radiogroup" aria-label="Which seed">
+                                        <label id="ccsd-src-vault-label"><input type="radio" name="ccsd-src" value="vault" onchange="ccsd_setSource('vault')"> From SafeKeep&rsquo;s Seed Vault</label>
+                                        <label><input type="radio" name="ccsd-src" value="words" onchange="ccsd_setSource('words')"> Type or scan the words</label>
+                                    </div>
+                                    <div id="ccsd-vault" hidden>
+                                        <label class="ccpp-label" for="ccsd-pick">Stored seed</label>
+                                        <div class="ccpp-row"><select id="ccsd-pick" onchange="ccsd_check()"></select></div>
+                                    </div>
+                                    <div id="ccsd-words" hidden>
+                                        <div style="display: flex; gap: 0.4rem; margin: 0.25rem 0 0.6rem;">
+                                            <button type="button" id="ccsd-len-12" class="tool-tab-btn active" style="flex: 1;" onclick="ccsd_setLength(12)">12 Words</button>
+                                            <button type="button" id="ccsd-len-24" class="tool-tab-btn" style="flex: 1;" onclick="ccsd_setLength(24)">24 Words</button>
+                                        </div>
+                                        <div id="ccsd-grid"></div>
+                                        <button type="button" class="skb-btn" style="margin-top: 0.5rem;" onclick="ccsd_startScan()">Scan a SeedQR</button>
+                                        <div id="ccsd-scan" hidden style="margin-top: 0.6rem;">
+                                            <div id="ccsd-qr-reader" style="max-width: 400px; border-radius: 8px; overflow: hidden;"></div>
+                                            <button type="button" class="skb-btn" style="margin-top: 0.4rem;" onclick="ccsd_stopScan()">Stop Scanner</button>
+                                        </div>
+                                    </div>
+                                    <div class="ccpp-msg" id="ccsd-msg" role="status"></div>
+                                    <div id="ccsd-fp" class="ccpp-note"></div>
+                                    <div class="ccpp-row" style="gap: 0.5rem;">
+                                        <button type="button" class="skb-btn skb-btn--primary" id="ccsd-send" disabled onclick="ccsd_send()">Send to Coldcard</button>
+                                        <button type="button" class="skb-btn" id="ccsd-cancel" onclick="ccsd_close()">Cancel</button>
+                                    </div>
+                                    <div id="ccsd-steps" class="ccpp-steps" hidden>
+                                        <strong>Now, on the Coldcard:</strong>
+                                        <ol>
+                                            <li>&ldquo;Restore uploaded backup as a temporary seed?&rdquo; Press <b>OK</b>.</li>
+                                            <li>It shows the seed&rsquo;s fingerprint: check it is <b id="ccsd-step-fp"></b>, then press <b>OK</b> (<b>X</b> cancels).</li>
+                                            <li>If it offers Seed Vault, press <b>1</b> to keep the seed there.</li>
+                                            <li id="ccsd-step-name">The Coldcard names it by its fingerprint. To give it a name, while it is still in use: <b>Seed Vault</b> &rarr; <b id="ccsd-step-fp2"></b> &rarr; <b>Rename</b><span id="ccsd-step-name-sug"></span>.</li>
+                                        </ol>
+                                        <p class="ccpp-note" style="margin: 0.35rem 0;">The Coldcard then uses this seed until you switch back in its Seed Vault menu or turn it off and on.</p>
+                                        <button type="button" class="skb-btn" id="ccsd-verify" onclick="ccsd_verify()">Check the Coldcard</button>
+                                    </div>
+                                    <div id="ccsd-result" class="ccpp-result" role="status" hidden></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="settings-ccb-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Import from a COLDCARD backup</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Add the multisig wallets and Secure Notes from a COLDCARD backup to this vault: over USB from the COLDCARD, with the Courier, or from a file on the Transfer Drive. Your seed isn&rsquo;t changed. You can also view the words of the backup&rsquo;s Seed Vault entries.
+                            </p>
+                            <button type="button" class="skb-btn" id="settings-ccb-btn" onclick="ccb_openImport()">Import from a COLDCARD Backup</button>
+                        </div>
+                        <div id="settings-trezor-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Trezor</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Pair a Trezor One so the PSBT Signer can ask it for a signature over USB. To unlock it, you click your PIN with the mouse on a grid of blank buttons, matching the shuffled numbers shown on the Trezor's own screen (like Sparrow). Every signature is approved on the Trezor. SafeKeep only ever uses the Trezor paired here.
+                            </p>
+                            <div id="settings-trezor-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem;">Checking…</div>
+                            <div id="settings-trezor-confirm" style="display: none; margin-bottom: 0.75rem;"></div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-trezor-pair-btn" onclick="tzSettingsStartPair()">Pair Trezor</button>
+                                <button type="button" class="skb-btn" id="settings-trezor-forget-btn" style="display: none;" onclick="tzSettingsForget()">Forget Trezor</button>
+                                <button type="button" class="skb-btn" id="settings-trezor-log-btn" onclick="tzSettingsShowLog()">Show Trezor log</button>
+                            </div>
+                            <pre id="settings-trezor-log" style="display: none; margin: 0.75rem 0 0; max-height: 18rem; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--skb-mono); font-size: 0.75rem; line-height: 1.45; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); color: var(--skb-text-muted);"></pre>
+                            <!-- Trezor settings (tzx_*): passphrase protection, erase, recover from words -->
+                            <div id="tzx-block" style="margin-top: 1.1rem;">
+                                <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.6rem; line-height: 1.6;">
+                                    Trezor settings without Trezor Suite: turn passphrase protection on or off, erase the Trezor, or set it up from your recovery words. The Trezor asks you to confirm each change on its own screen.
+                                </p>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" class="skb-btn" id="tzx-pp-btn" onclick="tzx_passphrase()">Passphrase Protection</button>
+                                    <button type="button" class="skb-btn" id="tzx-wipe-btn" onclick="tzx_openWipe()">Erase This Trezor</button>
+                                    <button type="button" class="skb-btn" id="tzx-recover-btn" onclick="tzx_openRecover()">Recover from Words</button>
+                                </div>
+                                <div id="tzx-panel" class="ccpp-panel" hidden></div>
+                            </div>
+                        </div>
+                        <div id="settings-seed-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Seed storage</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Choose whether this flash drive keeps your master seed. If it doesn&rsquo;t, unlocking opens the vault (your passphrases, saved wallets, notes and settings) but not your wallet: you scan your SeedQR or type your words each time you start, and they stay in memory until you lock or shut down. Someone who has this flash drive and can unlock it (with its Master Passphrase or security key) still can&rsquo;t spend without your SeedQR or words.
+                            </p>
+                            <div id="settings-seed-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem; line-height: 1.6;">Checking…</div>
+                            <div id="settings-seed-stop" style="display: none; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; line-height: 1.6;">
+                                <p style="margin: 0 0 0.6rem;">SafeKeep will delete the seed from this vault. Everything else in the vault stays. If you lose your SeedQR and your written words, no one can bring this wallet back. Backups you make from now on won&rsquo;t contain the seed; older backups that contain it still do.</p>
+                                <p style="margin: 0 0 0.6rem;"><strong>First, check your backup.</strong> Scan your SeedQR or type your words. They must match the seed loaded now.</p>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                                    <button type="button" class="skb-btn" id="settings-seed-scan-btn" onclick="ssSettingsScan()">Scan SeedQR</button>
+                                </div>
+                                <div id="settings-seed-qr-area" style="display: none; margin-bottom: 0.5rem;">
+                                    <div id="settings-seed-qr-reader" style="width: 100%; max-width: 420px; min-height: 260px; overflow: hidden;"></div>
+                                    <button type="button" class="skb-btn" style="margin-top: 0.4rem;" onclick="ssSettingsStopScan()">Stop camera</button>
+                                </div>
+                                <label for="settings-seed-words" style="display: block; margin-bottom: 0.3rem;">Or type your 12 or 24 words, separated by spaces:</label>
+                                <textarea id="settings-seed-words" class="skb-input" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" style="width: 100%; font-family: var(--skb-mono);" oninput="ssSettingsOnWords()"></textarea>
+                                <div id="settings-seed-check" style="margin: 0.5rem 0;" aria-live="polite"></div>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" class="skb-btn" id="settings-seed-check-btn" onclick="ssSettingsCheck()">Check</button>
+                                    <button type="button" class="btn-danger" id="settings-seed-delete-btn" disabled onclick="ssSettingsDelete()">Delete the seed from this vault</button>
+                                    <button type="button" class="skb-btn" onclick="ssSettingsCancel()">Cancel</button>
+                                </div>
+                            </div>
+                            <div id="settings-seed-keep" style="display: none; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; line-height: 1.6;">
+                                <p style="margin: 0 0 0.6rem;">SafeKeep will save the seed loaded now (fingerprint <strong id="settings-seed-keep-fp">--------</strong>) in this vault, and open your wallet each time you unlock.</p>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" class="skb-btn skb-btn--primary" id="settings-seed-keep-go" onclick="ssSettingsKeep()">Keep my seed here</button>
+                                    <button type="button" class="skb-btn" onclick="ssSettingsCancel()">Cancel</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-seed-stop-btn" style="display: none;" onclick="ssSettingsStartStop()">Stop keeping my seed here</button>
+                                <button type="button" class="skb-btn" id="settings-seed-keep-btn" style="display: none;" onclick="ssSettingsStartKeep()">Keep my seed on this flash drive</button>
+                            </div>
+                        </div>
+                        <div id="settings-passphrase-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Master Passphrase</h4>
+                            <p id="settings-pp-intro" style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Change the passphrase that unlocks this vault. SafeKeep locks the vault first, then asks for your current passphrase and a new one, on the same screens as setup: scan it, type it, or let SafeKeep generate one. Your vault&rsquo;s contents are not changed. Afterwards, unlock with the new passphrase.
+                            </p>
+                            <div id="settings-pp-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem; line-height: 1.6;"></div>
+                            <div id="settings-pp-confirm" style="display: none; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; line-height: 1.6;">
+                                SafeKeep will lock now, as the Lock button does: anything you haven&rsquo;t saved is lost. Have your current passphrase ready, and if you use a password manager, your phone too.
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                                    <button type="button" class="skb-btn skb-btn--primary" id="settings-pp-go-btn" onclick="ppSettingsLockAndChange()">Lock and Change</button>
+                                    <button type="button" class="skb-btn" onclick="ppSettingsCancel()">Cancel</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-pp-change-btn" onclick="ppSettingsStartChange()">Change Master Passphrase</button>
+                            </div>
+                            <p id="settings-pp-paper" style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.75rem; margin: 0.75rem 0 0; line-height: 1.6;">
+                                If you keep a paper copy, check it now and then: lock the vault and unlock it with <strong>Type Password</strong> and the words from your paper.
+                            </p>
+                            <div id="settings-pp-keys-note" style="display: none; font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.75rem; line-height: 1.6;"></div>
+                        </div>
+                        <div id="settings-security-key-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Security Keys</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                A security key (a YubiKey or another FIDO2 key) can unlock this vault with its PIN and a touch, instead of your Master Passphrase or as well as it. You can also make the vault open with security keys only. SafeKeep locks the vault first; then you add, rename or remove keys on the same kind of screens as the unlock prompt. Nothing is stored on the key, and your vault&rsquo;s contents are not changed.
+                            </p>
+                            <div id="settings-sk-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem; line-height: 1.6;"></div>
+                            <div id="settings-sk-confirm" style="display: none; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; line-height: 1.6;">
+                                SafeKeep will lock now, as the Lock button does: anything you haven&rsquo;t saved is lost. Have your security key and its PIN ready, and your Master Passphrase if this vault has one.
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                                    <button type="button" class="skb-btn skb-btn--primary" id="settings-sk-go-btn" onclick="skSettingsLockAndManage()">Lock and Manage</button>
+                                    <button type="button" class="skb-btn" onclick="skSettingsCancel()">Cancel</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-sk-manage-btn" onclick="skSettingsStart()">Manage Security Keys</button>
+                            </div>
+                        </div>
+                        <div id="settings-update-section" style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--skb-border);">
+                            <h4 style="color: var(--skb-primary); margin: 0 0 0.5rem; font-family: var(--skb-mono); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;">Update SafeKeep</h4>
+                            <p style="color: var(--skb-text-muted); font-family: var(--skb-mono); font-size: 0.8125rem; margin: 0 0 0.75rem; line-height: 1.6;">
+                                Install a newer SafeKeep without reflashing. On your online computer, download <strong>SafeKeep-Update-….tar</strong> from the official release page and copy it onto the Transfer Drive. SafeKeep installs it only if it carries the maintainer&rsquo;s signature and is newer than this version. Your vault and the Transfer Drive are not touched, and this version stays available as &ldquo;previous version&rdquo; in the startup menu. Make an Encrypted Backup first anyway.
+                            </p>
+                            <div id="settings-update-status" style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.75rem; line-height: 1.6;"></div>
+                            <div id="settings-update-found" style="display: none; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; line-height: 1.7;"></div>
+                            <div id="settings-update-progress" style="display: none; margin-bottom: 0.75rem;">
+                                <div style="height: 6px; background: var(--skb-bg-input); border-radius: 3px; overflow: hidden;"><div id="settings-update-bar" style="height: 100%; width: 0%; background: var(--skb-primary); transition: width 0.4s;"></div></div>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <button type="button" class="skb-btn" id="settings-update-check-btn" onclick="updSettingsCheck()">Check for update</button>
+                                <button type="button" class="skb-btn skb-btn--primary" id="settings-update-install-btn" style="display: none;" onclick="updSettingsInstall()">Install update</button>
+                                <button type="button" class="skb-btn skb-btn--primary" id="settings-update-restart-btn" style="display: none;" onclick="updSettingsRestart()">Restart now</button>
+                                <button type="button" class="skb-btn" id="settings-update-log-btn" onclick="updSettingsShowLog()">Show update log</button>
+                            </div>
+                            <pre id="settings-update-log" style="display: none; margin: 0.75rem 0 0; max-height: 18rem; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--skb-mono); font-size: 0.75rem; line-height: 1.45; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); color: var(--skb-text-muted);"></pre>
+                        </div>
+                        <div class="settings-danger-zone">
+                            <h4>Factory Reset</h4>
+                            <p>Permanently erase everything in this device's encrypted vault: the master seed, notes, passphrases, 2FA backups and settings. SafeKeep deletes them, restarts, destroys the vault's encryption keys and starts setup for a new vault. The Transfer Drive is not touched. This cannot be undone.</p>
+                            <button type="button" class="btn-danger" onclick="showResetModal()">WIPE DEVICE</button>
+                        </div>
+                    </div>
+                </details>
+
+            </div>
+
+            <!-- ---- Dashboard Footer ---- -->
+            <div class="dash-footer-brutalist">
+                <div class="dash-footer-inner">
+                    <div class="dash-footer-brand">
+                        <span>SafeKeepVault</span>
+                        <span class="version" id="dash-version" data-skv-version>dev build</span>
+                    </div>
+                    <button type="button" class="dash-power-btn" onclick="skui_openPowerOptions()" title="Power Options">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                            <path d="M12 3v6"/>
+                            <path d="M18.36 6.64A9 9 0 1 1 5.64 6.64"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+

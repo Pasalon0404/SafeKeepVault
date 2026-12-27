@@ -1,0 +1,288 @@
+    /* ================================================================
+       PHASE 2 BRUTALIST — Shared Tool Component Overrides
+       Applied globally to all tool screens. Layers over
+       design-system.css base styles with zero-radius, 2px borders,
+       monospace chrome, and structural press feedback.
+       ================================================================ */
+
+    /* ---- Tool Hero (every tool header) ---- */
+    .tool-hero {
+      border-bottom: 2px solid var(--skb-border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .tool-hero-title {
+      font-family: var(--skb-sans);
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--skb-text);
+      margin: 0 0 0.4rem;
+    }
+    .tool-hero-title span {
+      color: var(--skb-primary);
+    }
+
+    .tool-hero-subtitle {
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin: 0 0 0.75rem;
+    }
+
+    .tool-hero-desc {
+      font-family: var(--skb-sans);
+      font-size: 0.875rem;
+      color: var(--skb-text-dim, var(--skb-text-muted));
+      margin: 0 auto;
+      line-height: 1.55;
+      max-width: 580px;
+      opacity: 0.75;
+    }
+
+    /* ---- Recovery Badge (Hardware-Rot threat model metadata) ----
+       Subtle pill under a tool's hero description telling the user
+       exactly which external tools can decrypt the artifact this
+       tool produces. Styled as secondary metadata — never competes
+       with primary actions. -------------------------------------- */
+    .tool-hero-recovery-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0.75rem 0 0;
+      padding: 0.35rem 0.75rem 0.35rem 0.65rem;
+      border: 1px solid var(--skb-border);
+      border-radius: var(--skb-radius-sm, 4px);
+      background: var(--skb-bg-secondary, transparent);
+      font-family: var(--skb-mono);
+      font-size: 0.6875rem;
+      line-height: 1.4;
+      color: var(--skb-text-muted);
+      opacity: 0.85;
+    }
+    .tool-hero-recovery-badge::before {
+      content: '\2317';
+      font-size: 0.875rem;
+      color: var(--skb-text-muted);
+      opacity: 0.7;
+    }
+    .tool-hero-recovery-badge strong {
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--skb-text);
+      opacity: 0.8;
+      margin-right: 0.1rem;
+    }
+    .tool-hero-recovery-badge span {
+      color: var(--skb-text-dim, var(--skb-text-muted));
+    }
+
+    /* ---- Tool Tabs (Shard split/merge, SeedQR, Transfer) ---- */
+    .tool-tabs {
+      border-bottom: 2px solid var(--skb-border);
+      gap: 0;
+    }
+
+    .tool-tab-btn {
+      /* Square: with the app's rounded buttons the active underline showed
+         only its two curved ends ("carets") wherever it was clipped. */
+      border-radius: 0;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.1s, border-color 0.1s;
+    }
+    .tool-tab-btn.active {
+      color: var(--skb-primary);
+      border-bottom-color: var(--skb-primary);
+    }
+    .tool-tab-btn:hover:not(.active) {
+      color: var(--skb-text);
+    }
+
+    /* ---- Transfer Hub: transmit controls (same design as the online Courier) ---- */
+    .xfr-mode-select {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .xfr-mode-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.8rem 0.95rem;
+      text-align: left;
+      font: inherit;
+      color: var(--skb-text);
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      border-radius: var(--skb-radius-sm);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .xfr-mode-option:hover { border-color: var(--skb-text-dim); }
+    .xfr-mode-option.active {
+      border-color: var(--skb-primary);
+      background: color-mix(in srgb, var(--skb-primary) 9%, var(--skb-bg-input));
+    }
+    .xfr-mode-option:focus-visible { outline: 2px solid var(--skb-primary); outline-offset: 2px; }
+    .xfr-mode-icon { width: 20px; height: 20px; flex-shrink: 0; color: var(--skb-text-dim); transition: color 0.15s; }
+    .xfr-mode-option.active .xfr-mode-icon { color: var(--skb-primary); }
+    .xfr-mode-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+    .xfr-mode-title { font-size: 0.92rem; font-weight: 600; }
+    .xfr-mode-sub { font-size: 0.78rem; color: var(--skb-text-muted); }
+
+    .xfr-file-drop {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 1rem 1.1rem;
+      background: var(--skb-bg-input);
+      border: 2px dashed var(--skb-border);
+      border-radius: var(--skb-radius-sm);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .xfr-file-drop:hover,
+    .xfr-file-drop.is-dragover {
+      border-color: var(--skb-primary);
+      background: color-mix(in srgb, var(--skb-primary) 6%, var(--skb-bg-input));
+    }
+    .xfr-file-drop:focus-within { outline: 2px solid var(--skb-primary); outline-offset: 2px; }
+    .xfr-file-drop.has-file { border-style: solid; }
+    .xfr-file-drop input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .xfr-file-drop-icon {
+      width: 40px;
+      height: 40px;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      padding: 10px;
+      border-radius: 50%;
+      color: var(--skb-primary);
+      background: color-mix(in srgb, var(--skb-primary) 14%, transparent);
+    }
+    .xfr-file-drop-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+    .xfr-file-drop-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--skb-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .xfr-file-drop-sub { font-size: 0.78rem; color: var(--skb-text-muted); }
+
+    .xfr-settings-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .xfr-slider-field {
+      padding: 0.85rem 1rem 0.75rem;
+      background: var(--skb-bg-input);
+      border: 1px solid var(--skb-border);
+      border-radius: var(--skb-radius-sm);
+    }
+    .xfr-slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.7rem;
+    }
+    .xfr-slider-head label {
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--skb-text-muted);
+    }
+    .xfr-slider-value {
+      font-family: var(--skb-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--skb-primary);
+      background: color-mix(in srgb, var(--skb-primary) 14%, transparent);
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    /* Range slider: orange fill up to the thumb (--fill is set by script) */
+    .xfr-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      max-width: none;
+      height: 22px;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      --fill: 50%;
+    }
+    .xfr-slider:focus { outline: none; }
+    .xfr-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--skb-primary) 0, var(--skb-primary) var(--fill), var(--skb-border) var(--fill));
+    }
+    .xfr-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      margin-top: -6px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--skb-primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .xfr-slider:hover::-webkit-slider-thumb { transform: scale(1.1); }
+    .xfr-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--skb-primary) 35%, transparent); }
+    .xfr-slider::-moz-range-track { height: 6px; border-radius: 999px; background: var(--skb-border); }
+    .xfr-slider::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--skb-primary); }
+    .xfr-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--skb-primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    .xfr-slider-scale {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.45rem;
+      font-size: 0.72rem;
+      color: var(--skb-text-dim);
+    }
+    @media (max-width: 600px) {
+      .xfr-settings-row { grid-template-columns: 1fr; }
+    }
+

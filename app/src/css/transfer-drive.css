@@ -1,0 +1,114 @@
+    /* ---- The Archive (Transfer Drive Manager) ---- */
+    .archive-status-bar {
+      border: 2px solid var(--skb-border);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .archive-mount-btn {
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      border: 2px solid var(--skb-primary);
+      padding: 0.75rem 1.5rem;
+    }
+    .archive-mount-btn:active { transform: translateY(1px); }
+    .archive-refresh-btn {
+      font-family: var(--skb-mono);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: 2px solid var(--skb-border);
+      background: transparent;
+      color: var(--skb-text-muted);
+    }
+    .archive-refresh-btn:hover {
+      border-color: var(--skb-primary);
+      color: var(--skb-primary);
+    }
+    .archive-refresh-btn:active { transform: translateY(1px); }
+
+    .archive-table-wrap {
+      border: 2px solid var(--skb-border);
+      overflow-x: auto;
+    }
+    .archive-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+    }
+    .archive-table thead th {
+      font-family: var(--skb-mono);
+      font-size: 0.6875rem;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--skb-text-muted);
+      text-align: left;
+      padding: 0.75rem 1rem;
+      border-bottom: 2px solid var(--skb-border);
+      white-space: nowrap;
+    }
+    .archive-table tbody td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--skb-border);
+      color: var(--skb-text);
+      vertical-align: middle;
+    }
+    .archive-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .archive-table tbody tr:hover {
+      background: rgba(255,255,255,0.02);
+    }
+    .archive-td-name {
+      font-weight: 700;
+      word-break: break-all;
+      max-width: 320px;
+    }
+    .archive-td-size,
+    .archive-td-modified {
+      color: var(--skb-text-muted);
+      white-space: nowrap;
+      font-size: 0.75rem;
+    }
+    .archive-td-actions {
+      white-space: nowrap;
+    }
+    .archive-td-actions button {
+      font-family: var(--skb-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: 2px solid var(--skb-border);
+      background: transparent;
+      color: var(--skb-text-muted);
+      padding: 0.3rem 0.6rem;
+      margin-right: 0.35rem;
+      cursor: pointer;
+    }
+    .archive-td-actions button:hover {
+      border-color: var(--skb-primary);
+      color: var(--skb-primary);
+    }
+    .archive-td-actions button.archive-btn-delete:hover {
+      border-color: var(--skb-danger);
+      color: var(--skb-danger);
+    }
+    .archive-td-actions button:active { transform: translateY(1px); }
+
+    /* Rename inline input */
+    .archive-rename-input {
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      border: 2px solid var(--skb-primary);
+      background: var(--skb-bg);
+      color: var(--skb-text);
+      padding: 0.25rem 0.5rem;
+      width: 100%;
+      max-width: 280px;
+    }
+

@@ -1,0 +1,73 @@
+    /* ================================================================
+       ONBOARDING FORGE — FULL-SCREEN SETUP WIZARD MODE
+       When body.onboarding-forge is set, the Forge (state-entropy)
+       acts as a full-screen wizard:
+         - Dashboard sidebar completely hidden
+         - Command Center status bar hidden
+         - Forge expands to fill full viewport width
+         - No navigation-away affordances visible
+       Set by eob_init('onboarding'), cleared by eob_cancel() and the
+       successful restoreMasterSeed → transitionToBackup path.
+       ================================================================ */
+    body.onboarding-forge #state-dashboard,
+    body.onboarding-forge #state-dashboard.state-visible,
+    body.onboarding-forge .dash-status-bar,
+    body.onboarding-forge .dash-sidebar {
+      display: none !important;
+    }
+
+    /* Force the Forge workspace to occupy the entire grid / viewport */
+    body.onboarding-forge .boot-content {
+      display: block !important;
+      grid-template-columns: none !important;
+    }
+    body.onboarding-forge [id^="state-"].state-visible:not(#state-dashboard) {
+      grid-column: 1 / -1 !important;
+      grid-row: auto !important;
+      max-width: 1100px !important;
+      width: 100% !important;
+      margin: 0 auto !important;
+      padding: 0 clamp(1.5rem, 3vw, 3rem) !important;
+      align-self: auto !important;
+    }
+
+    /* Hide any back-to-dashboard chrome inside the tool while onboarding —
+       the Back button text is retargeted to "Back to Welcome" by eob_init */
+    body.onboarding-forge .dash-sidebar-header,
+    body.onboarding-forge #amnesia-ghost-badge {
+      display: none !important;
+    }
+    /* The wizard's own way back (the sidebar is hidden there). */
+    .eob-back-btn { display: none; margin: 0 0 1rem; }
+    body.onboarding-forge .eob-back-btn { display: inline-flex; }
+
+
+    /* ---- Nuclear Brutalist Override ---- */
+    /* Zero ALL border-radius in the SPA except the hash-dot indicator
+       (which is a circle status light in the entropy tool).
+       Covers inline styles via !important and catches every card,
+       panel, dropdown, banner, QR canvas, badge, and input. */
+    /* Redesign (2026-11): one corner radius everywhere (was 0, square).
+       QR codes and canvases stay square. Set --skb-ui-radius to 0 to go
+       back to square corners. */
+    /* Tabs (.tool-tabs / .tool-tab-btn) stay square: rounded, their
+       active underline showed only its two curved ends. */
+    .boot-screen *:not(.eob-hash-dot):not(.dot):not(input[type="checkbox"]):not(input[type="radio"]):not(.amnesia-switch-track):not(.amnesia-switch-thumb):not(canvas):not(.tool-tab-btn):not(.tool-tabs) {
+      border-radius: var(--skb-ui-radius, 8px) !important;
+    }
+
+    /* Also catch elements OUTSIDE .boot-screen (status bar, modals) */
+    .dash-status-bar *,
+    .reset-modal-overlay *,
+    .reset-modal {
+      border-radius: var(--skb-ui-radius, 8px) !important;
+    }
+
+    /* Ensure border widths are 2px on common inline-styled elements */
+    [id^="state-"] .skb-card,
+    [id^="state-"] div[style*="border: 1px solid"],
+    [id^="state-"] div[style*="border:1px solid"] {
+      border-width: 2px;
+    }
+
+

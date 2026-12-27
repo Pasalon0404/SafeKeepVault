@@ -1,0 +1,360 @@
+        <!-- ============================================
+             STATE: THE ARMORY (Key Management & Print)
+             ============================================ -->
+        <div id="state-armory">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Seed<span>Management</span></h2>
+                <p class="tool-hero-subtitle">Key Management &amp; Derivation</p>
+                <p class="tool-hero-desc">Derive extended public keys, define derivation paths, and export key material for watch-only wallet setup. Third party wallet manufacturers support various key formats.</p>
+                <p class="tool-hero-desc">Setting up a new wallet in Sparrow, Bitcoin Core or another descriptor wallet? <a href="#" onclick="showState('state-descriptor'); return false;" style="color: var(--skb-primary);">Output Descriptor</a> gives the full wallet description, with address checks.</p>
+                <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>Any BIP-39 wallet (Trezor, Coldcard, Sparrow)</span></p>
+            </div>
+
+            <!-- Locked warning (shown if no seed) -->
+            <div class="arm-locked" id="arm-locked" style="display: none;">
+                <p style="margin: 0 0 0.5rem;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></p>
+                <p><strong>No Master Seed Active</strong></p>
+                <p>Return to the Dashboard and generate or restore a seed first.</p>
+            </div>
+
+            <!-- Main content (shown if seed is loaded) -->
+            <div id="arm-content" style="display: none;">
+
+                <!-- Seed Display -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <span style="font-size: 0.85rem; font-weight: 600; color: var(--skb-text);" id="arm-seed-title">Master Seed</span>
+                        <span class="arm-fingerprint" id="arm-fingerprint">--------</span>
+                    </div>
+                    <!-- Seed Accordion (replaces .privacy-mask blur).
+                         Wrapper id is `arm-seed-accordion`; the inner
+                         grid keeps `id="arm-seed-grid"` so the existing
+                         arm_deriveWallet / arm_clearSeed render code
+                         that targets the grid by id continues to work
+                         unchanged. arm_deriveWallet calls
+                         seedAccordionRefreshSummary('arm-seed-accordion',
+                         baseFP) right after rendering so the collapsed
+                         summary row (last word + fingerprint) updates
+                         in lockstep with the grid. -->
+                    <div class="skb-seed-accordion" id="arm-seed-accordion" data-collapsed="1">
+                        <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                onclick="seedAccordionToggle('arm-seed-accordion')">
+                            <span class="skb-seed-accordion__summary">
+                                <span class="skb-seed-accordion__label">Last word</span>
+                                <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                <span class="skb-seed-accordion__sep">·</span>
+                                <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                            </span>
+                            <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                        </button>
+                        <div class="skb-seed-accordion__panel">
+                            <div class="skb-seed-accordion__panel-inner">
+                                <div class="bip85-out-grid" id="arm-seed-grid">
+                                    <!-- Filled by JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Manual seed input (hidden by default, shown on Clear) -->
+                    <div id="arm-seed-input-area" style="display: none;">
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                            <button type="button" class="skb-btn" id="arm-input-12" style="flex: 1; background: var(--skb-primary); color: black; font-weight: 600;" onclick="arm_setInputLength(12)">12 Words</button>
+                            <button type="button" class="skb-btn" id="arm-input-24" style="flex: 1; background: var(--skb-bg-input);" onclick="arm_setInputLength(24)">24 Words</button>
+                        </div>
+                        <div class="rst-grid" id="arm-input-grid"></div>
+                        <button type="button" class="skb-btn skb-btn--primary" onclick="arm_loadManualSeed()"
+                                style="width: 100%; margin-top: 0.75rem; font-size: 0.82rem;">Load Seed &amp; Derive</button>
+                    </div>
+                    <div class="arm-print-checksum" id="arm-print-checksum">
+                        <div style="font-size: 0.8rem; color: #666; margin-bottom: 0.35rem;">Final Seed Word (Checksum)</div>
+                        <span class="arm-checksum-box" id="arm-checksum-word">---</span>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;" class="arm-no-print">
+                        <button type="button" class="skb-btn" onclick="arm_clearSeed()"
+                                style="flex: 1; font-size: 0.78rem; border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted);">CLEAR</button>
+                        <button type="button" class="skb-btn" onclick="arm_restoreSeed()"
+                                style="flex: 1; font-size: 0.78rem; border: 1px dashed var(--skb-primary); background: transparent; color: var(--skb-primary);">RESTORE</button>
+                    </div>
+                </div>
+
+                <!-- Passphrase -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.85rem; color: var(--skb-text-muted);">
+                            Optional Passphrase (BIP-39 25th Word)
+                        </label>
+                        <div style="display: flex; gap: 0.35rem;">
+                            <button type="button" class="skb-btn" id="arm-pp-vis-btn" onclick="skui_toggleVis('arm-passphrase', 'arm-pp-vis-btn')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                            <button type="button" class="skb-btn" onclick="lib_openDropdown('arm-passphrase', 'arm-lib-dropdown')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                &#9919; Library
+                            </button>
+                        </div>
+                    </div>
+                    <div id="arm-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
+                    <div style="display: flex; width: 100%; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
+                        <!-- max-width: none overrides the global tool-input 600px readability cap
+                             so flex:1 can fill the row and push CLEAR flush to the right edge,
+                             aligning it under the Library button above. -->
+                        <input type="password" id="arm-passphrase"
+                               spellcheck="false" autocomplete="off"
+                               style="flex: 1 1 auto; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text);"
+                               oninput="arm_onPassphraseInput()">
+                        <button type="button" class="skb-btn arm-no-print" onclick="arm_clearPassphrase()"
+                                style="flex: 0 0 auto; padding: 0.4rem 0.75rem; font-size: 0.72rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); white-space: nowrap;">CLEAR</button>
+                    </div>
+                    <!-- Typed passphrases must be typed twice: a typo here shows, and
+                         exports, a different and empty wallet. -->
+                    <div id="arm-passphrase-confirm-row" class="desc-pp-confirm arm-no-print" style="display: none; margin-bottom: 0.5rem;">
+                        <input type="password" id="arm-passphrase-confirm" class="desc-pp-confirm__input" style="max-width: none;" placeholder="Type the passphrase again to confirm it" autocomplete="off" spellcheck="false"
+                               onpaste="return cipher_blockPaste(event)" ondrop="return false" oninput="arm_onPassphraseInput()">
+                        <div id="arm-passphrase-confirm-note" class="desc-pp-confirm__note"></div>
+                    </div>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted);">
+                        A passphrase creates a completely separate wallet. Leave blank for the default wallet.
+                    </div>
+                    <!-- Dual Fingerprint Display.
+                         Two stacked rows, each its own surrounding box, themed
+                         with the project's canonical tokens so the colors stay
+                         in sync with the dashboard and tool-sidebar treatments:
+                           • Master Seed row     → teal   (--skb-secondary*)
+                           • Passphrase Wallet   → purple (--skb-passphrase-active*)
+                         Fingerprint hex on both rows is always #fff (high
+                         contrast, matches the master-seed sidebar legibility
+                         rule applied in _globalSeedStatusUpdate). The
+                         "Master Seed" label replaces the older "Base Seed"
+                         wording so the nomenclature matches the dashboard
+                         identity label ("Master Seed Active"). -->
+                    <div id="arm-pp-fingerprint" style="display: none; margin-top: 0.5rem; font-size: 0.78rem;">
+                        <!-- Master Seed (teal) -->
+                        <div style="display: flex; justify-content: space-between; align-items: center;
+                                    padding: 0.5rem 0.75rem;
+                                    background: var(--skb-secondary-muted, rgba(3, 218, 198, 0.12));
+                                    border: 1px solid var(--skb-secondary);
+                                    border-radius: var(--skb-radius-sm);">
+                            <span style="color: var(--skb-secondary); font-weight: 600;">Master Seed</span>
+                            <span style="font-family: var(--skb-mono); color: #fff; font-weight: 600;" id="arm-base-fp">--------</span>
+                        </div>
+                        <!-- Passphrase Wallet (purple) -->
+                        <div style="display: flex; justify-content: space-between; align-items: center;
+                                    margin-top: 0.3rem;
+                                    padding: 0.5rem 0.75rem;
+                                    background: var(--skb-passphrase-active-muted, rgba(187, 134, 252, 0.12));
+                                    border: 1px solid var(--skb-passphrase-active);
+                                    border-radius: var(--skb-radius-sm);">
+                            <span style="color: var(--skb-passphrase-active); font-weight: 600;">Passphrase Wallet</span>
+                            <span style="font-family: var(--skb-mono); color: #fff; font-weight: 600;" id="arm-pp-fp">--------</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Script / Derivation Config -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div class="arm-config-row">
+                        <div>
+                            <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Address Type</label>
+                            <select id="arm-derivation" onchange="arm_onConfigChange()">
+                                <option value="84" selected>Native SegWit (BIP-84) — bc1q...</option>
+                                <option value="86">Taproot (BIP-86) — bc1p...</option>
+                                <option value="49">Nested SegWit (BIP-49) — 3...</option>
+                                <option value="44">Legacy (BIP-44) — 1...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Wallet Type</label>
+                            <select id="arm-wallet-type" onchange="arm_onConfigChange()">
+                                <option value="single" selected>Single-Sig</option>
+                                <option value="multi">Multi-Sig (BIP-48)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Key Format</label>
+                            <select id="arm-key-format" onchange="arm_onConfigChange()">
+                                <option value="slip132" selected>SLIP-132 (zpub / ypub / xpub)</option>
+                                <option value="bip380">BIP-32 Standard (xpub only)</option>
+                                <option value="descriptor_text">Output Descriptor (BIP-380)</option>
+                                <option value="key_origin">Key with origin ([fingerprint/path]xpub)</option>
+                                <option value="bcur">BC-UR Account (ur:crypto-account)</option>
+                                <option value="coldcard_json">Hardware Wallet JSON</option>
+                                <option value="nunchuk_json">Hardware Wallet JSON (Minimal)</option>
+                                <option value="electrum_json">BIP-32 Watch-Only JSON</option>
+                                <option value="electrum_coldcard_json">Electrum Compatible JSON</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Derivation Path & xpub -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Derivation Path</label>
+                        <div class="arm-path-display" id="arm-path">m/84'/0'/0'</div>
+                    </div>
+
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Extended Public Key</label>
+                        <div class="arm-xpub-val" id="arm-xpub">Calculating...</div>
+                        <!-- Unified action row.
+                             Three buttons are universally visible regardless of
+                             Key Format selection. Their behavior is context-
+                             aware (read from #arm-xpub at click time):
+                               • Copy        — copies the live <pre> contents
+                                                (xpub, descriptor string, or
+                                                JSON blob — whatever the user
+                                                sees).
+                               • Show QR     — encodes the live <pre> contents
+                                                into a QR. Falls back to a
+                                                friendly error if the payload
+                                                exceeds QR v40-H capacity (large
+                                                Coldcard JSON exports).
+                               • Download    — dispatches to the correct
+                                                downloader based on the active
+                                                Key Format. JSON formats save
+                                                their dedicated schema; text
+                                                formats (slip132, bip380,
+                                                descriptor) save the canonical
+                                                Coldcard Generic JSON as a
+                                                one-click fallback.
+                             All file writes route to the Transfer Drive — see
+                             _armSaveExportToTransfer() for the layered routing
+                             policy. -->
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="skb-btn arm-no-print" style="flex: 1; font-size: 0.8rem;" onclick="arm_copyXpub()">Copy</button>
+                            <button type="button" class="skb-btn arm-no-print" id="arm-xpub-qr-btn" style="flex: 1; font-size: 0.8rem;" onclick="arm_toggleXpubQR()">Show QR</button>
+                            <button type="button" class="skb-btn arm-no-print" id="arm-download-export-btn" style="flex: 1; font-size: 0.8rem;" onclick="arm_downloadActiveExport()">Download JSON</button>
+                        </div>
+                        <div class="arm-courier-offer arm-no-print" id="arm-courier-offer" hidden aria-live="polite"></div>
+                        <div class="cn-guide" id="arm-connect-guide" hidden>
+                            <div class="cn-guide-head"><b id="arm-connect-title"></b><button type="button" class="skb-btn" onclick="connect_closeGuide()">Close</button></div>
+                            <ol class="cn-steps" id="arm-connect-steps"></ol>
+                            <p class="cn-guide-expect" id="arm-connect-expect"></p>
+                        </div>
+                        <div id="arm-xpub-qr" style="display: none; text-align: center; margin-top: 0.75rem;">
+                            <div class="arm-xpub-qr-resizer" id="arm-xpub-qr-resizer"
+                                 title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
+                                <canvas id="arm-xpub-qr-canvas"></canvas>
+                            </div>
+                            <p class="arm-no-print" style="text-align: center; font-size: 0.78rem; color: var(--skb-text-dim); margin: 0.35rem 0 0;">
+                                Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">First 5 Receive Addresses</label>
+                        <table class="arm-addr-table">
+                            <thead><tr><th style="width: 40px;">Idx</th><th>Receiving Address</th></tr></thead>
+                            <tbody id="arm-addr-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Print-only elements (hidden on screen) -->
+                <div class="arm-print-only" id="arm-print-header" style="display: none;">
+                    <h2>SafeKeep Cold Storage Backup</h2>
+                </div>
+                <!-- arm-print-passphrase removed: passphrase prints via the input card -->
+                <!-- arm-print-xpub-qr removed: print respects the interactive
+                     #arm-xpub-qr visibility state instead of a static duplicate -->
+
+                <!-- Print Button -->
+                <button type="button" class="skb-btn arm-no-print" style="width: 100%; padding: 0.85rem; font-size: 1rem; font-weight: 700; background: var(--skb-primary); color: #000; border: none; border-radius: var(--skb-radius-sm); cursor: pointer;"
+                        onclick="arm_print()">
+                    Print PDF
+                </button>
+            </div>
+
+            <!-- Seed Vault: other seeds kept in this vault beside the master seed (sv_*) -->
+            <div class="skb-card arm-no-print" id="sv-card" style="margin-top: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                    <h3 style="margin: 0; font-size: 1rem;">Seed Vault</h3>
+                    <span class="sv-row-meta" id="sv-count"></span>
+                </div>
+                <p style="margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--skb-text-muted); line-height: 1.55;">Other seeds kept in this vault, beside your master seed: a family member&rsquo;s wallet, a second multisig key, an old wallet. Switch to one from the Dashboard with <strong>Seed Vault</strong>; signing, addresses and every tool then use it. They&rsquo;re as safe as this vault, and Encrypted Backup&rsquo;s seed option includes them. Keep a written backup of each.</p>
+                <p class="sv-status" id="sv-off" hidden></p>
+                <div class="sv-list" id="sv-list"></div>
+                <div id="sv-main-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" class="skb-btn" id="sv-add-btn" onclick="sv_openAdd(false)">Add a Seed</button>
+                    <button type="button" class="skb-btn" id="sv-keep-temp-btn" hidden onclick="sv_openAdd(true)">Keep the Temporary Seed Here</button>
+                </div>
+                <div id="sv-add" hidden style="margin-top: 0.85rem; border-top: 1px solid var(--skb-border); padding-top: 0.85rem;">
+                    <label for="sv-add-name" style="display: block; font-size: 0.85rem; margin-bottom: 0.35rem;">Name</label>
+                    <div style="display: flex;"><input type="text" id="sv-add-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. Mom&rsquo;s wallet"></div>
+                    <div id="sv-add-words-wrap">
+                        <div style="display: flex; gap: 0; margin: 0.75rem 0; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); overflow: hidden;">
+                            <button type="button" id="sv-len-12" class="tool-tab-btn active" style="flex: 1;" onclick="sv_setLength(12)">12 Words</button>
+                            <button type="button" id="sv-len-24" class="tool-tab-btn" style="flex: 1;" onclick="sv_setLength(24)">24 Words</button>
+                        </div>
+                        <div id="sv-add-grid"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-bottom: 0.5rem; font-size: 0.8125rem;" onclick="sv_startScan()">Scan a SeedQR</button>
+                        <div id="sv-scan" hidden style="margin-bottom: 0.75rem;">
+                            <div id="sv-qr-reader" style="max-width: 400px; margin: 0 auto 0.5rem; border-radius: 8px; overflow: hidden;"></div>
+                            <button type="button" class="skb-btn" style="width: 100%;" onclick="sv_stopScan()">Cancel Scan</button>
+                        </div>
+                    </div>
+                    <p class="sv-row-meta" id="sv-add-temp-note" hidden>The temporary seed loaded now (<span id="sv-add-temp-fp"></span>) will be kept in the Seed Vault under this name.</p>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.6rem;">
+                        <button type="button" class="skb-btn skb-btn--primary" id="sv-add-save" onclick="sv_saveAdd()">Keep in Seed Vault</button>
+                        <button type="button" class="skb-btn" onclick="sv_closeAdd()">Cancel</button>
+                    </div>
+                </div>
+                <p class="sv-status" id="sv-status"></p>
+            </div>
+
+            <!-- ===== Cold-storage print document =====================================
+                 Hidden on screen; revealed only under @media print (body.printing-armory).
+                 Populated by arm_print() → _armBuildPrintDoc() from the LIVE tool state,
+                 so the on-screen UI, Copy, Show-QR, and export handlers are never touched.
+                 Sibling of #arm-content (which is hidden during print). -->
+            <div id="arm-print-doc" class="arm-print-only" aria-hidden="true">
+                <div class="arm-pd-head">
+                    <h2>SafeKeep Cold Storage Backup</h2>
+                    <div class="arm-pd-fp-line">Master Key Fingerprint: <strong id="arm-pd-fp">--------</strong></div>
+                </div>
+
+                <!-- Final Seed Word (Checksum) — verifies the handwritten backup;
+                     the full seed is NEVER printed. -->
+                <div class="arm-pd-box">
+                    <div class="arm-pd-box-label">Final Seed Word (Checksum)</div>
+                    <div class="arm-pd-seed" id="arm-pd-seed"></div>
+                    <div class="arm-pd-note">This is only the last word of your recovery phrase, used to verify the seed you wrote down by hand. The full seed is never printed.</div>
+                </div>
+
+                <!-- Passphrase -->
+                <div class="arm-pd-box">
+                    <div class="arm-pd-box-label">BIP-39 Passphrase (25th word)</div>
+                    <div class="arm-pd-pp-state" id="arm-pd-pp-state"></div>
+                    <div class="arm-pd-pp-val" id="arm-pd-pp-val" style="display: none;"></div>
+                </div>
+
+                <!-- Extended Public Key -->
+                <div class="arm-pd-box">
+                    <div class="arm-pd-box-label">Extended Public Key (watch-only)</div>
+                    <div class="arm-pd-path-line">Derivation path: <span id="arm-pd-path"></span></div>
+                    <div class="arm-pd-xpub" id="arm-pd-xpub"></div>
+                </div>
+
+                <!-- QR framing -->
+                <div class="arm-pd-qr-frame" id="arm-pd-qr-frame">
+                    <canvas id="arm-pd-qr-canvas"></canvas>
+                    <div class="arm-pd-qr-caption">Extended Public Key (zpub)</div>
+                </div>
+
+                <!-- Receive addresses -->
+                <div class="arm-pd-box">
+                    <div class="arm-pd-box-label">First Receive Addresses</div>
+                    <div class="arm-pd-addrs" id="arm-pd-addrs"></div>
+                </div>
+
+                <!-- Footer -->
+                <div class="arm-pd-footer">
+                    <span>SafeKeep Cold Storage Backup</span>
+                    <span id="arm-pd-date"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- state-entropy-onboarding removed: unified into state-entropy with eob_context routing -->
+

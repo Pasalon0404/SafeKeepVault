@@ -1,0 +1,197 @@
+        <div id="state-transfer">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Courier<span>Tool</span></h2>
+                <p class="tool-hero-subtitle">optical data transfer via QR code</p>
+                <p class="tool-hero-desc">Transfer text and files between air-gapped devices using animated QR codes. Works with the Courier Tool found on safekeepbitcoin.com</p>
+            </div>
+
+            <div class="tool-tabs">
+                <button type="button" class="tool-tab-btn active" onclick="xfr_switchTab('transmit')">Transmit</button>
+                <button type="button" class="tool-tab-btn" onclick="xfr_switchTab('receive')">Receive</button>
+            </div>
+
+            <!-- ======== TRANSMIT TAB ======== -->
+            <div id="xfr-tab-transmit" class="tool-tab-content active">
+
+                <!-- Mode Toggle (same design as the online Courier) -->
+                <div class="xfr-mode-select" role="group" aria-label="Transmit mode">
+                    <button type="button" id="xfr-mode-file" class="xfr-mode-option active" aria-pressed="true" onclick="xfr_setMode('file')">
+                        <svg class="xfr-mode-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span class="xfr-mode-text"><span class="xfr-mode-title">File</span><span class="xfr-mode-sub">Animated QR loop</span></span>
+                    </button>
+                    <button type="button" id="xfr-mode-text" class="xfr-mode-option" aria-pressed="false" onclick="xfr_setMode('text')">
+                        <svg class="xfr-mode-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <span class="xfr-mode-text"><span class="xfr-mode-title">Text / password</span><span class="xfr-mode-sub">Single static QR</span></span>
+                    </button>
+                </div>
+
+                <!-- FILE MODE -->
+                <div id="xfr-file-section">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.85rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Select File to Transmit</label>
+                        <!-- Explicit extensions: .7z MIME may not be registered on minimal Ubuntu boot drives.
+                             .pdf added so the Courier can shuttle scanned recovery sheets / printed
+                             cosigner descriptors across the air gap. application/pdf MIME is
+                             ALSO listed because some browsers honor MIME over extension. -->
+                        <!-- The real file input covers the zone invisibly, so clicking and
+                             dropping a file both use the browser's own file handling. -->
+                        <div class="xfr-file-drop" id="xfr-file-drop">
+                            <input type="file" id="xfr-file-input" accept=".7z,.psbt,.txt,.json,.pdf,.csv,application/x-7z-compressed,application/pdf,text/csv,application/octet-stream" data-skfp-title="Choose a file to send with the Courier">
+                            <svg class="xfr-file-drop-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            <span class="xfr-file-drop-text">
+                                <span class="xfr-file-drop-title" id="xfr-file-drop-title">Choose a file or drop it here</span>
+                                <span class="xfr-file-drop-sub" id="xfr-file-drop-sub">PSBT, 7z, TXT, JSON, CSV or PDF</span>
+                            </span>
+                        </div>
+                        <!-- Large-file warning (shown only when there is one) -->
+                        <div id="xfr-file-info" style="display: none; margin-top: 0.5rem; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-warning, #f59e0b); border-radius: var(--skb-radius-sm); font-size: 0.82rem; line-height: 1.5; color: var(--skb-warning, #f59e0b);"></div>
+
+                        <!-- Unified File System: quick-pick from mounted transfer drive -->
+                        <div id="xfr-drive-files" style="display: none; margin-top: 0.75rem;">
+                            <label style="font-size: 0.78rem; color: var(--skb-text-dim); display: block; margin-bottom: 0.35rem;">Or select from Transfer Drive:</label>
+                            <div id="xfr-drive-file-list" style="max-height: 10rem; overflow-y: auto;"></div>
+                        </div>
+                    </div>
+
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.85rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.75rem;">Transmission Settings</label>
+                        <!-- Density + Speed range sliders. IDs (xfr-chunk-size,
+                             xfr-fps) and value/min/max are UNCHANGED from the
+                             prior number inputs, so xfr_startTransmit reads them
+                             exactly as before — this is a purely visual upgrade.
+                             Speed is FPS (higher = faster, naturally), so no
+                             inversion math is needed here (unlike the PSBT
+                             Signer's ms-based slider). Readouts update live on
+                             both oninput (drag) and onchange (release). -->
+                        <div class="xfr-settings-row">
+                            <div class="xfr-slider-field">
+                                <div class="xfr-slider-head">
+                                    <label for="xfr-chunk-size">Density</label>
+                                    <span class="xfr-slider-value" id="xfr-chunk-size-value">500 bytes</span>
+                                </div>
+                                <input type="range" class="xfr-slider" id="xfr-chunk-size" value="500" min="50" max="800" step="50"
+                                       oninput="xfr_updateDensityReadout(this.value)"
+                                       onchange="xfr_updateDensityReadout(this.value)"
+                                       aria-label="QR fragment size in bytes per chunk">
+                                <div class="xfr-slider-scale" aria-hidden="true"><span>Easier to scan</span><span>Fewer frames</span></div>
+                            </div>
+                            <div class="xfr-slider-field">
+                                <div class="xfr-slider-head">
+                                    <label for="xfr-fps">Speed</label>
+                                    <span class="xfr-slider-value" id="xfr-fps-value">7 FPS</span>
+                                </div>
+                                <input type="range" class="xfr-slider" id="xfr-fps" value="7" min="1" max="10" step="1"
+                                       oninput="xfr_updateSpeedReadout(this.value)"
+                                       onchange="xfr_updateSpeedReadout(this.value)"
+                                       aria-label="QR animation speed in frames per second">
+                                <div class="xfr-slider-scale" aria-hidden="true"><span>More reliable</span><span>Faster</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="xfr-start-btn" class="skb-btn" style="width: 100%; margin-bottom: 0.75rem; background: var(--skb-primary); color: black; font-weight: 600;" disabled onclick="xfr_startTransmit()">Start Transmission Loop</button>
+                    <button type="button" id="xfr-stop-btn" class="skb-btn" style="width: 100%; margin-bottom: 0.75rem; border-color: var(--skb-danger); color: var(--skb-danger); display: none;" onclick="xfr_stopTransmit()">Stop Transmission</button>
+
+                    <!-- Progress bar -->
+                    <div id="xfr-tx-progress" style="margin-bottom: 0.75rem;">
+                        <div style="width: 100%; height: 6px; background: var(--skb-bg-input); border-radius: 3px; overflow: hidden;">
+                            <div id="xfr-tx-progress-bar" style="height: 100%; background: var(--skb-primary); width: 0%; transition: width 0.1s linear;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TEXT MODE -->
+                <div id="xfr-text-section" style="display: none;">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.85rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Enter Text or Password</label>
+                        <div style="position: relative;">
+                            <input type="password" id="xfr-text-input" placeholder="Paste text, xpub, PSBT, or password..."
+                                   spellcheck="false" autocomplete="off"
+                                   style="width: 100%; box-sizing: border-box; padding: 0.6rem 2.5rem 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text);">
+                            <button type="button" onclick="xfr_togglePwd('xfr-text-input', this)" title="Show/Hide"
+                                    style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: transparent; border: none; cursor: pointer; padding: 4px 8px; color: var(--skb-text-muted); font-size: 0.75rem; letter-spacing: 0.02em;">Show</button>
+                        </div>
+                        <p style="font-size: 0.72rem; color: var(--skb-text-dim); margin: 0.35rem 0 0;">QR updates live as you type. Sensitive data is masked by default.</p>
+                    </div>
+                </div>
+
+                <!-- QR Display (shared by both modes) -->
+                <div id="xfr-qr-area" style="display: none;">
+                    <div class="skb-card" style="text-align: center;">
+                        <div style="background: #ffffff; border-radius: var(--skb-radius-sm); padding: 1rem; display: inline-block;">
+                            <canvas id="xfr-qr-canvas" style="max-width: 100%; height: auto; image-rendering: pixelated;"></canvas>
+                        </div>
+                        <div id="xfr-qr-info" style="font-family: var(--skb-mono); font-size: 0.82rem; color: var(--skb-text-muted); margin-top: 0.75rem;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== RECEIVE TAB ======== -->
+            <div id="xfr-tab-receive" class="tool-tab-content" style="display: none;">
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <p style="font-size: 0.85rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">Point your camera at a transmitting device. Animated file transfers and static text QRs are detected automatically.</p>
+
+                    <button type="button" id="xfr-recv-start-btn" class="skb-btn" style="width: 100%; margin-bottom: 0.75rem;" onclick="xfr_startReceive()">Open Camera &amp; Scan</button>
+
+                    <div id="xfr-recv-camera" style="display: none; margin-bottom: 0.75rem;">
+                        <div id="xfr-recv-reader" style="max-width: 450px; margin: 0 auto; border-radius: 8px; overflow: hidden; margin-bottom: 0.75rem;"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="xfr_stopReceive()">Cancel Scan</button>
+                    </div>
+                </div>
+
+                <!-- Animated file progress -->
+                <div id="xfr-recv-animated" style="display: none;">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.5rem;">
+                            <span style="color: var(--skb-text-muted);">Chunks: <strong id="xfr-recv-chunk-count" style="color: var(--skb-text);">0 / 0</strong></span>
+                            <span style="color: var(--skb-text-muted);">File: <strong id="xfr-recv-filename" style="color: var(--skb-primary);">Scanning...</strong></span>
+                        </div>
+                        <div style="width: 100%; height: 8px; background: var(--skb-bg-input); border-radius: 4px; overflow: hidden;">
+                            <div id="xfr-recv-progress-bar" style="height: 100%; background: var(--skb-primary); width: 0%; transition: width 0.15s ease;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Static text result -->
+                <div id="xfr-recv-static" style="display: none;">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.85rem; color: var(--skb-success, #00c896); display: block; margin-bottom: 0.5rem;">Received Data</label>
+                        <div style="position: relative; margin-bottom: 0.75rem;">
+                            <!-- A textarea, so text with line breaks keeps them; hidden
+                                 (dots) until Show, like a password field. -->
+                            <textarea id="xfr-recv-text" class="xfr-masked" readonly rows="3" spellcheck="false"
+                                   style="width: 100%; box-sizing: border-box; padding: 0.6rem 3.5rem 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text); resize: vertical; white-space: pre-wrap;"></textarea>
+                            <button type="button" onclick="xfr_togglePwd('xfr-recv-text', this)" title="Show/Hide"
+                                    style="position: absolute; right: 6px; top: 6px; background: transparent; border: none; cursor: pointer; padding: 4px 8px; color: var(--skb-text-muted); font-size: 0.75rem; letter-spacing: 0.02em;">Show</button>
+                        </div>
+                        <div class="tool-grid-2">
+                            <button type="button" class="skb-btn" style="background: var(--skb-primary); color: black; font-weight: 600;" onclick="xfr_copyReceived()">Copy to Clipboard</button>
+                            <button type="button" class="skb-btn" onclick="xfr_scanAgain()">Scan Again</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File download modal (inline, not overlay) -->
+                <div id="xfr-recv-complete" style="display: none;">
+                    <div class="skb-card" style="border-color: var(--skb-success, #00c896);">
+                        <h3 style="font-size: 1rem; color: var(--skb-success, #00c896); margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Transfer Complete</h3>
+                        <p style="font-size: 0.82rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">File reassembled from QR chunks. Review and save.</p>
+
+                        <div style="background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); padding: 0.6rem 0.75rem; margin-bottom: 0.75rem;">
+                            <span style="font-size: 0.75rem; color: var(--skb-text-dim); text-transform: uppercase;">Original File:</span><br>
+                            <span id="xfr-recv-file-details" style="font-family: var(--skb-mono); font-size: 0.95rem; color: var(--skb-primary);"></span>
+                        </div>
+
+                        <label style="font-size: 0.85rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Save As</label>
+                        <input type="text" id="xfr-recv-save-name" placeholder="filename.ext" spellcheck="false"
+                               style="width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text); margin-bottom: 0.75rem;">
+
+                        <div class="tool-grid-2">
+                            <button type="button" class="skb-btn" style="background: var(--skb-primary); color: black; font-weight: 600;" onclick="xfr_downloadReceived()">Save File</button>
+                            <button type="button" class="skb-btn" onclick="xfr_scanAgain()">Scan Again</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+

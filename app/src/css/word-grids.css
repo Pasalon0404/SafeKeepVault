@@ -1,0 +1,83 @@
+    /* Restore Grid */
+    .rst-word-toggle {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .rst-word-toggle button {
+      flex: 1;
+      padding: 0.6rem;
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      background: var(--skb-bg-input);
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .rst-word-toggle button.active {
+      border-color: var(--skb-primary);
+      background: var(--skb-primary);
+      color: #000;
+    }
+    .rst-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    @media (max-width: 480px) {
+      .rst-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .rst-cell {
+      position: relative;
+    }
+    .rst-cell-num {
+      position: absolute;
+      top: 4px;
+      left: 8px;
+      font-size: 0.6875rem;
+      color: var(--skb-text-muted);
+      font-family: var(--skb-mono);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .rst-cell input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 1.1rem 0.5rem 0.4rem;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      text-align: center;
+      transition: border-color 0.1s;
+    }
+    .rst-cell input:focus {
+      outline: none;
+      border-color: var(--skb-primary);
+    }
+    .rst-cell input.valid {
+      border-color: var(--skb-primary);
+      color: var(--skb-primary);
+    }
+    .rst-cell input.invalid {
+      border-color: var(--skb-danger);
+      color: var(--skb-danger);
+    }
+    /* BIP-85 output grid */
+    .bip85-out-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    @media (max-width: 480px) {
+      .bip85-out-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+

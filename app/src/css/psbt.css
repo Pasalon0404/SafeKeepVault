@@ -1,0 +1,811 @@
+    /* ============================================
+       STATE: PSBT SIGNER
+       ============================================ */
+    /* #state-psbt-signer hidden by [id^="state-"] rule */
+
+    /* Step indicator */
+    .psbt-steps {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1.5rem;
+      border-radius: 0;
+      overflow: hidden;
+      border: 2px solid var(--skb-border);
+    }
+    .psbt-step {
+      flex: 1;
+      text-align: center;
+      padding: 0.6rem 0.5rem;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      background: var(--skb-bg-secondary);
+      color: var(--skb-text-dim);
+      border-right: 2px solid var(--skb-border);
+      transition: all 0.1s;
+    }
+    .psbt-step:last-child { border-right: none; }
+    .psbt-step.active {
+      background: var(--skb-primary-muted);
+      color: var(--skb-primary);
+    }
+    .psbt-step.completed {
+      background: var(--skb-secondary-muted);
+      color: var(--skb-secondary);
+    }
+
+    /* Key source toggle */
+    .psbt-key-toggle {
+      display: flex;
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+    }
+    .psbt-key-toggle button {
+      flex: 1;
+      padding: 0.7rem 1rem;
+      background: var(--skb-bg-secondary);
+      border: none;
+      border-right: 2px solid var(--skb-border);
+      color: var(--skb-text-muted);
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .psbt-key-toggle button:last-child { border-right: none; }
+    .psbt-key-toggle button.active {
+      background: var(--skb-primary-muted);
+      color: var(--skb-primary);
+    }
+
+    /* Temp seed textarea */
+    .psbt-temp-seed-area {
+      display: none;
+      margin-bottom: 1rem;
+    }
+    .psbt-temp-seed-area textarea {
+      width: 100%;
+      min-height: 80px;
+      background: var(--skb-bg-input);
+      color: var(--skb-text);
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      padding: 0.75rem;
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      resize: vertical;
+      box-sizing: border-box;
+      line-height: 1.6;
+    }
+    .psbt-temp-seed-area textarea:focus {
+      outline: none;
+      border-color: var(--skb-primary);
+    }
+    .psbt-temp-seed-hint {
+      font-size: 0.75rem;
+      color: var(--skb-text-dim);
+      margin-top: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .psbt-temp-seed-hint::before {
+      content: '\1F512';
+      font-size: 0.6875rem;
+    }
+
+    /* Card shared style */
+    .psbt-card {
+      background: var(--skb-bg-secondary);
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .psbt-card-title {
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--skb-primary);
+      margin-bottom: 0.75rem;
+    }
+
+    /* Ingest buttons */
+    .psbt-ingest-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .psbt-ingest-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      color: var(--skb-text);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.1s, background 0.1s;
+      width: 100%;
+      text-align: left;
+    }
+    .psbt-ingest-btn:hover {
+      border-color: var(--skb-primary);
+      background: var(--skb-primary-muted);
+    }
+    .psbt-ingest-btn:active {
+      transform: translateY(1px);
+    }
+    .psbt-ingest-label { font-size: 0.9375rem; }
+    .psbt-ingest-sub { font-size: 0.75rem; color: var(--skb-text-dim); font-weight: 400; }
+
+    /* Scanner */
+    .psbt-scanner-wrap {
+      display: none;
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #000;
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      text-align: center;
+    }
+    .psbt-scanner-wrap.visible { display: block; }
+    .psbt-scanner-wrap video { border-radius: 0; }
+    .psbt-scan-status {
+      margin-top: 0.5rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--skb-info);
+    }
+
+    /* Review table */
+    .psbt-review-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--skb-border);
+    }
+    .psbt-review-row:last-child { border-bottom: none; }
+    .psbt-review-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--skb-text-muted);
+    }
+    .psbt-review-value {
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      color: var(--skb-text);
+      text-align: right;
+      word-break: break-all;
+      max-width: 65%;
+    }
+    .psbt-review-value.primary { color: var(--skb-primary); font-weight: 700; }
+    .psbt-review-value.secondary { color: var(--skb-secondary); }
+
+    /* ---- PSBT Trust Boundary Banner ---- */
+    .psbt-trust-banner {
+      margin-bottom: 1rem;
+      padding: 0.75rem 1rem;
+      border: 2px solid #ffc107;
+      background: rgba(255, 193, 7, 0.08);
+      color: #ffc107;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
+    }
+    .psbt-trust-banner.hidden {
+      display: none !important;
+    }
+
+    /* ---- PSBT Verification Card (per-destination, mandatory check) ---- */
+    .psbt-verify-card {
+      border: 3px solid #ffc107;
+      background: rgba(255, 193, 7, 0.05);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+    .psbt-verify-card.checked {
+      border-color: var(--skb-success, #22c55e);
+      background: rgba(34, 197, 94, 0.05);
+    }
+    .psbt-verify-card__label {
+      display: block;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffc107;
+      margin-bottom: 0.55rem;
+    }
+    .psbt-verify-card.checked .psbt-verify-card__label {
+      color: var(--skb-success, #22c55e);
+    }
+    .psbt-verify-card__addr {
+      font-family: var(--skb-mono);
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.45;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      color: var(--skb-text);
+      padding: 0.75rem 0.85rem;
+      background: var(--skb-bg-input);
+      border: 1px solid var(--skb-border);
+      user-select: all;
+    }
+    /* Silent Payment (BIP-352) destination styling */
+    .psbt-verify-card--sp {
+      border-color: var(--skb-accent, #6c8cff);
+    }
+    .psbt-sp-badge {
+      display: inline-block;
+      margin-left: 0.4rem;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #0b1020;
+      background: var(--skb-accent, #6c8cff);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .psbt-sp-resolved {
+      margin-top: 0.5rem;
+      padding: 0.5rem 0.6rem;
+      border-left: 3px solid var(--skb-accent, #6c8cff);
+      background: var(--skb-bg-input);
+      border-radius: var(--skb-radius-sm, 6px);
+    }
+    .psbt-sp-resolved__label {
+      display: block;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--skb-text-muted);
+      margin-bottom: 0.2rem;
+    }
+    .psbt-sp-resolved__addr {
+      display: block;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      color: var(--skb-text);
+      user-select: all;
+    }
+    .psbt-verify-card__row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1rem;
+      align-items: start;
+      margin-top: 0.85rem;
+    }
+    .psbt-verify-card__col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .psbt-verify-card__stat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .psbt-verify-card__stat-label {
+      font-family: var(--skb-mono);
+      font-size: 0.6875rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--skb-text-muted);
+    }
+    .psbt-verify-card__stat-value {
+      font-family: var(--skb-mono);
+      font-size: 0.9375rem;
+      font-weight: 800;
+      color: var(--skb-text);
+      word-break: break-all;
+    }
+    .psbt-verify-card__checksum {
+      font-family: var(--skb-mono);
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--skb-secondary, var(--skb-primary));
+    }
+    .psbt-verify-card__qr {
+      width: 170px;
+      height: 170px;
+      background: #fff;
+      padding: 8px;
+      border: 2px solid var(--skb-border);
+      flex-shrink: 0;
+    }
+    .psbt-verify-card__qr canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+    .psbt-verify-card__check {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin-top: 1rem;
+      padding: 0.75rem 0.85rem;
+      border: 2px dashed #ffc107;
+      background: rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--skb-text);
+      line-height: 1.45;
+    }
+    .psbt-verify-card.checked .psbt-verify-card__check {
+      border-color: var(--skb-success, #22c55e);
+      border-style: solid;
+    }
+    .psbt-verify-card__check input[type="checkbox"] {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      margin-top: 0.1rem;
+      accent-color: var(--skb-success, #22c55e);
+      cursor: pointer;
+    }
+    .psbt-verify-card__check-label strong {
+      color: #ffc107;
+    }
+    .psbt-verify-card.checked .psbt-verify-card__check-label strong {
+      color: var(--skb-success, #22c55e);
+    }
+    .psbt-change-card {
+      border: 1px solid var(--skb-border);
+      background: var(--skb-bg-input);
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.75rem;
+      /* Long hex strings inside audit detail (pubkeys, scripts, error
+         dumps from bitcoinjs-lib / @scure/btc-signer) must wrap inside
+         the card instead of overflowing the two-column review grid. */
+      min-width: 0;
+      overflow: hidden;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+    .psbt-change-card * {
+      /* Children (address div, auditDetail span, derivPath span, etc.)
+         inherit the same wrapping rules so no descendant can force the
+         card to grow horizontally. */
+      min-width: 0;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+    .psbt-change-card.unverified {
+      border: 2px solid #ffc107;
+      border-left-width: 6px;
+      background: rgba(255, 193, 7, 0.06);
+      box-shadow: 0 0 0 1px rgba(255, 193, 7, 0.15) inset;
+    }
+    .psbt-change-card.unverified .psbt-diet-warning {
+      display: block;
+      margin-top: 0.5rem;
+      padding: 0.5rem 0.7rem;
+      background: rgba(255, 193, 7, 0.12);
+      border: 1px dashed #ffc107;
+      border-radius: var(--skb-radius-sm);
+      color: #ffc107;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.45;
+      letter-spacing: 0.04em;
+    }
+    .psbt-change-card.unverified .psbt-diet-warning strong {
+      display: block;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.2rem;
+    }
+    .psbt-change-card.hijacked { border-left: 4px solid var(--skb-danger); background: rgba(220,38,38,0.06); }
+    /* Review: totals, inputs being spent, lock time hints */
+    .psbt-summary {
+      border: 1px solid var(--skb-border);
+      background: var(--skb-bg-input);
+      padding: 0.35rem 1rem;
+      margin-bottom: 0.75rem;
+    }
+    .psbt-sum-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--skb-border);
+      font-size: 0.875rem;
+    }
+    .psbt-sum-row:last-child { border-bottom: none; }
+    .psbt-sum-label { color: var(--skb-text-muted); }
+    .psbt-sum-value { font-family: var(--skb-mono); color: var(--skb-text); text-align: right; }
+    .psbt-sum-sats { display: block; font-size: 0.75rem; color: var(--skb-text-dim); }
+    .psbt-sum-total .psbt-sum-label { color: var(--skb-text); font-weight: 700; }
+    .psbt-sum-total .psbt-sum-value { color: var(--skb-primary); font-weight: 700; font-size: 1rem; }
+    .psbt-sum-warn .psbt-sum-label, .psbt-sum-warn .psbt-sum-value, .psbt-sum-warn-text { color: #ffc107; }
+    .psbt-sum-hint {
+      display: block;
+      font-family: inherit;
+      font-size: 0.75rem;
+      color: var(--skb-text-dim);
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+    .psbt-review-value .psbt-sum-hint { font-family: var(--skb-sans, inherit); }
+    .psbt-inputs {
+      border: 1px solid var(--skb-border);
+      margin-bottom: 0.75rem;
+      font-size: 0.8125rem;
+    }
+    .psbt-inputs > summary {
+      cursor: pointer;
+      padding: 0.6rem 1rem;
+      color: var(--skb-text-muted);
+      font-weight: 600;
+    }
+    .psbt-input-row { padding: 0.55rem 1rem; border-top: 1px solid var(--skb-border); }
+    /* Signer layout (Dec 2026): routine detail folds into one line. */
+    .psbt-quiet-note { font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    .psbt-sigcheck-ok { color: var(--skb-secondary, #3fb950); font-weight: 700; }
+    .psbt-details { border: 1px solid var(--skb-border); margin-top: 0.75rem; font-size: 0.8125rem; }
+    .psbt-details > summary, .psbt-fold > summary { cursor: pointer; padding: 0.6rem 1rem; color: var(--skb-text-muted); font-weight: 600; font-size: 0.8125rem; }
+    .psbt-details > .psbt-review-row, .psbt-details > .psbt-alert { margin-left: 1rem; margin-right: 1rem; }
+    .psbt-details[open] { padding-bottom: 0.5rem; }
+    .psbt-fold { border: 1px solid var(--skb-border); margin-top: 1rem; }
+    .psbt-fold > .psbt-fold__body { padding: 0 1rem 1rem; }
+    .psbt-fold--tight { margin-top: 0.75rem; }
+    .psbt-file-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .psbt-file-row__label { font-size: 0.8125rem; color: var(--skb-text-muted); }
+    .psbt-verify-card__sats { font-weight: 400; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox { margin: 0.5rem 0; font-size: 0.8125rem; }
+    .psbt-verify-card__qrbox > summary { cursor: pointer; color: var(--skb-text-muted); }
+    .psbt-verify-card__qrbox .psbt-verify-card__qr { margin-top: 0.5rem; }
+    .psbt-change-card--line > summary { cursor: pointer; }
+    .psbt-change-card--line > summary::after { content: '\25B8  details'; margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--skb-text-muted); font-family: inherit; }
+    .psbt-change-card--line[open] > summary::after { content: '\25BE  details'; }
+    .psbt-change-card--line > summary .tag { margin-right: 0.4rem; }
+    /* The Sign button and its status stay in view at the bottom of the Signer. */
+    #psbt-sign-bar { position: sticky; bottom: 0; z-index: 5; background: var(--skb-bg-primary, #0b0b0d); padding: 0.75rem 0 0.75rem; border-top: 1px solid var(--skb-border); margin-top: 0.5rem; box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35); }
+    #psbt-sign-bar .psbt-actions { margin-top: 0.5rem; }
+    .psbt-input-head { display: flex; justify-content: space-between; gap: 1rem; }
+    .psbt-input-idx { color: var(--skb-text-muted); }
+    .psbt-input-amt { font-family: var(--skb-mono); color: var(--skb-text); }
+    .psbt-input-addr { font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); overflow-wrap: anywhere; margin-top: 0.15rem; }
+    .psbt-input-notes { font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.2rem; }
+    .psbt-compare { margin: 0.75rem 0; }
+    .psbt-compare__label { font-size: 0.75rem; color: var(--skb-text-muted); margin-bottom: 0.35rem; }
+    .psbt-compare__row { display: flex; gap: 0.5rem; }
+    .psbt-compare__row input { flex: 1; min-width: 0; margin: 0; font-family: var(--skb-mono); font-size: 0.8125rem; }
+    .psbt-compare__row .skb-btn { font-size: 0.8125rem; white-space: nowrap; }
+    .psbt-compare__reader { width: 100%; max-width: 420px; min-height: 220px; margin-top: 0.5rem; overflow: hidden; }
+    .psbt-compare__result { margin-top: 0.5rem; padding: 0.55rem 0.75rem; border: 1px solid var(--skb-border); font-size: 0.8125rem; line-height: 1.5; }
+    .psbt-compare__result.is-ok { border-color: var(--skb-secondary); color: var(--skb-secondary); }
+    .psbt-compare__result.is-bad { border-color: var(--skb-danger); color: var(--skb-danger); }
+    .psbt-compare__diff { font-family: var(--skb-mono); color: var(--skb-text); overflow-wrap: anywhere; margin-top: 0.35rem; }
+    .psbt-compare__diff span { display: block; font-family: var(--skb-sans, inherit); font-size: 0.7rem; color: var(--skb-text-muted); }
+    .psbt-compare__diff mark { background: var(--skb-danger); color: #fff; padding: 0 1px; }
+    .psbt-own-note {
+      margin: 0.4rem 0;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      color: var(--skb-secondary);
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+    .psbt-change-card__label {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+    .psbt-change-card__label .tag {
+      font-size: 0.6875rem;
+      padding: 0.1rem 0.5rem;
+      background: rgba(34,197,94,0.15);
+      color: var(--skb-success, #22c55e);
+      border-radius: 999px;
+      letter-spacing: 0.08em;
+    }
+    .psbt-change-card.unverified .psbt-change-card__label .tag { background: rgba(255,193,7,0.15); color: #ffc107; }
+    .psbt-change-card.hijacked .psbt-change-card__label .tag { background: rgba(220,38,38,0.2); color: var(--skb-danger); }
+
+    /* ---- Sign button lock banner ---- */
+    .psbt-sign-lock-banner {
+      margin-bottom: 0.75rem;
+      padding: 0.7rem 0.9rem;
+      border: 2px dashed var(--skb-danger);
+      background: rgba(220, 53, 69, 0.06);
+      color: var(--skb-danger);
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    /* Fingerprint match badge */
+    .psbt-fp-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 0;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .psbt-fp-badge.match {
+      background: var(--skb-secondary-muted);
+      color: var(--skb-secondary);
+      border: 2px solid rgba(52, 211, 153,0.3);
+    }
+    .psbt-fp-badge.no-match {
+      background: var(--skb-danger-muted);
+      color: var(--skb-danger);
+      border: 2px solid rgba(255,82,82,0.3);
+    }
+
+    /* Export QR area */
+    .psbt-qr-display {
+      text-align: center;
+      padding: 1.5rem 0;
+    }
+    .psbt-qr-display canvas {
+      /* Task #92: strip the jarring white rectangle that wrapped the QR.
+         No border, no background-color, no box-shadow — QRCode.toCanvas
+         paints its own white quiet zone into the bitmap itself, so the
+         canvas element blends cleanly into whatever surface it lives on.
+         Display scaling only (task #90). The internal canvas
+         resolution stays at 580px — QRCode.toCanvas still paints
+         every module at the full pixel density cameras need to
+         lock focus on dense multisig payloads. We shrink only the
+         *rendered* size so the QR fits comfortably inside the tool
+         card at lower screen resolutions / zoom levels (~30%
+         reduction vs the prior 580px max). aspect-ratio keeps the
+         box perfectly square, object-fit: contain guarantees the
+         internal bitmap is letterboxed not stretched, and
+         max-height: 60vh stops the QR from ever pushing the
+         export buttons below the fold on short viewports. */
+      border: 0;
+      background: transparent;
+      background-color: transparent;
+      box-shadow: none;
+      max-width: 400px;
+      max-height: 60vh;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+    /* User-resizable wrapper for the signed PSBT QR. Native CSS resize
+       gives us a free corner-drag affordance whenever `resize` is set
+       to anything other than `none` AND `overflow` is not `visible`.
+       We layer a custom drag-handle hint on top so users notice the
+       affordance even in the dark theme where the native grip can be
+       subtle. The QR's internal bitmap stays fixed at QRCode.toCanvas's
+       full module density (~580px) — only the on-screen scaling
+       changes — so enlarging the box does NOT regenerate the QR. */
+    .psbt-qr-display .psbt-qr-resizer {
+      position: relative;
+      display: inline-block;
+      resize: both;
+      overflow: hidden;
+      width: 320px;
+      height: 320px;
+      min-width: 200px;
+      min-height: 200px;
+      max-width: 100%;
+      max-height: 80vh;
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0 auto;
+      border: 1px dashed var(--skb-border, #2a2a2a);
+      border-radius: var(--skb-radius-sm, 4px);
+      background-color: transparent;
+      transition: border-color 120ms ease;
+    }
+    .psbt-qr-display .psbt-qr-resizer:hover {
+      border-color: var(--skb-primary, #6cf);
+    }
+    /* Custom drag-handle: three diagonal hairlines in the bottom-right
+       corner. Sits over the native browser grip so the affordance is
+       obvious regardless of OS chrome. Pointer-events: none so it
+       doesn't intercept the native resize drag. */
+    .psbt-qr-display .psbt-qr-resizer::after {
+      content: '';
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      background-image:
+        linear-gradient(135deg, transparent 0, transparent 40%,
+                        var(--skb-text-dim, #888) 40%, var(--skb-text-dim, #888) 50%,
+                        transparent 50%, transparent 65%,
+                        var(--skb-text-dim, #888) 65%, var(--skb-text-dim, #888) 75%,
+                        transparent 75%, transparent 90%,
+                        var(--skb-text-dim, #888) 90%, var(--skb-text-dim, #888) 100%);
+      opacity: 0.7;
+    }
+    /* Override the default .psbt-qr-display canvas caps so the canvas
+       FILLS the resizable wrapper. Higher specificity (two class
+       selectors + element) beats the original rule, and `!important`
+       beats the inline `style="width:580px;height:580px"` that
+       QRCode.toCanvas writes on the element after every render —
+       without `!important` the canvas reports CSS width:100% but
+       browsers honor the inline-style number, leaving the canvas
+       stuck at 580px while the wrapper grows around it (which looks
+       like CROPPING). image-rendering: pixelated keeps QR modules
+       sharp when scaled up — without this browsers smooth the bitmap
+       into a blurry mess at 600px+. */
+    .psbt-qr-display .psbt-qr-resizer canvas {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      aspect-ratio: auto !important;
+      object-fit: contain !important;
+      display: block;
+      margin: 0;
+      image-rendering: pixelated;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: crisp-edges;
+    }
+    /* Task #130: user-resizable wrapper for the Seed Management xpub QR.
+       Mirrors the PSBT Signer's .psbt-qr-resizer pattern verbatim — same
+       native CSS resize affordance, same custom corner-grip overlay, same
+       canvas override that lets the on-screen size grow without
+       regenerating the bitmap (which stays at 580px for crisp upscaling).
+       Selector is scoped under #arm-xpub-qr so it cannot collide with the
+       PSBT rules and so the existing print override at body.printing-armory
+       #arm-xpub-qr canvas (specificity 0,1,1,2) still wins over this rule
+       (specificity 0,1,1,1) during the Print PDF flow. */
+    #arm-xpub-qr .arm-xpub-qr-resizer {
+      position: relative;
+      display: inline-block;
+      resize: both;
+      overflow: hidden;
+      width: 320px;
+      height: 320px;
+      min-width: 200px;
+      min-height: 200px;
+      max-width: 100%;
+      max-height: 80vh;
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0 auto;
+      border: 1px dashed var(--skb-border, #2a2a2a);
+      border-radius: var(--skb-radius-sm, 4px);
+      background-color: transparent;
+      transition: border-color 120ms ease;
+    }
+    #arm-xpub-qr .arm-xpub-qr-resizer:hover {
+      border-color: var(--skb-primary, #6cf);
+    }
+    #arm-xpub-qr .arm-xpub-qr-resizer::after {
+      content: '';
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      background-image:
+        linear-gradient(135deg, transparent 0, transparent 40%,
+                        var(--skb-text-dim, #888) 40%, var(--skb-text-dim, #888) 50%,
+                        transparent 50%, transparent 65%,
+                        var(--skb-text-dim, #888) 65%, var(--skb-text-dim, #888) 75%,
+                        transparent 75%, transparent 90%,
+                        var(--skb-text-dim, #888) 90%, var(--skb-text-dim, #888) 100%);
+      opacity: 0.7;
+    }
+    #arm-xpub-qr .arm-xpub-qr-resizer canvas {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      aspect-ratio: auto !important;
+      object-fit: contain !important;
+      display: block;
+      margin: 0;
+      image-rendering: pixelated;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: crisp-edges;
+    }
+    /* Task #92: muted BlueWallet UR-encoding advisory. Hidden by default;
+       the PSBT QR renderer flips display:block when the payload length
+       crosses PSBT_QR_ANIM_THRESHOLD and the QR starts animating. */
+    .psbt-qr-ur-warning {
+      display: none;
+      margin-top: 0.5rem;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      line-height: 1.35;
+      color: var(--skb-text-dim);
+      opacity: 0.85;
+      letter-spacing: 0.02em;
+    }
+    .psbt-qr-frame-counter {
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      color: var(--skb-text-dim);
+      margin-top: 0.5rem;
+    }
+
+    /* Action buttons row */
+    .psbt-actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .psbt-actions .skb-btn { flex: 1; }
+
+    /* Alert banner within signer */
+    .psbt-alert {
+      padding: 0.75rem 1rem;
+      border-radius: 0;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      margin-bottom: 1rem;
+    }
+    .psbt-alert.info {
+      background: rgba(92,156,230,0.08);
+      border: 2px solid rgba(92,156,230,0.3);
+      color: var(--skb-info);
+    }
+    .psbt-alert.success {
+      background: rgba(52, 211, 153,0.08);
+      border: 2px solid var(--skb-secondary);
+      color: var(--skb-secondary);
+    }
+    .psbt-alert.error {
+      background: var(--skb-danger-muted);
+      border: 2px solid var(--skb-danger);
+      color: var(--skb-danger);
+    }
+    .psbt-alert.warning {
+      background: rgba(247,147,26,0.08);
+      border: 2px solid rgba(247,147,26,0.3);
+      color: var(--skb-primary);
+    }
+

@@ -1,0 +1,157 @@
+/* ---- Cards (skb-card global override) ---- */
+    .skb-card {
+      border-radius: 0;
+      border: 2px solid var(--skb-border);
+      box-shadow: none;
+    }
+
+    /* ---- Form Inputs (global brutalist override) ---- */
+    .skb-input,
+    .skb-select,
+    .skb-textarea,
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="email"],
+    select,
+    textarea {
+      border-radius: 0 !important;
+      border-width: 2px !important;
+    }
+    input:focus,
+    select:focus,
+    textarea:focus {
+      box-shadow: none !important;
+      border-color: var(--skb-primary) !important;
+      outline: none;
+    }
+
+    /* ---- Buttons (global brutalist override for skb-btn) ---- */
+    .skb-btn,
+    .skb-btn--primary,
+    .skb-btn-primary,
+    .skb-btn-secondary,
+    .skb-btn-danger,
+    .skb-btn-sm,
+    .skb-btn-icon,
+    button.skb-btn {
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .skb-btn:active,
+    .skb-btn--primary:active,
+    .skb-btn-primary:active,
+    .skb-btn-secondary:active,
+    .skb-btn-danger:active,
+    .skb-btn-sm:active,
+    .skb-btn-icon:active {
+      transform: translateY(1px);
+    }
+
+    .skb-btn-primary,
+    .skb-btn--primary {
+      border-radius: 0 !important;
+      border: 2px solid var(--skb-primary) !important;
+    }
+
+    .skb-btn-secondary {
+      border-radius: 0 !important;
+      border: 2px solid var(--skb-border) !important;
+    }
+
+    /* btn-secondary class used in PSBT and other tools */
+    .btn-secondary {
+      border-radius: 0;
+      border: 2px solid var(--skb-border);
+    }
+
+    /* ---- Disabled-state legibility: onboarding backup + quiz CTAs ----
+       "Verify My Backup" (#backup-proceed-verify-btn) and "Continue to
+       Dashboard" (#backup-continue-btn) inherit .skb-btn-primary:disabled
+       { opacity: 0.35 } over an orange fill with near-black (#111) text —
+       the label reads as unreadable faded dark gray before the user
+       unlocks the button. Force a legible muted-outline look instead:
+       drop the global fade, neutralize the fill to a bordered outline,
+       and use the theme-aware muted text token. -webkit-text-fill-color
+       is set alongside `color` because Chromium paints disabled controls
+       with a forced text-fill that otherwise wins over `color`.
+       ID-scoped so no other disabled button in the app is affected. */
+    #backup-proceed-verify-btn:disabled,
+    #backup-continue-btn:disabled {
+      opacity: 1 !important;
+      background: transparent !important;
+      border-color: var(--skb-border) !important;
+      color: var(--skb-text-muted) !important;
+      -webkit-text-fill-color: var(--skb-text-muted) !important;
+      cursor: not-allowed;
+    }
+
+    /* ---- Inactive toggle-button contrast fix ----
+       The Script Type selector (Output Descriptor), Number of Shares
+       selector (Seed XOR Splitter), Threshold preset selector (Shamir Backup), and the word-count /
+       separator / capitalization selectors in the Passphrase Library
+       Generator are built from `.skb-btn` buttons whose inactive
+       state carries only an inline `background: var(--skb-bg-input)`
+       and no inline `color`. Without a rule, they fall back to the
+       user-agent default (near-black) and render as black text on
+       dark gray in the default dark theme — nearly illegible.
+
+       The color here is deliberately bound to `var(--skb-text)`
+       rather than a hardcoded hex, so the text follows the theme:
+         - Dark mode  (default)           : --skb-text = #e0e0e0 on
+                                             --skb-bg-input = #1e1e1e
+                                             → light-gray on dark
+         - Light mode ([data-theme=light]): --skb-text = #1a1a1a on
+                                             --skb-bg-input = #eaeaec
+                                             → near-black on light-gray
+       Both combinations stay well above WCAG AA for UI text.
+
+       Target the groups narrowly by ID prefix so this fix does NOT
+       bleed into ordinary `.skb-btn` action buttons (e.g. Show,
+       Library, Copy, Save). The active state of each group carries
+       an inline `color: black` next to the orange background; inline
+       styles have higher specificity than this rule, so the selected
+       button keeps its black-on-orange look in both themes.
+
+       The JS toggle handlers (desc_setScript / xor_setShares /
+       s39_setPreset /
+       pp_setWordCount / pp_setSeparator / pp_setCapitalization) blank
+       the inline color back to `''` when a button is deselected, at
+       which point the cascade picks this rule up again. */
+    button.skb-btn[id^="desc-st-"],
+    button.skb-btn[id^="xor-shares-"],
+    button.skb-btn[id^="s39-preset-"],
+    button.skb-btn[id^="pp-wc-"],
+    button.skb-btn[id^="pp-sep-"],
+    button.skb-btn[id^="pp-cap-"] {
+      color: var(--skb-text);
+    }
+
+    /* ---- Generic tool grid (2-column layout) ---- */
+    .tool-grid-2 {
+      border-radius: 0;
+    }
+
+    /* ---- Shared word/seed grid brutalist treatment ---- */
+    .bip85-out-grid,
+    .rst-grid {
+      border-radius: 0;
+    }
+    .bip85-out-grid span,
+    .rst-grid input {
+      border-radius: 0 !important;
+    }
+
+    /* ---- QR display/canvas brutalist ---- */
+    canvas {
+      border-radius: 0 !important;
+    }
+
+    /* ---- Alert/status banners (tool-level) ---- */
+    .psbt-alert,
+    #psbt-status,
+    #psbt-export-status {
+      border-radius: 0;
+    }
+

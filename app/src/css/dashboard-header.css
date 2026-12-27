@@ -1,0 +1,538 @@
+    /* ============================================
+       STATE B: DASHBOARD
+       ============================================ */
+    /* #state-dashboard hidden by [id^="state-"] rule */
+
+    /* ================================================================
+       DARK MODE BRUTALIST DESIGN SYSTEM — Dashboard
+       Translated from v0/shadcn blueprint into pure vanilla CSS.
+       Zero border-radius. 2px borders. All-mono typography.
+       ================================================================ */
+
+    /* ---- Status Bar ---- */
+    .dash-status-bar {
+      border-bottom: 1px solid var(--skb-border);
+      background: rgba(26, 26, 26, 0.3);
+      padding: 0.5rem 0;
+      margin-bottom: 0;
+    }
+    .dash-status-bar-inner {
+      max-width: none;
+      margin: 0;
+      padding: 0 clamp(1.5rem, 3vw, 4rem);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--skb-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--skb-text-dim);
+      text-transform: uppercase;
+    }
+    .dash-status-indicators {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    .dash-status-dot {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .dash-status-dot .dot {
+      width: 6px;
+      height: 6px;
+      background: #22c55e;
+    }
+    /* Final 1.0 polish: the Command Center row now uses solid, static
+       dots across all 7 chips (4 hardware lights + 3 attestation chips).
+       The `.pulse` class is still set on the markup by legacy handlers,
+       but the animation hook is now a no-op. If we ever need to bring
+       back a breathing indicator (e.g. for a live data feed), it should
+       be scoped to a different selector so this row stays uniform. */
+    .dash-status-dot .dot.pulse {
+      animation: none !important;
+    }
+    /* (.dash-session-timer rules removed with the session clock.) */
+
+    /* ---- Unified Command Center — software attestation chips ----
+       The Amnesia and Vault Fingerprint chips sit on the SAME
+       .dash-status-indicators row as the 4 hardware status lights
+       and deliberately mirror the .dash-status-dot visual language:
+       text + tiny dot, no pill border, no bounding box, no background.
+
+       We keep the --compact modifier class so the _loadAmnesiaStatus
+       render pipeline stays unchanged — only the paint changes.
+
+       Legacy .dash-attest-row still exists in very old builds; a
+       pointer-defeating rule hides it if anything slips through. */
+
+    .skb-amnesia-badge.skb-amnesia-badge--compact {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font-family: var(--skb-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--skb-text-dim);
+      gap: 0.4rem;
+    }
+    .skb-amnesia-badge.skb-amnesia-badge--compact .skb-amnesia-badge__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 0;
+      box-shadow: none;
+      background: var(--skb-text-dim);
+    }
+    .skb-amnesia-badge.skb-amnesia-badge--compact .skb-amnesia-badge__detail {
+      display: none;
+    }
+    .skb-amnesia-badge.skb-amnesia-badge--compact.skb-amnesia-badge--ok .skb-amnesia-badge__dot {
+      background: #22c55e;
+    }
+    .skb-amnesia-badge.skb-amnesia-badge--compact.skb-amnesia-badge--fail .skb-amnesia-badge__dot {
+      background: var(--skb-danger, #ef4444);
+    }
+    .skb-amnesia-badge.skb-amnesia-badge--compact.skb-amnesia-badge--fail {
+      color: var(--skb-danger, #ef4444);
+    }
+
+    /* Vault Fingerprint chip — text + dot, no box. Matches siblings. */
+    .dash-status-vfp {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      font-family: var(--skb-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--skb-text-dim);
+    }
+    .dash-status-vfp::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: var(--skb-secondary, var(--skb-primary));
+      margin-right: 0.1rem;
+    }
+    .dash-status-vfp__label {
+      font-weight: 700;
+      color: var(--skb-text-dim);
+      /* Task #199: the parent .dash-status-vfp forces uppercase + 0.15em
+         letter-spacing to give the chip its monospaced status-readout feel.
+         The "Seed Nickname - " label is mixed-case English prose, so
+         we override both rules here. The value span gets the same overrides
+         below for the same reason — the 3-word phrase needs to render as
+         readable Title Case, not BLOCK CAPS WITH WIDE GAPS. */
+      text-transform: none;
+      letter-spacing: normal;
+      font-size: 11px;
+    }
+    .dash-status-vfp__value {
+      font-weight: 900;
+      font-size: 11px;
+      /* See note on .dash-status-vfp__label above — override the parent's
+         uppercase + tracked letter-spacing so the deterministic 3-word
+         phrase ("Parent Wash Copy" etc.) reads as natural Title Case. */
+      text-transform: none;
+      letter-spacing: normal;
+      color: var(--skb-secondary, var(--skb-primary));
+    }
+    .dash-status-vfp[data-empty="true"] {
+      display: none;
+    }
+
+    /* ---- Identity Card (Brutalist) ---- */
+    .dash-identity {
+      border: 2px solid var(--skb-border);
+      background: var(--skb-bg-secondary);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      border-radius: 0;
+    }
+
+    .dash-fingerprint-badge {
+      position: relative;
+      /* Task #151: standardize on the teal/white palette used by the
+         tool-active sidebar fingerprint indicator
+         (#sidebar-seed-status + #sidebar-seed-fp painted by
+         _globalSeedStatusUpdate). Border is --skb-secondary (teal),
+         body text is #fff (white) so the hex stays legible against
+         both the muted teal background and the full-teal hover state.
+         Was --skb-primary (orange) on all three roles. */
+      background: var(--skb-secondary-muted, rgba(52, 211, 153, 0.12));
+      border: 2px solid var(--skb-secondary);
+      padding: 0.65rem 1.25rem;
+      font-family: var(--skb-mono);
+      font-size: 1.125rem;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 0.15em;
+      white-space: nowrap;
+      border-radius: 0;
+      /* Task #155: force ALL CAPS regardless of how JS writes the value
+         (some upstream paths use .toUpperCase(), others don't). Also
+         applied to #sidebar-seed-fp via the shared rule below so the
+         tool-view indicator stays consistent with the dashboard badge. */
+      text-transform: uppercase;
+      /* Task #132: badge doubles as a Lock Vault shortcut. Cursor +
+         subtle hover/focus inversion telegraphs the affordance without
+         reshaping the box (any width/padding change here would ripple
+         through the .dash-command-row flex layout). user-select:none
+         stops accidental text selection on click; outline-offset keeps
+         the keyboard focus ring outside the existing 2px border. */
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 120ms ease, color 120ms ease,
+                  box-shadow 120ms ease, transform 120ms ease;
+    }
+    /* Task #154: subtle elevation + illumination on hover instead of a
+       solid teal fill. The badge is a status indicator that doubles as a
+       Lock Vault shortcut, NOT a primary CTA — it should feel like the
+       .dash-tool-card hover (translateY + soft glow), not a button push.
+       Background stays muted-teal; border + text brighten slightly and
+       a faint teal box-shadow telegraphs the lift. */
+    .dash-fingerprint-badge:hover {
+      border-color: rgba(52, 211, 153, 0.85);
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 10px rgba(52, 211, 153, 0.28);
+    }
+    .dash-fingerprint-badge:focus-visible {
+      outline: 2px solid var(--skb-secondary);
+      outline-offset: 3px;
+    }
+    .dash-fingerprint-badge:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.15);
+    }
+
+    /* ---------------------------------------------------------------
+       Semantic palette: "Passphrase Active" purple
+       ---------------------------------------------------------------
+       Reserves orange (--skb-primary) for actions/warnings and gives
+       the passphrase-derived-wallet state its own distinct hue. Picked
+       Material Design dark-theme purple-200 (#a78bfa) for three reasons:
+
+         1. It's perceptually distinct from #8b5cf6 (the violet already
+            in use for "Temporary Seed Active" at line ~13778) — warmer
+            and more lavender vs cooler and more blue-violet — so the
+            two semantic states never collapse into "looks purple."
+         2. High lightness + saturation make the hex string legible on
+            the dark surfaces the badge sits against.
+         3. Material's reference dark-theme palette pairs it cleanly
+            with teal (--skb-secondary) and orange (--skb-primary), so
+            the trio harmonizes rather than clashes.
+
+       The variable lives here in boot.html's local <style> rather than
+       in shared/design-system.css so it's self-contained with the
+       other badge rules and survives any future design-system rename.
+       --------------------------------------------------------------- */
+    :root {
+      --skb-passphrase-active: #a78bfa;
+      --skb-passphrase-active-muted: rgba(167, 139, 250, 0.12);
+      --skb-passphrase-active-glow: rgba(167, 139, 250, 0.28);
+    }
+
+    /* Modifier class — toggled on #dash-fingerprint by
+       _globalSeedStatusUpdate() based on whether the dashboard identity
+       label reads "Passphrase Wallet Active". Overrides the default
+       teal palette WITHOUT changing layout (same border width, padding,
+       transitions) so applying/removing the class never causes a shift.
+
+       Note the use of higher specificity (.dash-fingerprint-badge tag
+       selector + the modifier) without !important — every property
+       below targets exactly the same property the base rule sets, so
+       cascade order is enough. Keeping !important out preserves the
+       ability to layer further state classes (e.g. a hypothetical
+       error/warning state) in the future. */
+    .dash-fingerprint-badge.dash-fingerprint-badge--passphrase {
+      background: var(--skb-passphrase-active-muted);
+      border-color: var(--skb-passphrase-active);
+    }
+    .dash-fingerprint-badge.dash-fingerprint-badge--passphrase:hover {
+      border-color: var(--skb-passphrase-active);
+      box-shadow: 0 2px 10px var(--skb-passphrase-active-glow);
+    }
+    .dash-fingerprint-badge.dash-fingerprint-badge--passphrase:focus-visible {
+      outline-color: var(--skb-passphrase-active);
+    }
+
+    /* Task #155: The tool-view sidebar fingerprint indicator (painted by
+       _globalSeedStatusUpdate) lives in an inline-styled element with no
+       class hook, so we target its ID directly. Mirrors the dashboard
+       badge's uppercase rule above — every fingerprint surface in the
+       app now renders ALL CAPS regardless of upstream string casing. */
+    #sidebar-seed-fp {
+      text-transform: uppercase;
+    }
+
+    /* ---- Universal fingerprint capitalization (match the header) ----
+       Every wallet fingerprint shown in a tool body renders ALL CAPS to
+       match the dashboard badge + sidebar indicator. text-transform is
+       PURELY VISUAL: it does not alter the underlying hex strings (so
+       every fingerprint string-comparison — e.g. the Seed XOR
+       reconstruction match — is untouched) and it does not affect any
+       color-coding (passphrase-vs-master colors are set via inline
+       `color` / classes, which this rule never touches).
+
+       Covers the shared active-seed accordion fp (every tool that hosts
+       the seed selector: Seed Management, Output Descriptor, BIP-85,
+       Seed XOR, Shamir, Seed QR) plus each tool's own generated-
+       fingerprint displays. Seed XOR's target-fingerprint spans are
+       injected via innerHTML and are handled at their injection sites.
+
+       Also covers the first-boot Onboarding backup flow: the
+       "write down your words" screen (#backup-fingerprint) and the
+       verification screen (#backup-verify-fingerprint), which were
+       missed in the original sweep and still rendered lowercase. */
+    .skb-seed-accordion__fp,
+    #arm-fingerprint, #arm-base-fp, #arm-pp-fp,
+    #desc-ms-local-fp, #desc-verify-fp, #desc-verify-my-fp,
+    #desc-print-fingerprint, #desc-print-pp-fingerprint,
+    #bip85-parent-fp, #bip85-child-fp,
+    #bip85-print-parent-fp, #bip85-print-child-fp,
+    #backup-fingerprint, #backup-verify-fingerprint {
+      text-transform: uppercase;
+    }
+    /* Removed: the vestigial green ::after status dot on the fingerprint
+       badge added visual noise without relaying useful information. The
+       fact that a fingerprint is rendered at all already signals
+       "Master Seed Active". */
+
+    .dash-identity-info {
+      flex: 1;
+    }
+    .dash-identity-info h3 {
+      margin: 0;
+      font-family: var(--skb-mono);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--skb-text);
+      letter-spacing: 0.04em;
+    }
+    .dash-identity-info p {
+      margin: 0.2rem 0 0;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.04em;
+    }
+
+
+    /* ---- Passphrase Card (Brutalist) ---- */
+    .dash-passphrase {
+      border: 2px solid var(--skb-border);
+      background: var(--skb-bg-secondary);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 2rem;
+      border-radius: 0;
+    }
+
+    .dash-pp-btn-cluster {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .dash-pp-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.85rem 1.1rem;
+      border: 2px solid var(--skb-border);
+      background: var(--skb-bg-tertiary);
+      font-family: var(--skb-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--skb-text);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 0;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .dash-pp-btn:hover {
+      background: var(--skb-bg-input);
+      border-color: rgba(224, 224, 224, 0.3);
+    }
+    .dash-pp-btn:active {
+      transform: translateY(1px);
+    }
+
+    .dash-pp-btn.btn-library {
+      border-color: var(--skb-border);
+      color: var(--skb-text-muted);
+      background: transparent;
+    }
+    .dash-pp-btn.btn-library:hover {
+      border-color: var(--skb-text-muted);
+      color: var(--skb-text);
+      background: transparent;
+    }
+
+    .dash-pp-btn.btn-apply {
+      border-color: var(--skb-secondary);
+      color: var(--skb-secondary);
+      background: rgba(52, 211, 153, 0.08);
+    }
+    .dash-pp-btn.btn-apply:hover {
+      background: var(--skb-secondary);
+      color: var(--skb-bg-primary);
+    }
+
+    .dash-pp-btn.btn-clear {
+      border-color: var(--skb-danger);
+      color: var(--skb-danger);
+      background: transparent;
+      padding: 0.85rem 0.7rem;
+    }
+    .dash-pp-btn.btn-clear:hover {
+      background: var(--skb-danger);
+      color: #fff;
+    }
+
+
+    /* ---- Unified Command Row (Fingerprint + Passphrase) ----
+       Horizontal consolidation of the old .dash-identity and .dash-passphrase
+       cards. We reuse both legacy class names on the wrapper so that
+       historical selectors (sidebar-mode hide rule, light-theme overrides,
+       etc.) keep matching without edits. The new `.dash-command-row` class
+       overrides the legacy `display: block` / column layout with a single
+       flex row that wraps gracefully on narrow screens. */
+    .dash-command-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem 1.1rem;
+      padding: 0.75rem 1.1rem;
+      /* Tighter vertical rhythm than the old two-card stack (which had
+         1.25rem padding + 1.5rem bottom margin + another 1.25rem + 2rem). */
+      margin-bottom: 0.75rem;
+    }
+
+    /* LEFT block: fingerprint badge + identity text */
+    .dash-command-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      flex: 0 0 auto;
+      order: 1;               /* Visual: leftmost. DOM order preserved. */
+    }
+
+    /* Downscale the fingerprint badge inside the command row so the row
+       doesn't dominate the page vertically. */
+    .dash-command-row .dash-fingerprint-badge {
+      font-size: 1rem;
+      padding: 0.5rem 0.95rem;
+      letter-spacing: 0.12em;
+    }
+    .dash-command-row .dash-identity-info {
+      flex: 0 0 auto;    /* Don't let it stretch and steal button space */
+    }
+    .dash-command-row .dash-identity-info h3 {
+      font-size: 0.8125rem;
+    }
+    .dash-command-row .dash-identity-info p {
+      font-size: 0.6875rem;
+      margin-top: 0.15rem;
+    }
+
+    /* RIGHT block (was middle): passphrase action buttons. Kept in DOM
+       source order between identity and input, but moved visually to the
+       far right via `order: 3` so tab traversal + querySelector walks are
+       not disturbed. */
+    .dash-command-btns {
+      display: flex;
+      gap: 0.4rem;
+      flex: 0 0 auto;
+      order: 3;               /* Visual: rightmost. */
+    }
+
+    /* Slightly more compact buttons inside the command row */
+    .dash-command-row .dash-pp-btn {
+      padding: 0.6rem 0.85rem;
+      font-size: 0.6875rem;
+    }
+    .dash-command-row .dash-pp-btn.btn-clear {
+      padding: 0.6rem 0.55rem;
+    }
+
+    /* MIDDLE block (was right): passphrase input. Now sits between the
+       identity and the Show/Library buttons via `order: 2`. The old
+       `margin-left: auto` right-anchor is gone — with the buttons pushed
+       further right via order: 3 and the input set to flex-grow, the
+       input naturally fills the available middle space and pushes the
+       buttons against the right edge without any margin gymnastics.
+       Kept as a flex column (rather than reverting to block) so the
+       input stretches to fill the wrap's width and the row's baseline
+       alignment with the buttons is preserved. */
+    .dash-command-input-wrap {
+      flex: 1 1 260px;
+      min-width: 220px;
+      order: 2;                /* Visual: middle. */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .dash-pp-confirm {
+      margin: 0.5rem 0 1.5rem;
+      padding: 0.75rem;
+      border: 2px solid var(--skb-passphrase-active, #a78bfa);
+      background: var(--skb-bg-tertiary);
+    }
+    .dash-pp-confirm__label { display: block; font-size: 0.8125rem; color: var(--skb-text); margin-bottom: 0.5rem; }
+    .dash-pp-confirm__row { display: flex; gap: 0.5rem; align-items: stretch; }
+    .dash-pp-confirm__row .dash-command-input { flex: 1; min-width: 0; }
+    .dash-pp-confirm__error { margin-top: 0.5rem; font-size: 0.8125rem; color: var(--skb-danger); }
+    .dash-command-input {
+      width: 100%;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      padding: 0.6rem 0.85rem;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      color: var(--skb-text);
+      border-radius: 0;
+      transition: border-color 0.1s;
+    }
+    .dash-command-input:focus {
+      outline: none;
+      border-color: var(--skb-primary);
+    }
+    .dash-command-input::placeholder {
+      color: var(--skb-text-dim);
+      opacity: 0.6;
+    }
+
+    /* On narrow screens, the input drops onto its own row below the
+       identity + buttons instead of squeezing. `order: 99` forces it to
+       the bottom of the flex-wrap so identity (order: 1) + buttons
+       (order: 3) stay together on the top row — otherwise the desktop
+       order: 2 would wedge the 100%-wide input between them and produce
+       three stacked rows. */
+    @media (max-width: 880px) {
+      .dash-command-input-wrap {
+        flex: 1 1 100%;
+        order: 99;
+      }
+    }
+
+

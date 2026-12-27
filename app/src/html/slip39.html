@@ -1,0 +1,117 @@
+    <!-- =============================================
+         STATE: SLIP-39 SHAMIR BACKUP (The Covenant)
+         ============================================= -->
+    <div id="state-slip39">
+        <div class="tool-hero">
+            <h2 class="tool-hero-title">Shamir<span>Backup</span></h2>
+            <p class="tool-hero-subtitle">SLIP-39 Shares of Your Seed Phrase</p>
+            <p class="tool-hero-desc">Split your 12/24-word seed phrase into SLIP-39 shares using Shamir&rsquo;s Secret Sharing &mdash; any 2 of 3, 3 of 5&hellip; Fewer shares than that reveal nothing. Recovering gives your words back.</p>
+            <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>SafeKeepVault&rsquo;s Shamir Recovery tool. These shares hold your seed phrase, not a standard SLIP-39 wallet. Recover them with SafeKeep: on a Trezor or in Sparrow they open a <em>different, empty</em> wallet.</span></p>
+        </div>
+
+        <!-- Step 1: choose (SHARE_TOOLS_DESIGN.md). Steps 2-4 are drawn
+             into #s39-flow by shared/share-flow-ui.js. -->
+        <div id="s39-setup">
+            <div class="skb-card" style="margin-bottom: 1rem;">
+                <!-- Seed Source -->
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.85rem; font-weight: 600; color: var(--skb-text);">Seed to Split</label>
+                        <span style="font-size: 0.7rem; color: var(--skb-text-muted);" id="s39-seed-source"></span>
+                    </div>
+                    <div id="s39-seed-display" style="display: none;">
+                        <!-- Seed Accordion (replaces .privacy-mask blur). Wrapper id is
+                             s39-seed-accordion; inner grid keeps id="s39-seed-grid". -->
+                        <div class="skb-seed-accordion" id="s39-seed-accordion" data-collapsed="1">
+                            <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                    onclick="seedAccordionToggle('s39-seed-accordion')">
+                                <span class="skb-seed-accordion__summary">
+                                    <span class="skb-seed-accordion__label">Last word</span>
+                                    <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                    <span class="skb-seed-accordion__sep">·</span>
+                                    <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                    <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                                </span>
+                                <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                            </button>
+                            <div class="skb-seed-accordion__panel">
+                                <div class="skb-seed-accordion__panel-inner">
+                                    <div class="bip85-out-grid" id="s39-seed-grid"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="s39-seed-empty" style="text-align: center; padding: 1.5rem; color: var(--skb-text-muted); font-size: 0.85rem;">
+                        No master seed loaded. Return to the Dashboard and load a seed first.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Threshold Configuration -->
+            <div class="skb-card" style="margin-bottom: 1rem;" id="s39-config">
+                <div style="font-size: 0.85rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.75rem;">Recovery Threshold</div>
+                <p style="font-size: 0.8rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">Choose how many shares are needed to recover the seed. The remaining shares serve as redundant backups.</p>
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                    <button type="button" class="skb-btn" id="s39-preset-2of3" style="flex: 1; background: var(--skb-primary); color: black; font-weight: 600;" onclick="s39_setPreset(2,3)">2 of 3</button>
+                    <button type="button" class="skb-btn" id="s39-preset-3of5" style="flex: 1; background: var(--skb-bg-input);" onclick="s39_setPreset(3,5)">3 of 5</button>
+                    <button type="button" class="skb-btn" id="s39-preset-4of7" style="flex: 1; background: var(--skb-bg-input);" onclick="s39_setPreset(4,7)">4 of 7</button>
+                    <button type="button" class="skb-btn" id="s39-preset-custom" style="flex: 1; background: var(--skb-bg-input);" onclick="s39_showCustom()">Custom</button>
+                </div>
+                <div id="s39-custom-config" style="display: none; margin-bottom: 0.75rem;">
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Required (M)</label>
+                            <input type="number" id="s39-custom-m" min="1" max="15" value="2"
+                                   style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.9rem; text-align: center;"
+                                   onchange="s39_onCustomChange()">
+                        </div>
+                        <span style="font-size: 1.1rem; color: var(--skb-text-muted); padding-top: 1rem;">of</span>
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Total (N)</label>
+                            <input type="number" id="s39-custom-n" min="2" max="16" value="3"
+                                   style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.9rem; text-align: center;"
+                                   onchange="s39_onCustomChange()">
+                        </div>
+                    </div>
+                    <div id="s39-custom-error" style="display: none; font-size: 0.75rem; color: var(--skb-danger); margin-top: 0.5rem;"></div>
+                </div>
+                <div id="s39-threshold-summary" style="font-size: 0.8rem; color: var(--skb-accent); font-weight: 500; text-align: center; padding: 0.5rem; background: rgba(3,218,198,0.08); border-radius: var(--skb-radius-sm);">
+                    Any <strong>2</strong> of <strong>3</strong> shares will recover your seed
+                </div>
+            </div>
+
+            <!-- SLIP-39 Passphrase (optional) -->
+            <div class="skb-card" style="margin-bottom: 1rem;" id="s39-passphrase-section">
+                <details>
+                    <summary style="font-size: 0.85rem; font-weight: 600; color: var(--skb-text); cursor: pointer; list-style: none;">
+                        <span style="margin-right: 0.5rem;">&#9660;</span> Advanced: Share Encryption Passphrase
+                    </summary>
+                    <div style="margin-top: 0.75rem;">
+                        <div style="background: rgba(255,60,60,0.1); border: 1px solid rgba(255,60,60,0.4); border-radius: var(--skb-radius-sm); padding: 0.75rem; margin-bottom: 0.75rem;">
+                            <div style="font-size: 0.8rem; font-weight: 700; color: var(--skb-danger); margin-bottom: 0.25rem;">&#9888; PERMANENT LOSS WARNING</div>
+                            <div style="font-size: 0.75rem; color: var(--skb-text);">If you set a SLIP-39 passphrase and forget it, your shares become <strong>permanently unrecoverable</strong> — even if you have all shares. This passphrase is separate from your BIP-39 wallet passphrase. Leave blank if unsure.</div>
+                        </div>
+                        <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">SLIP-39 Passphrase (printable ASCII only)</label>
+                        <input type="password" id="s39-passphrase" placeholder="Leave blank for no passphrase"
+                               style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem; margin-bottom: 0.5rem;"
+                               oninput="s39_onPassphraseInput()">
+                        <div id="s39-passphrase-confirm-wrap" style="display: none;">
+                            <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Confirm Passphrase</label>
+                            <input type="password" id="s39-passphrase-confirm" placeholder="Re-enter passphrase to confirm"
+                                   style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem; margin-bottom: 0.5rem;"
+                                   oninput="s39_onPassphraseConfirm()">
+                            <div id="s39-passphrase-match" style="display: none; font-size: 0.75rem; margin-top: 0.25rem;"></div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <button type="button" class="skb-btn skb-btn--primary" id="s39-generate-btn" style="width: 100%; padding: 0.75rem; font-size: 1rem; font-weight: 700;" onclick="s39_generateShares()">Make Shares</button>
+            <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0.75rem 0 0; text-align: center;">
+                Next, SafeKeep shows each share in turn. Write it down, then type it back so SafeKeep can check your copy.
+            </p>
+            <button type="button" class="skb-btn" style="width: 100%; margin-top: 1.25rem; padding: 0.65rem;" id="s39-check-btn" onclick="s39_openChecker()">Check Shares I Already Have</button>
+        </div>
+
+        <div id="s39-flow"></div>
+    </div>

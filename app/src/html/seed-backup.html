@@ -1,0 +1,102 @@
+        <!-- ======== BACKUP SCREEN (after generation, before dashboard) ======== -->
+        <div id="state-backup">
+            <div class="backup-container">
+                <!-- ---- PHASE 1: Show words ---- -->
+                <div id="backup-phase-words">
+                    <div class="backup-header">
+                        <h2>Write Down Your Recovery Words</h2>
+                        <p>Write these words down on paper in order. You can view them later from the Seed Management tool on the Dashboard, but always keep a physical backup.</p>
+                    </div>
+
+                    <div class="backup-fingerprint">
+                        Fingerprint: <strong id="backup-fingerprint">--------</strong>
+                    </div>
+
+                    <!-- Hybrid-entropy indicator: shown by transitionToBackup() ONLY when
+                         the seed came from the hardened 1-click path (generateHardenedEntropy).
+                         Hidden for manual Forge / BYOE generation. -->
+                    <div id="backup-entropy-badge" title="Seed hardened using browser cryptography mixed with environmental hardware timing and pointer jitter." style="display: none; align-items: center; justify-content: center; gap: 0.5rem; margin: 0 0 1rem; padding: 0.4rem 0.85rem; border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); background: rgba(247, 147, 26, 0.08); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--skb-primary); cursor: help;">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;">
+                            <path d="M12 3 4 6v5c0 4.4 3.1 7.9 8 9 4.9-1.1 8-4.6 8-9V6l-8-3Z"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                        <span>Hybrid Entropy Applied</span>
+                    </div>
+
+                    <div class="backup-word-grid" id="backup-word-grid">
+                        <!-- Filled by JS -->
+                    </div>
+
+                    <div class="backup-warning">
+                        <p><strong>If you lose these words, your bitcoin is gone forever.</strong> There is no recovery, no customer support, no reset. Store this backup in a physically secure location separate from this device.</p>
+                    </div>
+
+                    <div class="backup-confirm">
+                        <input type="checkbox" id="backup-confirm-check" onchange="onBackupConfirmChange()">
+                        <label for="backup-confirm-check">I have written down all <span id="backup-word-count-label">24</span> words in order and stored them securely.</label>
+                    </div>
+
+                    <button type="button" class="skb-btn skb-btn--primary" id="backup-proceed-verify-btn" disabled onclick="onBackupProceedToVerify()">
+                        Verify My Backup
+                    </button>
+                </div>
+
+                <!-- ---- PHASE 2: Verify backup ---- -->
+                <div id="backup-phase-verify" style="display: none;">
+                    <div class="backup-header">
+                        <h2>Verify Your Backup</h2>
+                        <p id="backup-verify-desc">Your words are now hidden. Prove you wrote them down correctly by entering the requested words from your backup, or scan your SeedQR.</p>
+                    </div>
+
+                    <div class="backup-fingerprint">
+                        Fingerprint: <strong id="backup-verify-fingerprint">--------</strong>
+                    </div>
+
+                    <!-- Word challenge inputs -->
+                    <div class="backup-challenge" id="backup-challenge-grid">
+                        <!-- Filled by JS: 3 word inputs -->
+                    </div>
+
+                    <div id="backup-challenge-status" style="display: none; text-align: center; margin: 0.75rem 0; font-family: var(--skb-mono); font-size: 0.875rem;"></div>
+
+                    <!-- OR divider + SeedQR scan option (hidden for new seeds) -->
+                    <div id="backup-scan-section">
+                        <div style="text-align: center; color: var(--skb-text-muted); font-size: 0.8125rem; margin: 1rem 0; font-family: var(--skb-mono); letter-spacing: 1px;">— OR —</div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-bottom: 0.75rem;" onclick="backupVerifyScan()">
+                            Scan SeedQR to Verify
+                        </button>
+                        <div id="backup-verify-qr-area" style="display: none; margin-bottom: 0.75rem;">
+                            <div id="backup-verify-qr-reader" style="width: 100%; min-height: 300px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                            <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="backupVerifyStopScan()">Cancel Scan</button>
+                        </div>
+                    </div>
+
+                    <!-- Back button to re-view words. Hidden once the quiz is
+                         passed (typed or scanned) so the user can't loop back
+                         into the words view and restart the challenge. -->
+                    <button type="button" id="backup-show-again-btn" class="skb-btn" style="width: 100%; margin-bottom: 0.5rem; opacity: 0.7;" onclick="onBackupShowWordsAgain()">
+                        Show Words Again
+                    </button>
+
+                    <button type="button" class="skb-btn skb-btn--primary" id="backup-continue-btn" disabled onclick="onBackupContinue()">
+                        Continue to Dashboard
+                    </button>
+                </div>
+
+                <!-- Temporary Session only: a way out without keeping the new
+                     seed. Lock wipes the session from memory and returns to the
+                     unlock screen (vault or another Temporary Session). -->
+                <div id="backup-ephemeral-exit" class="backup-exit" hidden>
+                    <button type="button" class="skb-btn backup-exit-btn" id="backup-exit-btn" onclick="backup_exitAsk()">Leave Without Keeping This Seed</button>
+                    <div id="backup-exit-confirm" class="backup-exit-confirm" hidden>
+                        <p>This is a Temporary Session, so nothing is kept: the new seed is wiped from memory. SafeKeep locks and goes back to the unlock screen, where you can open your vault or start another Temporary Session.</p>
+                        <div class="backup-exit-row">
+                            <button type="button" class="skb-btn" style="border-color: var(--skb-danger); color: var(--skb-danger);" onclick="backup_exitConfirm()">Discard and Lock</button>
+                            <button type="button" class="skb-btn" onclick="backup_exitCancel()">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+

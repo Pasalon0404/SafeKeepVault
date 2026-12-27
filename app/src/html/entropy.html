@@ -1,0 +1,317 @@
+        <!-- ============================================
+             STATE: THE FORGE — Unified Entropy Engine (Tool 6)
+             Shared by both dashboard access and onboarding.
+             eob_context ('forge' | 'onboarding') controls routing.
+             ============================================ -->
+        <div id="state-entropy">
+            <!-- Way out of the full-screen setup wizard (body.onboarding-forge
+                 hides the sidebar, the only other way back). eob_init sets its
+                 text; eob_cancel clears what was collected and returns to the
+                 welcome screen. -->
+            <button type="button" class="skb-btn eob-back-btn" id="eob-back-btn" onclick="eob_cancel()">&larr; Back to Welcome</button>
+            <!-- Context-aware header: swapped by eob_init() -->
+            <div class="tool-hero">
+                <h2 class="tool-hero-title" id="eob-title">Entropy<span>Generator</span></h2>
+                <p class="tool-hero-subtitle" id="eob-subtitle-label">Generate secure cryptographic randomness</p>
+                <p class="tool-hero-desc" id="eob-subtitle">Build your own entropy. Mix physical dice, playing cards, mouse movement and camera noise to create a private key.</p>
+            </div>
+
+            <!-- 12/24 Toggle — default 12 words (128 bits) -->
+            <div class="eob-word-toggle">
+                <button type="button" id="eob-btn-12" class="active" onclick="eob_setWordCount(12)">12 Words (128 bits)</button>
+                <button type="button" id="eob-btn-24" onclick="eob_setWordCount(24)">24 Words (256 bits)</button>
+            </div>
+
+            <!-- EASY BUTTON: one-click CSPRNG seed generation (the default,
+                 frictionless path). Reuses the prominent .eob-forge-btn style.
+                 Wired to eob_generateSecureSeed(), which draws 16/32 bytes from
+                 crypto.getRandomValues() (per the selected word count) and hands
+                 them straight to the same finalize path the manual Forge uses. -->
+            <div class="eob-easy-area" style="margin: 0.75rem 0 1.25rem;">
+                <button type="button" class="eob-forge-btn" id="eob-easy-btn" style="width: 100%;" onclick="eob_generateSecureSeed()">
+                    Generate Secure Seed
+                </button>
+                <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.6rem 0 0; text-align: center;">
+                    Instantly creates a seed from your device's secure random number generator (CSPRNG). Recommended for most users.
+                </p>
+            </div>
+
+            <!-- ADVANCED: legacy manual physical-entropy collection. Hidden by
+                 default behind a <details> accordion so standard users see the
+                 one-click path above; advanced users can expand to mix physical
+                 dice, playing cards, mouse movement, and webcam noise. The forge
+                 button + entropy meter live inside here too, since they only
+                 matter for the manual flow. -->
+            <details class="eob-advanced" style="margin-bottom: 1rem;">
+                <summary style="cursor: pointer; font-weight: 600; padding: 0.6rem 0; color: var(--skb-text-muted); font-size: 0.85rem;">Advanced: Provide Manual Physical Entropy</summary>
+
+            <!-- Mode: Mixed (all sources + device randomness) or Verifiable dice
+                 (SeedSigner/COLDCARD method, dice only, nothing mixed in).
+                 Switched by eob_setEntropyMode(). -->
+            <div class="eob-word-toggle eob-mode-toggle" role="group" aria-label="Entropy mode">
+                <button type="button" id="eob-mode-mixed" class="active" onclick="eob_setEntropyMode('mixed')">Mixed (recommended)</button>
+                <button type="button" id="eob-mode-verifiable" onclick="eob_setEntropyMode('verifiable')">Verifiable Dice</button>
+                <button type="button" id="eob-mode-words" onclick="eob_setEntropyMode('words')">Draw Your Own Words</button>
+            </div>
+            <p id="eob-mode-desc-mixed" class="eob-mode-desc">
+                Your dice, cards, mouse and camera input is hashed and mixed with the device's random number generator. The seed is safe if either is good, but it can't be reproduced on another device.
+            </p>
+            <div id="eob-mode-desc-verifiable" class="eob-mode-desc eob-verify-panel" hidden>
+                <strong>Dice only, nothing else mixed in.</strong> The seed is the SHA-256 of your rolls, the same method SeedSigner and COLDCARD use, so you can check it on one of them. Roll exactly <span id="eob-verify-needed">50</span> times. Press Backspace to undo a typo.
+                <ul>
+                    <li><strong>SeedSigner:</strong> Tools &rarr; New seed &rarr; Dice rolls, then pick the same word count.</li>
+                    <li><strong>COLDCARD:</strong> New Seed Words &rarr; Advanced / Tools &rarr; Dice Rolls (wording varies by model and firmware).</li>
+                    <li><strong>Ian Coleman&rsquo;s BIP39 tool:</strong>
+                        <ol class="eob-verify-steps">
+                            <li>Check <em>Show entropy details</em>.</li>
+                            <li>Choose entropy type <strong>Base 10</strong> (not Dice, which counts a 6 as 0 and gives different words).</li>
+                            <li class="eob-verify-key-step"><strong>Set Mnemonic Length to <span id="eob-verify-words">12</span> words</strong>, the word count you chose here (12 or 24). Its default, &ldquo;Use Raw Entropy&rdquo;, does not hash the rolls and always gives different words. It is in the entropy details, below the entropy box, and is easy to miss.</li>
+                            <li>Type the rolls as digits 1&ndash;6.</li>
+                        </ol>
+                    </li>
+                </ul>
+                Enter the same rolls in the same order. If the words don't match exactly, don't use this seed. The security depends entirely on your dice: use a fair die, and never let anyone see or record the rolls.
+                <p class="eob-verify-warning"><strong>Check a website only with practice rolls.</strong> Your rolls <em>are</em> your seed: typing your real rolls into a web page on an online computer gives your seed to that computer. To check real rolls with Ian Coleman&rsquo;s tool, use its offline copy on a computer that never goes online again. SeedSigner and COLDCARD are offline devices, so they are safe for this.</p>
+            </div>
+
+            <div id="eob-mode-desc-words" class="eob-mode-desc eob-verify-panel" hidden>
+                <strong>Your own randomness, every bit of it.</strong> You draw the first <span class="eob-words-n">11</span> words by hand and flip a coin <span class="eob-flips-n">7</span> times; SafeKeep works out the last word. Nothing else is mixed in.
+                <ol>
+                    <li>Put the 2048 BIP-39 words on slips (or the numbers 1&ndash;2048, and look each number up in the word list), mix them in a bag, and draw one. Write it down, <strong>put it back</strong>, mix again, and draw the next. Repeat until you have <span class="eob-words-n">11</span> words.</li>
+                    <li>Flip a fair coin <span class="eob-flips-n">7</span> times: <strong>Heads = 1, Tails = 0</strong>.</li>
+                    <li>Enter the words and the flips below, in the order you drew and flipped them.</li>
+                </ol>
+                To check the last word, use SeedSigner&rsquo;s <strong>Tools &rarr; Calc 12th/24th word &rarr; Coin flip entropy</strong> with the same words and flips: it shows the same last word.
+                <p class="eob-verify-warning"><strong>Draw the words; never choose them.</strong> Words you pick yourself, or remember, follow patterns that an attacker can guess, however random they feel. The seed is only as random as your draw and your coin.</p>
+            </div>
+
+            <div class="eob-meter-note" id="eob-meter-note">The meter counts only randomness you add. The device's random number generator is always mixed in as well.</div>
+
+            <!-- Entropy meter and Generate Seed in one bar that stays at the top
+                 of the tool while the sources below are scrolled, so the meter
+                 is always in view (position: sticky in #state-entropy). -->
+            <div class="eob-meter-wrap eob-meter-bar" id="eob-meter-bar">
+                <div class="eob-meter-main">
+                    <div class="eob-meter-header">
+                        <span class="eob-meter-label" id="eob-meter-label">Your Entropy</span>
+                        <span class="eob-meter-bits" id="eob-meter-bits">0 / 128 bits from you</span>
+                        <span class="eob-meter-pct" id="eob-meter-pct">0%</span>
+                    </div>
+                    <div class="eob-meter-track">
+                        <div class="eob-meter-fill" id="eob-meter-fill"></div>
+                    </div>
+                    <!-- The seed so far: a share of its words as the meter fills,
+                         all changing with every addition. Never the last word
+                         (shared/entropy-preview.js). -->
+                    <div class="eob-preview" id="eob-preview" hidden aria-hidden="true">
+                        <div class="eob-preview-grid" id="eob-preview-grid"></div>
+                        <p class="eob-preview-note" id="eob-preview-note">Your seed so far. Every roll changes these words, and more appear as the meter fills. The last word appears once the seed is made.</p>
+                    </div>
+                    <p class="eob-forge-hint" id="eob-forge-hint">
+                        Collect enough entropy to enable the forge button.
+                    </p>
+                </div>
+                <button type="button" class="eob-forge-btn eob-forge-btn--bar" id="eob-forge-btn" disabled onclick="eob_forgeSeed()">
+                    Forge Seed
+                </button>
+            </div>
+
+            <!-- Input methods: physical dice, playing cards, mouse, camera -->
+            <div class="eob-methods">
+
+                <!-- Draw Your Own Words mode only: drawn words + coin flips -->
+                <div class="eob-method-card eob-method-card--wide" id="eob-card-words" hidden>
+                    <h4>Your Drawn Words</h4>
+                    <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
+                        Type each word as you drew it. The first four letters are enough.
+                    </p>
+                    <div id="eob-words-grid"></div>
+                    <div class="eob-words-flips">
+                        <label for="eob-flips-input" style="font-size: 0.8rem; font-weight: 600;">Coin flips</label>
+                        <input type="text" id="eob-flips-input" placeholder="Press H or T (or 1 / 0)..."
+                               autocomplete="off" spellcheck="false"
+                               style="box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-border); border-radius: 4px; color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9rem; text-align: center;"
+                               onkeydown="eob_handleFlipKey(event)">
+                        <span class="eob-dice-display" id="eob-flips-display" style="min-width: 6rem; margin: 0;"></span>
+                        <span style="font-size: 0.75rem; color: var(--skb-text-muted);"><span id="eob-flips-count">0</span> of <span class="eob-flips-n">7</span> flips &middot; Backspace undoes</span>
+                    </div>
+                    <div id="eob-words-gate" class="eob-words-gate" role="status" aria-live="polite" hidden></div>
+                    <label id="eob-words-confirm" class="eob-dice-confirm">
+                        <input type="checkbox" id="eob-words-confirm-check" onchange="eob_updateMeter()">
+                        <span>I drew these words at random and flipped a real coin. I didn&rsquo;t choose any of them.</span>
+                    </label>
+                </div>
+
+                <!-- Method A: Manual Dice -->
+                <div class="eob-method-card" id="eob-card-dice">
+                    <h4>Manual Dice</h4>
+                    <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
+                        Roll physical dice and press 1-6. Each roll adds ~2.58 bits.
+                        Backspace removes the last roll.
+                    </p>
+                    <input type="text" id="eob-dice-input" class="eob-entry"
+                           placeholder="&#9998; Click here, then type your rolls (1&ndash;6)"
+                           data-idle="&#9998; Click here, then type your rolls (1&ndash;6)"
+                           data-typing="Type your rolls now: 1&ndash;6, Backspace to undo"
+                           aria-label="Type your dice rolls here, 1 to 6"
+                           autocomplete="off" spellcheck="false"
+                           onfocus="this.placeholder=this.dataset.typing" onblur="this.placeholder=this.dataset.idle"
+                           onkeydown="eob_handleDiceKey(event)">
+                    <div class="eob-dice-display" id="eob-dice-display" onclick="document.getElementById('eob-dice-input').focus()"></div>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
+                        <span id="eob-dice-count">0</span> rolls
+                    </div>
+                    <!-- Fairness check on the hand-entered rolls. -->
+                    <div id="eob-dice-fairness" class="eob-dice-fairness" role="status" aria-live="polite" hidden></div>
+                    <!-- Verifiable mode only: unusual but not impossible rolls need the user's say-so. -->
+                    <label id="eob-dice-confirm" class="eob-dice-confirm" hidden>
+                        <input type="checkbox" id="eob-dice-confirm-check" onchange="eob_updateMeter()">
+                        <span>These are real rolls of a physical die, entered as rolled. Use them anyway.</span>
+                    </label>
+                </div>
+
+                <!-- Method B: Playing Cards -->
+                <div class="eob-method-card" id="eob-card-cards">
+                    <h4>Playing Cards</h4>
+                    <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
+                        Shuffle a 52-card deck thoroughly (at least 7 riffle shuffles), then enter the cards from the top: rank, then suit. A full deck adds ~225 bits.
+                    </p>
+                    <input type="text" id="eob-cards-input" class="eob-entry"
+                           placeholder="&#9998; Click here, then type the cards"
+                           data-idle="&#9998; Click here, then type the cards"
+                           data-typing="Type the cards now: rank, then suit"
+                           aria-label="Type the cards here, rank then suit"
+                           autocomplete="off" spellcheck="false"
+                           onfocus="this.placeholder=this.dataset.typing" onblur="this.placeholder=this.dataset.idle"
+                           onkeydown="eob_handleCardKey(event)">
+                    <div class="eob-dice-display" id="eob-cards-display" onclick="document.getElementById('eob-cards-input').focus()"></div>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
+                        Ranks A 2&ndash;9 T/0 J Q K &middot; suits S H D C &middot; Backspace undoes
+                    </div>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
+                        <span id="eob-cards-count">0</span> of 52 cards from this deck
+                    </div>
+                    <button type="button" class="skb-btn" id="eob-cards-newdeck" style="width: 100%; margin-top: 0.5rem;" onclick="eob_newDeck()" disabled>
+                        Reshuffle &amp; Start a New Deck
+                    </button>
+                </div>
+
+                <!-- Method C: Mouse Wiggle -->
+                <div class="eob-method-card" id="eob-card-wiggle">
+                    <h4>Mouse Wiggle</h4>
+                    <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
+                        Move your cursor inside the zone. Each sample counts as 0.25 bits, since hand movement is partly predictable, and the mouse can fill at most half the meter.
+                    </p>
+                    <div class="eob-wiggle-zone" id="eob-wiggle-zone">
+                        Move cursor here
+                    </div>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted); margin-top: 0.25rem; text-align: center;">
+                        <span id="eob-wiggle-count">0</span> samples captured &middot; <span id="eob-wiggle-bits">0 / 64</span> bits from the mouse
+                    </div>
+                    <div id="eob-wiggle-full" hidden style="font-size: 0.75rem; color: var(--skb-warning, #f59e0b); margin-top: 0.35rem; text-align: center; line-height: 1.5;">
+                        The mouse has added all it can for this seed. More movement is still mixed in but adds no bits: use dice, cards or camera noise for the rest. Reset clears it.
+                    </div>
+                </div>
+
+                <!-- Method D: Webcam Noise -->
+                <div class="eob-method-card" id="eob-card-cam">
+                    <h4>Video Noise</h4>
+                    <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
+                        Captures sensor noise (the lowest bit of each pixel's color). A frame counts as 4 bits only if its noise changed since the last frame. Each press turns the camera on for about a second, takes 5 frames, then turns it off.
+                    </p>
+                    <button type="button" class="skb-btn" id="eob-cam-btn" style="width: 100%; margin-bottom: 0.5rem;" onclick="eob_captureVideoNoise()">
+                        Capture Video Noise
+                    </button>
+                    <div style="font-size: 0.7rem; color: var(--skb-text-muted); text-align: center;">
+                        <span id="eob-cam-count">0</span> frames captured
+                    </div>
+                    <video id="eob-cam-preview" autoplay playsinline muted
+                           style="display: none; width: 100%; border-radius: 4px; margin-top: 0.5rem; border: 1px solid var(--skb-border);"></video>
+                    <canvas id="eob-cam-canvas" style="display: none;"></canvas>
+                </div>
+            </div>
+
+            <!-- The pool itself (collapsed): its live SHA-256 and the raw text -->
+            <details id="eob-pool-wrap" style="margin-bottom: 1rem;">
+                <summary style="font-size: 0.8rem; color: var(--skb-text-muted); cursor: pointer;">
+                    <span class="eob-hash-dot" id="eob-hash-dot"></span> Show the entropy pool (live SHA-256 and raw data)
+                </summary>
+                <div class="eob-live-hash" id="eob-live-hash-wrap">
+                    <div class="eob-live-hash-label">Live Pool Hash (SHA-256)</div>
+                    <div class="eob-hash-display" id="eob-hash-display">
+                        0000000000000000000000000000000000000000000000000000000000000000
+                    </div>
+                </div>
+                <div class="eob-live-hash-label">Raw pool</div>
+                <div class="eob-pool-raw" id="eob-pool-raw">—</div>
+            </details>
+            </details>
+            <!-- /ADVANCED accordion -->
+
+            <!-- Forge Result (shown after forging in dashboard/forge context only) -->
+            <div id="eob-forge-result" style="display: none;">
+                <div class="skb-card" style="margin-top: 1.5rem;">
+                    <div style="font-size: 0.85rem; font-weight: 700; color: var(--skb-primary); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;">Generated Entropy Result</div>
+
+                    <!-- Hybrid-entropy indicator: toggled by _eobFinalizeEntropy() ONLY when
+                         the seed came from the hardened 1-click path (_eobEntropyMode==='hardened').
+                         Hidden the moment a manual Forge generation re-renders this area. -->
+                    <div id="eob-entropy-badge" title="Seed hardened using browser cryptography mixed with environmental hardware timing and pointer jitter." style="display: none; align-items: center; justify-content: center; gap: 0.5rem; margin: 0 0 1rem; padding: 0.4rem 0.85rem; border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); background: rgba(247, 147, 26, 0.08); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; color: var(--skb-primary); cursor: help;">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;">
+                            <path d="M12 3 4 6v5c0 4.4 3.1 7.9 8 9 4.9-1.1 8-4.6 8-9V6l-8-3Z"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                        <span>Hybrid Entropy Applied</span>
+                    </div>
+
+                    <!-- The words are the seed and the backup, so they come first and
+                         alone. Hex and binary are the same secret in other forms,
+                         useful only for checking by hand, so they stay closed. -->
+                    <div style="margin-bottom: 1rem;">
+                        <div style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">BIP-39 Words</div>
+                        <div id="eob-result-words" class="bip85-out-grid"></div>
+                    </div>
+
+                    <!-- Save to the Seed Vault: straight from here, so the words never
+                         go through the clipboard. Only once they're written down:
+                         a seed kept only on this flash drive is lost with it. -->
+                    <div class="eob-sv" id="eob-sv" hidden>
+                        <div class="eob-sv-title">Save to the Seed Vault</div>
+                        <p class="eob-sv-note">Keep this seed in the Seed Vault on this flash drive, to switch to it from the Dashboard. Write the words down first: if the flash drive fails or is lost, a seed kept only here is gone.</p>
+                        <div id="eob-sv-form">
+                            <label class="eob-sv-label" for="eob-sv-name">Name</label>
+                            <input type="text" id="eob-sv-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. Savings 2027" oninput="eob_svUpdate()">
+                            <label class="eob-sv-check"><input type="checkbox" id="eob-sv-written" onchange="eob_svUpdate()"> I’ve written these words down.</label>
+                            <button type="button" class="skb-btn skb-btn--primary" id="eob-sv-save" disabled onclick="eob_saveToVault()">Save to the Seed Vault</button>
+                        </div>
+                        <p class="eob-sv-msg" id="eob-sv-msg" role="status"></p>
+                        <button type="button" class="skb-btn" id="eob-sv-switch" hidden onclick="eob_svSwitch()">Switch to It Now</button>
+                    </div>
+
+                    <details id="eob-result-tech">
+                        <summary style="font-size: 0.8rem; color: var(--skb-text-muted); cursor: pointer;">Show technical details (hex and binary)</summary>
+                        <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0.6rem 0 0.75rem; line-height: 1.5;">
+                            These are the same secret as your words, in other forms, for checking by hand: for example, comparing the SHA-256 of your dice rolls in Verifiable Dice, or working out each word from its 11 bits. They are not a backup: write down the words.
+                        </p>
+                        <div style="margin-bottom: 1rem;">
+                            <button type="button" class="skb-btn" onclick="eob_copyResult()">Copy Seed Words</button>
+                            <p style="font-size: 0.72rem; color: var(--skb-text-muted); margin: 0.35rem 0 0;">Copying puts the words on the clipboard, where other programs can read them. Reset Tool clears it.</p>
+                        </div>
+                        <div style="margin-bottom: 1rem;">
+                            <div id="eob-result-hex-label" style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Raw Hex</div>
+                            <div id="eob-result-hex" style="padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.78rem; color: var(--skb-text); word-break: break-all; user-select: all;"></div>
+                        </div>
+                        <div>
+                            <div style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Raw Binary</div>
+                            <div id="eob-result-bin" style="padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.68rem; color: var(--skb-text); word-break: break-all; user-select: all; max-height: 5rem; overflow-y: auto;"></div>
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <!-- Reset Tool -->
+            <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--skb-border);">
+                <button type="button" class="skb-btn" style="width: 100%; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; font-size: 0.82rem; padding: 0.6rem;" onclick="eob_clearAll()">Reset Tool — Clear All Data</button>
+            </div>
+        </div>
+

@@ -1,0 +1,391 @@
+        <!-- ======== STATE: PSBT SIGNER ======== -->
+        <div id="state-psbt-signer">
+
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">PSBT<span>Signer</span></h2>
+                <p class="tool-hero-subtitle">sign a transaction</p>
+                <p class="tool-hero-desc">Review and sign Partially Signed Bitcoin Transactions entirely offline. Inspect each detail of the transaction before committing your signature.</p>
+            </div>
+
+            <!-- Step indicator -->
+            <div class="psbt-steps">
+                <div class="psbt-step active" id="psbt-step-ingest">Load</div>
+                <div class="psbt-step" id="psbt-step-review">Review</div>
+                <div class="psbt-step" id="psbt-step-sign">Sign</div>
+                <div class="psbt-step" id="psbt-step-export">Send back</div>
+            </div>
+
+            <!-- Status banner -->
+            <div id="psbt-status" style="display: none;"></div>
+
+            <!-- ---- PHASE 1: INGEST ---- -->
+            <div id="psbt-phase-ingest">
+                <div class="psbt-card">
+                    <div class="psbt-card-title">Load Unsigned PSBT</div>
+                    <div class="psbt-ingest-actions">
+                        <button type="button" class="psbt-ingest-btn" onclick="psbtStartCameraScan()">
+                            <div>
+                                <div class="psbt-ingest-label">Scan Unsigned PSBT</div>
+                                <div class="psbt-ingest-sub">Supports static and animated QR codes (UR and BBQr formats), and .psbt files sent with The Courier.</div>
+                            </div>
+                        </button>
+                        <button type="button" class="psbt-ingest-btn" onclick="psbtLoadFromTransfer()">
+                            <div>
+                                <div class="psbt-ingest-label">Load PSBT from Transfer Drive</div>
+                                <div class="psbt-ingest-sub">Select a .psbt file from the Transfer partition.</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- A second flash drive carrying transactions (SIGNING_DRIVE_DESIGN.md).
+                         Filled by psbtFlashRefresh() from SafeKeepOS.getFlashDrive(). -->
+                    <div id="psbt-flash-in" style="display: none; margin-top: 1rem;"></div>
+
+                    <!-- Camera scanner (hidden until activated) -->
+                    <div id="psbt-camera-home">
+                    <div class="psbt-scanner-wrap" id="psbt-camera-wrap">
+                        <div id="psbt-camera-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden;"></div>
+                        <div class="psbt-scan-status" id="psbt-scan-status">Awaiting QR code...</div>
+                        <button type="button" class="skb-btn" style="margin-top: 0.75rem; padding: 0.4rem 1rem; font-size: 0.8125rem; border-color: var(--skb-danger); color: var(--skb-danger);"
+                                onclick="psbtCancelCameraScan()">Cancel Scan</button>
+                    </div>
+                    </div>
+
+                    <!-- Hidden file input for Transfer Drive -->
+                    <input type="file" id="psbt-file-input" data-skfp-title="Choose a PSBT to sign" accept=".psbt" style="display: none;" onchange="psbtHandleFileSelect(event)">
+                </div>
+            </div>
+
+            <!-- ---- PHASE 2: REVIEW ---- -->
+            <div id="psbt-phase-review" style="display: none;">
+                <!-- Gated notice shown in place of the audit when the active
+                     fingerprint does not match the PSBT signer. Cleared and
+                     hidden the moment the fingerprint matches or Force Sign
+                     is ticked. -->
+                <div id="psbt-audit-gated-notice" class="psbt-card" style="display: none; border-color: var(--skb-danger);">
+                    <div class="psbt-card-title" style="color: var(--skb-danger);">&#9888; Signer Fingerprint Mismatch</div>
+                    <p style="font-size: 0.875rem; color: var(--skb-text-muted); margin: 0 0 0.6rem;">
+                        The active fingerprint doesn't match any signer declared in this PSBT. The
+                        <strong>Transaction Audit</strong> and destination verification checklist are hidden until the
+                        correct key is loaded &mdash; reviewing addresses you can't sign would be misleading.
+                    </p>
+                    <p style="font-size: 0.875rem; color: var(--skb-text-muted); margin: 0;">
+                        Unlock the audit by either (a) entering the correct <strong>BIP-39 passphrase</strong> below,
+                        (b) switching to a <strong>Temporary Seed</strong>, or (c) checking
+                        <strong>Force Sign by Pubkey Match</strong> if you are certain the loaded seed is correct.
+                    </p>
+                </div>
+                <div id="psbt-sigcheck-review"></div>
+                <div class="psbt-card" id="psbt-audit-card">
+                    <div class="psbt-card-title">Transaction Audit</div>
+                    <div id="psbt-review-outputs"></div>
+                    <div id="psbt-review-fee"></div>
+                </div>
+
+                <!-- Key source selection -->
+                <div class="psbt-card" id="psbt-signing-key-card">
+                    <div class="psbt-card-title" id="psbt-signing-key-title">Signing Key</div>
+
+                    <!-- Fingerprint match indicator -->
+                    <div id="psbt-fp-match-area" style="margin-bottom: 1rem;"></div>
+
+                    <!-- Routine case (your vault seed matches): one line. Another seed,
+                         a passphrase or the Library are behind this; it opens by itself
+                         when the fingerprint doesn't match (_psbtRenderFingerprintMatch). -->
+                    <details class="psbt-fold" id="psbt-key-more">
+                    <summary>Use a different seed, or a passphrase</summary>
+                    <div class="psbt-fold__body">
+                    <div class="psbt-key-toggle">
+                        <button type="button" class="active" id="psbt-key-vault" onclick="psbtSetKeySource('vault')">Vault Seed</button>
+                        <button type="button" id="psbt-key-temp" onclick="psbtSetKeySource('temp')">Temporary Seed</button>
+                    </div>
+
+                    <div id="psbt-vault-info" style="font-size: 0.875rem; color: var(--skb-text-muted);">
+                        Signing with the master seed loaded at boot. Fingerprint: <strong id="psbt-vault-fp" data-lifehash="20" style="font-family: var(--skb-mono); color: var(--skb-primary);">--------</strong>
+                    </div>
+
+                    <div class="psbt-temp-seed-area" id="psbt-temp-seed-area">
+                        <!-- Hidden backing store — kept in sync with the grid so legacy
+                             sign-time readers and the paranoid wipe continue to work. -->
+                        <textarea id="psbt-temp-seed-input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-hidden="true" tabindex="-1" style="position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none;"></textarea>
+
+                        <!-- Word count toggle -->
+                        <div class="rst-word-toggle" style="margin-bottom: 0.75rem;">
+                            <button type="button" id="ptmp-btn-12" onclick="ptmp_setWordCount(12)">12 Words</button>
+                            <button type="button" id="ptmp-btn-24" class="active" onclick="ptmp_setWordCount(24)">24 Words</button>
+                        </div>
+
+                        <!-- Predictive BIP-39 word grid -->
+                        <div class="rst-grid" id="ptmp-grid"></div>
+
+                        <!-- Validation status -->
+                        <div class="rst-status" id="ptmp-status"></div>
+
+                        <button type="button" class="skb-btn" id="psbt-seed-scan-btn"
+                                onclick="psbtStartSeedScan()"
+                                style="margin-top: 0.5rem; width: 100%; padding: 0.5rem; font-size: 0.875rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem; background: var(--skb-bg-card); border: 1px dashed var(--skb-primary); color: var(--skb-primary); border-radius: var(--skb-radius-sm); cursor: pointer;">
+                            Scan Seed QR
+                        </button>
+                        <!-- Camera area for seed scanning (reuses same SKScanner instance) -->
+                        <div class="psbt-scanner-wrap" id="psbt-seed-camera-wrap">
+                            <div id="psbt-seed-camera-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden;"></div>
+                            <div class="psbt-scan-status" id="psbt-seed-scan-status">Point camera at SeedQR...</div>
+                            <button type="button" class="skb-btn" style="margin-top: 0.75rem; padding: 0.4rem 1rem; font-size: 0.8125rem; border-color: var(--skb-danger); color: var(--skb-danger);"
+                                    onclick="psbtStopSeedScan()">Cancel Scan</button>
+                        </div>
+                        <div class="psbt-temp-seed-hint">This seed is NEVER saved to disk. It will be zeroed from memory after signing or when you leave this tool.</div>
+                    </div>
+
+                    <!-- Optional passphrase -->
+                    <div style="margin-top: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted);">BIP-39 Passphrase (optional)</label>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" class="skb-btn" id="psbt-pp-vis-btn" onclick="skui_toggleVis('psbt-passphrase', 'psbt-pp-vis-btn')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                                <button type="button" class="skb-btn" id="psbt-cipher-btn" onclick="psbt_showCipherDropdown()"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                    &#9919; Library
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Cipher Dropdown -->
+                        <div id="psbt-cipher-dropdown" style="display: none; margin-top: 0.35rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;">
+                            <div id="psbt-cipher-list" style="font-size: 0.8125rem; color: var(--skb-text-dim); text-align: center; padding: 0.5rem 0;">Loading...</div>
+                        </div>
+                        <input type="password" id="psbt-passphrase" placeholder="Leave blank if none" autocomplete="off"
+                               oninput="psbtOnPassphraseChanged()"
+                               style="width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
+                        <div id="psbt-cipher-loaded-label" style="display: none; font-size: 0.75rem; color: var(--skb-primary); margin-top: 0.25rem; font-weight: 600;">
+                            &#9919; Loaded from Library: <span id="psbt-cipher-loaded-name"></span>
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.3rem;">
+                            A passphrase changes the master fingerprint. If the PSBT was created with a passphrase-derived wallet, you must enter it here too.
+                        </div>
+                    </div>
+                    </div>
+                    </details>
+
+                    <!-- Force sign override: rarely needed; opens by itself on a fingerprint mismatch. -->
+                    <details class="psbt-fold" id="psbt-advanced">
+                    <summary>Advanced</summary>
+                    <div class="psbt-fold__body">
+                        <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8125rem; color: var(--skb-text-muted);">
+                            <input type="checkbox" id="psbt-force-sign" onchange="_psbtUpdateAuditGate()" style="margin-top: 0.15rem; accent-color: var(--skb-primary);">
+                            <span><strong style="color: var(--skb-text);">Force Sign by Pubkey Match</strong><br>
+                            Signs by deriving each path and matching pubkeys instead of fingerprints. Use this only when your seed is correct but the fingerprints genuinely don't match &mdash; e.g. a stripped-fingerprint multisig PSBT. Not needed for ordinary wildcard PSBTs (BlueWallet) &mdash; those sign automatically.</span>
+                        </label>
+                    </div>
+                    </details>
+                </div>
+
+                <!-- Task #144: sign-button-adjacent status banner. The
+                     primary #psbt-status banner sits at the top of the
+                     tool (after the step indicator) and is correct for
+                     ingest- and export-phase feedback, but during the
+                     Review phase the user has typically scrolled down
+                     to the Sign Transaction button — a top-of-page
+                     error there reads as an unresponsive UI. This
+                     sibling is painted in lockstep with #psbt-status by
+                     psbtShowStatus(), so signing errors, the
+                     "Signing transaction…" progress message, and any
+                     other review-phase feedback land within the user's
+                     existing field of view without altering any of the
+                     30+ psbtShowStatus(...) call sites. -->
+                <div id="psbt-sign-bar">
+                <div id="psbt-sign-status" style="display: none;"></div>
+
+                <div class="psbt-actions">
+                    <button type="button" class="skb-btn btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtResetToIngest()">Load Different</button>
+                    <button type="button" class="skb-btn skb-btn--primary" id="psbt-sign-btn" style="padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 700;" onclick="psbtDoSign()">Sign Transaction</button>
+                </div>
+                </div>
+            </div>
+
+            <!-- ---- PHASE 3: EXPORT ---- -->
+            <div id="psbt-phase-export" style="display: none;">
+                <div id="psbt-export-status"></div>
+                <div id="psbt-sigcheck-export"></div>
+
+                <!-- Multisig co-signing card (filled by _psbtUpdateCosignCard):
+                     signature count, cosigners, and "Sign with Coldcard" /
+                     "Sign with another seed" when signatures are still needed. -->
+                <div class="psbt-card" id="psbt-cosign-card" style="display: none;"></div>
+
+                <!-- Co-signing with a hardware wallet that uses QR codes: it scans
+                     the QR code below, and SafeKeep scans its reply (_psbtTakeReply).
+                     The camera view moves into psbt-reply-camera while it's used here. -->
+                <div class="psbt-card" id="psbt-reply-card" style="display: none;">
+                    <div class="psbt-card-title">Sign with a QR hardware wallet</div>
+                    <ol style="margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.875rem; line-height: 1.6;">
+                        <li>On the device (SeedSigner, Krux or another hardware wallet with a camera), load its seed, choose to scan, and point it at the QR code further down this screen.</li>
+                        <li>Check the amounts and addresses on its screen, then approve.</li>
+                        <li>When it shows its own QR code, click <b>Scan the Signed Reply</b> and hold the device up to this computer&rsquo;s camera.</li>
+                    </ol>
+                    <p class="psbt-quiet-note">Some devices show your change as a payment until they know the wallet. If yours does, first show it the wallet&rsquo;s QR code from the Output Descriptor tool.</p>
+                    <div id="psbt-reply-status" role="status" aria-live="polite"></div>
+                    <div id="psbt-reply-camera"></div>
+                    <div class="psbt-actions" style="margin-top: 0.5rem;">
+                        <button type="button" class="skb-btn skb-btn--primary" id="psbt-reply-scan-btn" onclick="psbtReplyScan()">Scan the Signed Reply</button>
+                        <button type="button" class="skb-btn" onclick="psbtReplyClose()">Close</button>
+                    </div>
+                </div>
+
+                <div class="psbt-card" id="psbt-sendback-card">
+                    <div class="psbt-card-title">Send it back to your wallet</div>
+                    <!-- Your wallet: picks the QR format that wallet reads (_PSBT_WALLETS).
+                         Remembered in Device Options' saved settings (safekeepPsbtWallet). -->
+                    <div id="psbt-wallet-row" style="margin-bottom: 0.9rem;">
+                        <div style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-bottom: 0.4rem;">Which wallet will you scan this with?</div>
+                        <div role="radiogroup" aria-label="Your wallet" style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="sparrow" role="radio" aria-checked="false" onclick="psbtSetWallet('sparrow')">Sparrow</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="specter" role="radio" aria-checked="false" onclick="psbtSetWallet('specter')">Specter</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="bluewallet" role="radio" aria-checked="false" onclick="psbtSetWallet('bluewallet')">BlueWallet</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="nunchuk" role="radio" aria-checked="false" onclick="psbtSetWallet('nunchuk')">Nunchuk</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="electrum" role="radio" aria-checked="false" onclick="psbtSetWallet('electrum')">Electrum</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="hardware" role="radio" aria-checked="false" onclick="psbtSetWallet('hardware')">QR hardware wallet</button>
+                            <button type="button" class="skb-btn psbt-wallet-btn" data-wallet="other" role="radio" aria-checked="false" onclick="psbtSetWallet('other')">Another wallet</button>
+                        </div>
+                        <div id="psbt-wallet-steps" style="font-size: 0.8125rem; color: var(--skb-text); margin-top: 0.5rem; line-height: 1.5;"></div>
+                    </div>
+                    <!-- Or back by flash drive: shown whenever one is plugged in, whatever way the PSBT came in. -->
+                    <div id="psbt-flash-out" style="display: none; margin-bottom: 0.9rem; padding: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);">
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" class="skb-btn skb-btn--primary" id="psbt-flash-save-btn" onclick="psbtSaveToFlash()">Save to the flash drive</button>
+                            <span id="psbt-flash-out-hint" style="font-size: 0.8125rem; color: var(--skb-text-muted);"></span>
+                        </div>
+                        <div id="psbt-flash-out-status" role="status" aria-live="polite" style="font-size: 0.8125rem; margin-top: 0.5rem; line-height: 1.5; display: none;"></div>
+                    </div>
+                    <div class="psbt-card-title" style="margin: 0;" id="psbt-qr-title">Signed PSBT — QR Export</div>
+                    <!-- Task #92: BlueWallet UR-encoding advisory. The JS renderer
+                         (_psbtRenderQr) flips .style.display to 'block' whenever the
+                         payload length crosses PSBT_QR_ANIM_THRESHOLD and an animated
+                         multi-frame QR has to be drawn. BlueWallet cannot stitch our
+                         legacy animated Base64 chunks (it rejects them with "Invalid
+                         Magic Number") so for animated multisig payloads the user's
+                         only clean path is the plaintext Transfer Drive. -->
+                    <small id="psbt-bluewallet-ur-warning" class="psbt-qr-ur-warning" role="note">
+                        Note: BlueWallet requires UR-encoding for animated multisig QRs. Please save to Transfer Drive.
+                    </small>
+                    <div class="psbt-qr-display" id="psbt-qr-display">
+                        <div class="psbt-qr-resizer" id="psbt-qr-resizer"
+                             title="Drag the bottom-right corner to enlarge this QR for difficult scanners.">
+                            <canvas id="psbt-qr-canvas"></canvas>
+                        </div>
+                        <div class="psbt-qr-frame-counter" id="psbt-qr-frame-counter"></div>
+                    </div>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim); margin: 0.35rem 0 0.25rem;">
+                        Tip: drag the bottom-right corner of the QR to resize it for hard-to-scan cameras.
+                    </p>
+                    <p style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-dim);" id="psbt-qr-hint">
+                        Point your coordinator wallet's camera at this QR code to transfer the signed PSBT.
+                    </p>
+                    <!-- QR code settings (Dec 2026): the wallet buttons above set these;
+                         they're folded away for the rare camera that needs them. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-qr-settings">
+                        <summary>QR code settings</summary>
+                        <div class="psbt-fold__body">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
+                            <label for="psbt-qr-format" style="font-size: 0.8125rem; color: var(--skb-text-muted); white-space: nowrap;">Format (set by your wallet):</label>
+                            <select id="psbt-qr-format" onchange="psbtQrFormatChange(this.value)"
+                                style="font-size: 0.8125rem; padding: 0.25rem 0.5rem; border-radius: var(--skb-radius-sm);
+                                       background: var(--skb-bg-inset, #0a0a0a); color: var(--skb-text);
+                                       border: 1px solid var(--skb-border); font-family: var(--skb-mono);">
+                                <!-- Order matters: top-to-bottom matches the prioritization in the
+                                     directive (most-common formats first). Internal value= strings
+                                     are UNCHANGED — _psbtRenderQr branches on these constants, so
+                                     reordering / relabeling the options here is purely cosmetic. -->
+                                <option value="standard" selected>Standard (Base64)</option>
+                                <option value="ur">UR (ur:crypto-psbt)</option>
+                                <option value="nunchuk-hex">Raw Hex Type 1 (Nunchuk)</option>
+                                <option value="electrum-hex">Raw Hex Type 2 (Electrum)</option>
+                                <option value="courier-file">File (Courier)</option>
+                            </select>
+                        </div>
+                    <!-- Animated-QR playback controls. The two sliders mutate the
+                         shared PSBT_QR_CHUNK_SIZE (Density) and PSBT_QR_FRAME_MS
+                         (Speed) used by _psbtPaintQr for ALL three format branches
+                         above (standard / nunchuk-hex / electrum-hex). The painter
+                         flips .disabled / shows the small note below when the
+                         payload fits in a single static frame, since neither knob
+                         has any effect there. Live numeric readouts use `oninput`
+                         for snappy feedback during drag; the actual re-render is
+                         deferred to `onchange` (slider release) so we don't redraw
+                         the canvas on every pixel of mouse movement. -->
+                    <div id="psbt-qr-playback"
+                         style="display: flex; flex-wrap: wrap; gap: 0.75rem 1rem;
+                                margin-top: 0.6rem; padding: 0.55rem 0.75rem;
+                                background: var(--skb-bg-inset, #0a0a0a);
+                                border: 1px solid var(--skb-border);
+                                border-radius: var(--skb-radius-sm);
+                                font-size: 0.8125rem; color: var(--skb-text-muted);">
+                        <div style="flex: 1 1 220px; display: flex; align-items: center; gap: 0.5rem;">
+                            <label for="psbt-qr-density" style="white-space: nowrap;"
+                                   title="Lower density = more frames but visually simpler / larger QR squares.">Density:</label>
+                            <input type="range" id="psbt-qr-density"
+                                   min="400" max="1800" step="100" value="1800"
+                                   oninput="psbtPreviewQrDensity(this.value); psbtSetQrDensityLive(this.value)"
+                                   onchange="psbtSetQrDensity(this.value)"
+                                   aria-label="QR fragment size (characters per frame)"
+                                   style="flex: 1; min-width: 80px;">
+                            <span id="psbt-qr-density-value"
+                                  style="font-family: var(--skb-mono); color: var(--skb-text);
+                                         min-width: 5.5em; text-align: right;">1800 chars</span>
+                        </div>
+                        <div style="flex: 1 1 220px; display: flex; align-items: center; gap: 0.5rem;">
+                            <label for="psbt-qr-speed" style="white-space: nowrap;"
+                                   title="Frame cadence. Slower = more time for the receiving camera to lock onto each frame.">Speed:</label>
+                            <input type="range" id="psbt-qr-speed"
+                                   min="100" max="500" step="25" value="300"
+                                   oninput="psbtSetQrFrameMs(this.value)"
+                                   onchange="psbtSetQrFrameMs(this.value)"
+                                   aria-label="QR animation frame interval in milliseconds"
+                                   style="flex: 1; min-width: 80px;">
+                            <span id="psbt-qr-speed-value"
+                                  style="font-family: var(--skb-mono); color: var(--skb-text);
+                                         min-width: 5.5em; text-align: right;">300 ms</span>
+                        </div>
+                        <div id="psbt-qr-playback-static-note"
+                             style="flex: 1 0 100%; font-size: 0.75rem; color: var(--skb-text-dim);
+                                    display: none;">
+                            Single static frame &mdash; density and speed only apply to animated multi-frame QRs.
+                        </div>
+                    </div>
+                        </div>
+                    </details>
+                    <!-- Files (Dec 2026): one row, instead of a separate "Fallback Export" card. -->
+                    <div class="psbt-file-row" id="psbt-file-row">
+                        <span class="psbt-file-row__label">Or save it as a file:</span>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-transfer-btn" onclick="psbtSaveToTransfer()">Transfer Drive</button>
+                        <button type="button" class="skb-btn btn-secondary" id="psbt-save-rawtx-transfer-btn" onclick="psbtSaveRawTx()" style="display: none;">Raw transaction (.txt)</button>
+                    </div>
+                    <!-- Raw transaction hex: only when fully signed and finalized; folded. -->
+                    <details class="psbt-fold psbt-fold--tight" id="psbt-rawtx-card" style="display: none;">
+                        <summary>Raw transaction (hex), to broadcast another way</summary>
+                        <div class="psbt-fold__body">
+                    <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">
+                        The finalized transaction, ready for the network. Paste it into any Bitcoin node's
+                        <code>sendrawtransaction</code>, or a broadcast page such as mempool.space.
+                    </p>
+                    <textarea id="psbt-rawtx-hex" readonly
+                        style="width: 100%; min-height: 120px; max-height: 300px; resize: vertical;
+                               font-family: var(--skb-mono); font-size: 0.75rem; line-height: 1.4;
+                               background: var(--skb-bg-inset, #0a0a0a); color: var(--skb-secondary);
+                               border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);
+                               padding: 0.75rem; word-break: break-all; white-space: pre-wrap;"
+                    ></textarea>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; justify-content: center;">
+                        <button type="button" class="skb-btn skb-btn--primary" onclick="psbtCopyRawTx()" id="psbt-copy-rawtx-btn">Copy Raw Hex</button>
+                    </div>
+                    <div id="psbt-rawtx-size" style="text-align: center; font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.5rem;"></div>
+                                        </div>
+                    </details>
+                </div>
+                <div class="psbt-actions">
+                    <button type="button" class="skb-btn btn-secondary" onclick="psbtResetToIngest()">Sign Another</button>
+                    <button type="button" class="skb-btn" onclick="psbtBackToDashboard()">Done</button>
+                </div>
+            </div>
+
+        </div>
+

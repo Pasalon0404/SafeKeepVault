@@ -1,0 +1,119 @@
+    /* ================================================================
+       BRUTALIST LIGHT MODE — Dashboard Overrides
+       Triggered by [data-theme="light"] on <html> (same attr as
+       design-system.css). Inverts hardcoded colors to high-contrast
+       light brutalist aesthetic.
+       ================================================================ */
+    [data-theme="light"] .dash-status-bar {
+      background: rgba(0, 0, 0, 0.03);
+    }
+    [data-theme="light"] .dash-status-dot .dot {
+      background: #16a34a;
+    }
+    [data-theme="light"] .dash-status-dot .dot.pulse {
+      background: #16a34a;
+    }
+    [data-theme="light"] .dash-tool-card:hover {
+      border-color: rgba(216, 124, 20, 0.5);
+    }
+    [data-theme="light"] .dash-tool-card:hover .dash-tool-icon {
+      border-color: rgba(216, 124, 20, 0.5);
+    }
+    [data-theme="light"] #amnesia-ghost-badge {
+      background: rgba(139, 92, 246, 0.06);
+    }
+
+    /* Task #208: Light-mode contrast fix for the active seed fingerprint
+       badge in the top-left identity row.
+
+       Default (dark theme) the badge is white text on a muted-teal panel
+       — high contrast. In light mode the panel background lightens (the
+       muted-teal alpha overlay sits on a pale page background), so the
+       hardcoded `color: #fff` on .dash-fingerprint-badge becomes white
+       text on near-white surface — effectively invisible.
+
+       Bind the badge text to --skb-text instead, which the design system
+       already resolves to #1a1a1a (near-black) under [data-theme="light"]
+       and #e0e0e0 (light gray) in dark mode. Scoping the rule under
+       [data-theme="light"] is what guarantees dark mode is untouched —
+       under the default (no data-theme) the rule never matches, so the
+       base #fff color from .dash-fingerprint-badge wins the cascade.
+
+       Hover override mirrors the pattern: the base :hover sets
+       `color: #ffffff` for a subtle brightening on the dark panel, but in
+       light mode that re-introduces the same invisibility on hover.
+       Forcing the hover color back to --skb-text keeps the badge readable
+       through every interaction state.
+
+       Same treatment is applied to the passphrase-active modifier
+       (.dash-fingerprint-badge--passphrase) so the purple-bordered
+       variant stays legible on light too.
+
+       The base rule's `color: #fff` (line 734) is left intact so the dark
+       theme remains pixel-identical — this override only fires when the
+       <html> element carries data-theme="light". */
+    [data-theme="light"] .dash-fingerprint-badge,
+    [data-theme="light"] .dash-fingerprint-badge:hover,
+    [data-theme="light"] .dash-fingerprint-badge.dash-fingerprint-badge--passphrase,
+    [data-theme="light"] .dash-fingerprint-badge.dash-fingerprint-badge--passphrase:hover {
+      color: var(--skb-text);
+    }
+
+    /* ---- Theme Toggle Button (in status bar) ---- */
+    .dash-theme-toggle {
+      background: transparent;
+      border: 2px solid var(--skb-border);
+      color: var(--skb-text-muted);
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0;
+      border-radius: 0;
+      transition: border-color 0.1s, color 0.1s;
+      flex-shrink: 0;
+    }
+    .dash-theme-toggle:hover {
+      border-color: var(--skb-primary);
+      color: var(--skb-text);
+    }
+    .dash-theme-toggle:active {
+      transform: translateY(1px);
+    }
+
+
+    /* ---- Network / Integrity Breach State ----
+       Final 1.0 polish: breach state is indicated by a solid red dot
+       and bold red label. We intentionally DROPPED the breach-pulse
+       animation so the entire Command Center row stays visually calm
+       and consistent — some dots flashing, some solid looked broken.
+       The color shift to #ef4444 + font-weight 700 on the label is
+       already attention-grabbing without motion, and the upstream
+       integrity banner / modal carry the loud alerting UI. */
+    .dash-status-dot.status-danger .dot {
+      background: #ef4444;
+      animation: none !important;
+    }
+    .dash-status-dot.status-danger span:last-child {
+      color: #ef4444;
+      font-weight: 700;
+    }
+    [data-theme="light"] .dash-status-dot.status-danger .dot {
+      background: #dc2626;
+    }
+    [data-theme="light"] .dash-status-dot.status-danger span:last-child {
+      color: #dc2626;
+    }
+
+
+    /* ---- Ephemeral Fade Utility ---- */
+    .skui-fade-out {
+      opacity: 0 !important;
+      transition: opacity 0.6s ease-out !important;
+    }
+
+

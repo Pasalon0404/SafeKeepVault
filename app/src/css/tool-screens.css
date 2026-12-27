@@ -1,0 +1,204 @@
+    /* ============================================
+       NEW TOOL STATE DIVS (9 tools absorbed)
+       ============================================ */
+    /* All tool state display:none handled by [id^="state-"] rule in boot layout */
+
+    /* --- Tool Hero Header (brutalist) --- */
+    .tool-hero {
+      text-align: center;
+      padding: 1.25rem 1.5rem 1.5rem;
+      margin-bottom: 1.5rem;
+      position: relative;
+      border-bottom: 2px solid var(--skb-border);
+    }
+    .tool-hero-title {
+      font-family: var(--skb-sans);
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--skb-text);
+      margin: 0 0 0.4rem;
+    }
+    .tool-hero-title span {
+      color: var(--skb-primary);
+    }
+    .tool-hero-subtitle {
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin: 0 0 0.75rem;
+    }
+    .tool-hero-desc {
+      font-family: var(--skb-sans);
+      font-size: 0.875rem;
+      color: var(--skb-text-dim, var(--skb-text-muted));
+      margin: 0 auto;
+      line-height: 1.55;
+      max-width: 580px;
+      opacity: 0.75;
+    }
+
+    /* Codex rich-text toolbar */
+    .codex-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      padding: 0.35rem 0.4rem;
+      background: var(--skb-bg-card);
+      border: 2px solid var(--skb-border);
+      border-bottom: none;
+      border-radius: 0;
+    }
+    .codex-toolbar .codex-tb-sep {
+      width: 2px;
+      background: var(--skb-border);
+      margin: 0.15rem 0.25rem;
+      align-self: stretch;
+    }
+    .codex-toolbar button {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0;
+      color: var(--skb-text-muted);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      min-width: 28px;
+      height: 28px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.3rem;
+      transition: all 0.1s;
+      font-family: var(--skb-mono);
+    }
+    .codex-toolbar button:hover {
+      background: var(--skb-bg-input);
+      border-color: var(--skb-border);
+      color: var(--skb-text);
+    }
+    .codex-toolbar button:active,
+    .codex-toolbar button.active {
+      background: var(--skb-primary);
+      color: black;
+    }
+    .codex-editor-ce {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 0.75rem;
+      min-height: 260px;
+      max-height: 420px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      border-top: none;
+      border-radius: 0;
+      color: var(--skb-text);
+      font-family: var(--skb-sans);
+      font-size: 0.875rem;
+      line-height: 1.6;
+      outline: none;
+    }
+    .codex-editor-ce:focus {
+      border-color: var(--skb-primary);
+    }
+    .codex-editor-ce:empty::before {
+      content: attr(data-placeholder);
+      color: var(--skb-text-dim, var(--skb-text-muted));
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .codex-editor-ce ul,
+    .codex-editor-ce ol {
+      padding-left: 1.5em;
+      margin: 0.4em 0;
+    }
+    .codex-editor-ce li {
+      margin-bottom: 0.15em;
+    }
+
+    /* Passphrase Generator styles */
+    .pp-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .pp-checkbox-group {
+      display: flex;
+      gap: 1rem;
+    }
+    .pp-entropy-meter {
+      width: 100%;
+      height: 6px;
+      background: var(--skb-bg-input);
+      border-radius: 0;
+      border: 1px solid var(--skb-border);
+      margin-top: 0.5rem;
+      overflow: hidden;
+    }
+    .pp-entropy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--skb-danger), var(--skb-warning), var(--skb-primary));
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* Tool grid for complex UIs */
+    .tool-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    @media (max-width: 768px) {
+      .tool-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Tab system for tools (brutalist) */
+    .tool-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid var(--skb-border);
+    }
+    .tool-tab-btn {
+      padding: 0.75rem 1.25rem;
+      background: transparent;
+      border: none;
+      color: var(--skb-text-muted);
+      cursor: pointer;
+      font-family: var(--skb-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.1s, border-color 0.1s;
+    }
+    .tool-tab-btn.active {
+      color: var(--skb-primary);
+      border-bottom-color: var(--skb-primary);
+    }
+    .tool-tab-btn:hover:not(.active) {
+      color: var(--skb-text);
+    }
+
+    .tool-tab-content {
+      display: none;
+    }
+    .tool-tab-content.active {
+      display: block;
+    }
+
