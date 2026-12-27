@@ -15,7 +15,7 @@ Built as designed, except:
 - tags are 16 bytes (32 hex characters) of a BIP-340-style tagged hash
   (`SafeKeep/sig-key`, `SafeKeep/sig-nonce`, `SafeKeep/sig-msg`); at most
   5000 entries, the oldest dropped first;
-- code: `_psbtCheckSignatures`, `_psbtShowSigCheck` in `app/boot.html`;
+- code: `_psbtCheckSignatures`, `_psbtShowSigCheck` in `app/src/js/psbt/signature-check.js`;
   `loadSignatureHistory` / `saveSignatureHistory` in `app/shared/boot.js`;
   the Signature History Watcher in `safekeep-boot.sh` (validates the file,
   normal boots only); test `app/test-psbt-nonce-check.mjs` (21 checks).
@@ -97,7 +97,7 @@ using it until you know why." The transaction isn't finalized with it.
 
 ## How it's built
 
-- **`_psbtCheckSignatures(bytes)`** in `app/boot.html`, returning
+- **`_psbtCheckSignatures(bytes)`** in `app/src/js/psbt/signature-check.js`, returning
   `{ checked, valid, invalid: [...], reused: [...] }` and making no changes.
   For each input:
   - collect every signature: `partialSig` (ECDSA), `tapKeySig` and

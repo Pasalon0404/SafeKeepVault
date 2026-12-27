@@ -503,8 +503,8 @@ async function _psbtRenderQr() {
             (_psbtQrAutoUr ? ' Chosen automatically: this transaction is too large to scan reliably as one Base64 QR.' : '');
         try {
             // 1. CBOR-wrap the raw PSBT bytes. The input scanner pulls
-            //    bytes back out via ur.decodeCBOR() (boot.html line
-            //    ~16805) so this is the symmetric encode step. CBOR
+            //    bytes back out via ur.decodeCBOR(),
+            //    so this is the symmetric encode step. CBOR
             //    encoding of a Buffer produces a major-type-2 byte
             //    string, which is exactly what crypto-psbt expects.
             var psbtBuf = window.Buffer.from(_psbtSignedBytes);
@@ -872,7 +872,7 @@ var _psbtCourierChunkSize = 500;   // bytes per Courier file chunk (the Courier'
 // now understood by virtually every PSBT-capable wallet that accepts
 // animated-QR input. We deliberately avoid BC-UR here because Nunchuk
 // and Electrum have historically had flaky BC-UR decoders and the
-// live-fire testing notes above (lines ~16960, ~17002) document that
+// live-fire testing notes above document that
 // both wallets reject BC-UR but accept plain prefix-free payloads.
 // `pNofM` is the widest-compatibility denominator.
 //

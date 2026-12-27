@@ -114,8 +114,8 @@ function _globalSeedStatusUpdate() {
         // seed is being modified by an active BIP-39 passphrase we paint the
         // sidebar (and the dashboard badge below) in --skb-passphrase-active
         // (#a78bfa). Detection is via the dashboard identity label, which
-        // every passphrase-apply path (dash_applyPassphrase line 11617,
-        // pp_apply line ~20060) sets to "Passphrase Wallet Active" before
+        // every passphrase-apply path (dash_applyPassphrase,
+        // pp_apply) sets to "Passphrase Wallet Active" before
         // calling this function — so the cascade is automatic for all four
         // apply/clear sites without any extra plumbing.
         var isPassphrase = identity.toLowerCase().indexOf('passphrase') >= 0;

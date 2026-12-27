@@ -1,22 +1,9 @@
 /* ============================================================
  * Tool 16 — 2FA / Authenticator Backup  (tfa_ family)
  * ------------------------------------------------------------
- * PHASE 1 SCAFFOLDING ONLY.
- *
- * What this does today:
- *   - Hooks the shared SKScanner camera engine + the universal
- *     window.QRParser (shared/qr-parser.js).
- *   - Captures the RAW decoded payload of every scanned QR,
- *     de-duplicates repeat frames (jsQR fires per-frame), echoes
- *     each payload to the console and a read-only textarea, and
- *     drops a placeholder row into the results table classified
- *     by payload type.
- *
- * What it deliberately does NOT do yet:
- *   - Decode otpauth:// URIs into Issuer/Account/Secret.
- *   - Decode the otpauth-migration:// base64 protobuf batch.
- *   - Persist anything to the encrypted partition.
- * Those land in Phase 2 once the decoder strategy is approved.
+ * Scans authenticator QR codes with the shared SKScanner, decodes
+ * them with shared/twofa-parser.js (window.TwoFA), skips repeats,
+ * and saves the accounts to the vault.
  * ============================================================ */
 var _tfaScanner = null;            // active SKScanner instance (or null)
 var _tfaSeen = Object.create(null); // dedupe set: raw payload -> true

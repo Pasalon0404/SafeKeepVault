@@ -156,7 +156,7 @@ async function bip85_generate() {
         document.getElementById('bip85-output').style.display = 'block';
         _bip85HasWork = true;
         // Refresh the child-seed accordion's collapsed summary. childFP
-        // was already computed above (line 23792); pass it sync rather
+        // was already computed above; pass it sync rather
         // than recomputing via the async helper.
         if (typeof seedAccordionRefreshSummary === 'function') {
             seedAccordionRefreshSummary('bip85-result-accordion', childFP);

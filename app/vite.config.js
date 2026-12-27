@@ -14,7 +14,7 @@ import { resolve } from 'path';
 //
 // This file therefore exists to serve the DEV SERVER (`npm run dev`),
 // which is what developers use to iterate on boot.html from a Mac via
-// the Live Server dev-mode wrapper baked into boot.html itself.
+// the dev-mode wrapper, src/js/start/dev-mode.js.
 //
 // The legacy landing page (index.html) and the four guide-* pages
 // were removed during the OS pivot. They used to appear in

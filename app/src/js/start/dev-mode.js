@@ -49,7 +49,7 @@
     window._SKB_DEV_URL_MODE = devMode;
 
     // Translate ?devMode=ephemeral into the hash form that
-    // _ephemeralUrlHashTrigger() (line ~10416) already understands.
+    // _ephemeralUrlHashTrigger() already understands.
     // Must happen at parse time so the IIFE sees the hash.
     if (devMode === 'ephemeral' && window.location.hash !== '#ephemeral=true') {
         try {
@@ -1134,14 +1134,12 @@
     }
 
     // -----------------------------------------------------------
-    // 7. BOOT FALLBACK — for plain static servers (no Vite)
+    // 7. BOOT FALLBACK — when boot-entry.js doesn't load
     // -----------------------------------------------------------
     // Vite dev-server resolves ./boot-entry.js and its node_modules
     // imports, so boot-entry.js's DOMContentLoaded handler fires
-    // onBootComplete. A plain static server (python -m http.server,
-    // `npx serve`, VSCode Live Server) cannot resolve the node_module
-    // specifiers — boot-entry.js fails to load and onBootComplete is
-    // never called. We paper over that case here: if 600ms elapses
+    // onBootComplete. If boot-entry.js fails to load (a broken import,
+    // say), onBootComplete is never called. We paper over that case here: if 600ms elapses
     // past DOMContentLoaded and the boot latch hasn't flipped, we
     // drive the boot sequence ourselves against the mock.
     function _fallbackBoot() {

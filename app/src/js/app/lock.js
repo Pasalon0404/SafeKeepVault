@@ -90,12 +90,12 @@ function vaultLock(auto) {
     // from RAM, but the dashboard's local UI state stays as if the
     // passphrase were still "applied" — dash-pp-input keeps its
     // stale text and pp_config._passphraseActive stays true, so
-    // _dash_updatePassphraseButtons() (L13011, the function that
+    // _dash_updatePassphraseButtons() (the function that
     // decides Apply-vs-Cancel button visibility from
-    // pp_config._passphraseActive at line 13017) paints the red 'x'
+    // pp_config._passphraseActive) paints the red 'x'
     // Cancel button on the next render even though the engine has
     // already reverted to the base seed fingerprint. Mirrors the
-    // relevant subset of dash_clearPassphrase() at line 13102.
+    // relevant subset of dash_clearPassphrase().
     var dashPpInput = document.getElementById('dash-pp-input');
     if (dashPpInput) {
         dashPpInput.value = '';

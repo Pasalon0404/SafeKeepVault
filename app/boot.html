@@ -238,9 +238,6 @@
 @@include html/descriptor.html@@
 @@include html/seedqr.html@@
 @@include html/entropy.html@@
-        <!-- ============================================
-             STATE: OPTICAL TRANSFER (Tool 7)
-             ============================================ -->
 @@include html/show-address.html@@
 @@include html/connect-wallet-app.html@@
 
@@ -270,7 +267,8 @@
 
 
 <!-- ======== SCRIPTS ======== -->
-<!-- Vite build uses boot-entry.js; for raw preview, inline the modules -->
+<!-- boot-entry.js loads the libraries. The build and `npm run dev` join the
+     pieces listed here from src/ (shared/assemble.mjs); their order matters. -->
 <script type="module" src="./boot-entry.js"></script>
 <script>
 @@include js/start/keyboard-preview.js@@
@@ -290,7 +288,7 @@
      construction; there is no manual flag to flip.
 
      This block is INTENTIONALLY separate from the main application
-     script so that a parse error in the 18,000-line main block cannot
+     script so that a parse error in the main block cannot
      kill the dev-mode bypass. It has ZERO dependencies on any code
      declared in the main block.
 
@@ -298,9 +296,7 @@
        cd app
        npm run dev             # Vite dev server — full crypto works
          → open http://localhost:5173/boot.html
-       (or)
-       npx serve . -p 5500     # any static server on localhost
-         → open http://localhost:5500/boot.html
+       A plain static server can't join the pieces in src/.
 
      MODES (via ?devMode=…):
        normal     (default) — empty vault, welcome screen

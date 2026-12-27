@@ -1,8 +1,3 @@
-// ---- Tool 6: The Forge — Unified Entropy Engine ----
-// ent_* functions removed. The advanced multi-source entropy engine (eob_*)
-// is now shared between onboarding and the dashboard Forge tool.
-// Context-aware routing is controlled by the eob_context variable.
-
 // ---- Tool 7: Optical Transfer (xfr_*) ----
 // FIREWALL: This tool is completely isolated from the wallet engine.
 // NO SeedSession access. NO .bip85-out-grid / .rst-grid. Raw data only.

@@ -589,8 +589,8 @@ async function _loadAmnesiaStatus() {
     //   This function runs on DOMContentLoaded and sits on the critical
     //   path of the welcome-screen boot. Any thrown exception here will
     //   halt the rest of the initialization chain and leave the UI
-    //   blank — which is exactly what happens when a Live Server
-    //   (http://localhost:5500) tries to fetch('file:///run/...') and
+    //   blank — which is exactly what happens when the dev server
+    //   (http://localhost:5173) tries to fetch('file:///run/...') and
     //   Chromium raises a cross-origin/protocol error.
     //
     //   Defense in depth:

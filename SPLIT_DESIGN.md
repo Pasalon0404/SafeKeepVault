@@ -1,6 +1,6 @@
 # Splitting `boot.html` into source files
 
-**Status: steps 1 and 2 are done: every area has moved. Step 3, the tidying, is next.** (Dec 27, 2026)
+**Status: done, all three steps.** (Dec 27, 2026)
 
 ## In short
 

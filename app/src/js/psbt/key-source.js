@@ -225,7 +225,7 @@ function psbtResetToIngest() {
     // mid-session) silently reverts the signer's local math to the
     // base un-passphrased seed even though the dashboard still shows
     // the passphrased fingerprint as active — _psbtCheckFingerprints
-    // would then read an empty psbt-passphrase input at line ~19954
+    // would then read an empty psbt-passphrase input
     // and derive a fingerprint that no longer matches the PSBT the
     // user just loaded. Mirrors the population pattern in
     // openPsbtSigner() so both entry points to the ingest phase show

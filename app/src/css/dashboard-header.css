@@ -231,7 +231,7 @@
        Material Design dark-theme purple-200 (#a78bfa) for three reasons:
 
          1. It's perceptually distinct from #8b5cf6 (the violet already
-            in use for "Temporary Seed Active" at line ~13778) — warmer
+            in use for "Temporary Seed Active") — warmer
             and more lavender vs cooler and more blue-violet — so the
             two semantic states never collapse into "looks purple."
          2. High lightness + saturation make the hex string legible on
