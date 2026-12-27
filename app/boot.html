@@ -188,25 +188,6 @@
       letter-spacing: 0.5px;
     }
 
-    /* Ephemeral Session boot link — shown on the loading screen
-       so users can bypass the encrypted drive unlock entirely. */
-    .ephemeral-boot-link {
-      margin-top: 0.5rem;
-      font-family: var(--skb-mono);
-      font-size: 0.8125rem;
-      color: var(--skb-text-muted);
-      cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      opacity: 0.7;
-      transition: opacity 0.15s;
-      background: none;
-      border: none;
-      padding: 0;
-    }
-    .ephemeral-boot-link:hover { opacity: 1; color: var(--skb-primary); }
-
-
     /* ============================================
        STATE A: WELCOME SCREEN
        ============================================ */
@@ -706,62 +687,6 @@
       margin: 0 0 1rem;
     }
 
-    .restore-word-count {
-      display: flex;
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-    }
-
-    .restore-word-count label {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.875rem;
-      color: var(--skb-text-muted);
-      cursor: pointer;
-    }
-
-    .restore-word-count input[type="radio"] {
-      accent-color: var(--skb-primary);
-    }
-
-    #restore-words-input {
-      width: 100%;
-      min-height: 100px;
-      background: var(--skb-bg-input);
-      color: var(--skb-text);
-      border: 2px solid var(--skb-border);
-      border-radius: 0;
-      padding: 0.75rem;
-      font-family: var(--skb-mono);
-      font-size: 0.9375rem;
-      resize: vertical;
-      box-sizing: border-box;
-      line-height: 1.6;
-    }
-    #restore-words-input:focus {
-      outline: none;
-      border-color: var(--skb-primary);
-    }
-
-    .restore-word-counter {
-      text-align: right;
-      font-size: 0.8125rem;
-      color: var(--skb-text-dim);
-      margin: 0.4rem 0 1rem;
-      font-family: var(--skb-mono);
-    }
-
-    .restore-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-
-    .restore-actions .skb-btn {
-      flex: 1;
-      padding: 0.75rem;
-    }
-
 
     /* ============================================
        STATE B: DASHBOARD
@@ -831,7 +756,6 @@
 
        Legacy .dash-attest-row still exists in very old builds; a
        pointer-defeating rule hides it if anything slips through. */
-    .dash-attest-row { display: none !important; }
 
     .skb-amnesia-badge.skb-amnesia-badge--compact {
       display: inline-flex;
@@ -1082,37 +1006,6 @@
        fact that a fingerprint is rendered at all already signals
        "Master Seed Active". */
 
-    /* Vault Fingerprint — SHA-256(mnemonic).slice(0,8).
-       Distinct from the BIP-32 master fingerprint; used to tag XOR shards
-       so the user can visually match shards back to the correct master. */
-    .dash-vault-fp-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.25rem;
-      margin-top: 0.35rem;
-    }
-    .dash-vault-fp-label {
-      font-family: var(--skb-mono);
-      font-size: 0.6875rem;
-      font-weight: 800;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--skb-text-muted);
-    }
-    .dash-vault-fp-badge {
-      display: inline-block;
-      padding: 0.35rem 0.7rem;
-      font-family: var(--skb-mono);
-      font-size: 0.9375rem;
-      font-weight: 900;
-      letter-spacing: 0.18em;
-      color: var(--skb-secondary, var(--skb-primary));
-      background: rgba(255, 255, 255, 0.04);
-      border: 2px dashed var(--skb-secondary, var(--skb-primary));
-      border-radius: 0;
-    }
-
     .dash-identity-info {
       flex: 1;
     }
@@ -1140,63 +1033,6 @@
       padding: 1.25rem 1.5rem;
       margin-bottom: 2rem;
       border-radius: 0;
-    }
-
-    .dash-passphrase-row {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    @media (min-width: 640px) {
-      .dash-passphrase-row {
-        flex-direction: row;
-        align-items: center;
-      }
-    }
-
-    .dash-passphrase-row label {
-      font-family: var(--skb-mono);
-      font-size: 0.6875rem;
-      font-weight: 700;
-      color: var(--skb-text);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      min-width: 7rem;
-    }
-
-    .dash-pp-input-group {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-    @media (min-width: 640px) {
-      .dash-pp-input-group {
-        flex-direction: row;
-        align-items: stretch;
-      }
-    }
-
-    .dash-passphrase-row input[type="password"],
-    .dash-passphrase-row input[type="text"] {
-      flex: 1;
-      background: var(--skb-bg-input);
-      border: 2px solid var(--skb-border);
-      padding: 0.85rem 1rem;
-      font-family: var(--skb-mono);
-      font-size: 0.875rem;
-      color: var(--skb-text);
-      border-radius: 0;
-      transition: border-color 0.1s;
-    }
-    .dash-passphrase-row input:focus {
-      outline: none;
-      border-color: var(--skb-primary);
-    }
-    .dash-passphrase-row input::placeholder {
-      color: var(--skb-text-dim);
-      opacity: 0.6;
     }
 
     .dash-pp-btn-cluster {
@@ -1261,29 +1097,6 @@
     .dash-pp-btn.btn-clear:hover {
       background: var(--skb-danger);
       color: #fff;
-    }
-
-    .dash-passphrase-hint {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.4rem;
-      font-family: var(--skb-mono);
-      font-size: 0.6875rem;
-      color: var(--skb-text-dim);
-      margin: 0.75rem 0 0;
-      line-height: 1.5;
-    }
-    @media (min-width: 640px) {
-      .dash-passphrase-hint {
-        padding-left: 7rem;
-      }
-    }
-    .dash-passphrase-hint .hint-icon {
-      color: rgba(247, 147, 26, 0.7);
-      flex-shrink: 0;
-      font-size: 0.8125rem;
-      line-height: 1;
-      margin-top: 0.1rem;
     }
 
 
@@ -1418,32 +1231,6 @@
       padding: 2rem 0;
     }
 
-    /* ---- Section Headers (Brutalist Rule) ---- */
-    .dash-section-label {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin: 0 0 1rem;
-      padding: 0;
-      border: none;
-    }
-    .dash-section-label span {
-      font-family: var(--skb-mono);
-      font-size: 0.6875rem;
-      font-weight: 900;
-      letter-spacing: 0.25em;
-      color: var(--skb-primary);
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-    .dash-section-label::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--skb-border);
-    }
-
-
     /* ---- Advanced Tools Drawer ----
        Accordion that hides specialist tools behind a single toggle so the
        main dashboard stays uncluttered for retail users. The wrap carries
@@ -1559,9 +1346,6 @@
       gap: 1rem;
       margin-bottom: 2rem;
     }
-    .dash-tool-grid.cols-2 {
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    }
     .dash-tool-grid.cols-3 {
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     }
@@ -1592,15 +1376,6 @@
       box-shadow: none;
     }
 
-    .dash-tool-card.tool-primary {
-      border-color: var(--skb-primary);
-      background: rgba(247, 147, 26, 0.04);
-    }
-    .dash-tool-card.tool-primary:hover {
-      border-color: var(--skb-primary-hover);
-      background: rgba(247, 147, 26, 0.08);
-    }
-
     .dash-tool-icon {
       display: flex;
       align-items: center;
@@ -1626,11 +1401,6 @@
     .dash-tool-card:hover .dash-tool-icon {
       border-color: rgba(247, 147, 26, 0.5);
       color: var(--skb-text);
-    }
-    .dash-tool-card.tool-primary .dash-tool-icon {
-      border-color: var(--skb-primary);
-      color: var(--skb-primary);
-      background: rgba(247, 147, 26, 0.1);
     }
 
     .dash-tool-label {
@@ -1665,10 +1435,6 @@
     .dash-tool-card:hover .dash-tool-chevron {
       opacity: 1;
       transform: translateX(2px);
-    }
-    .dash-tool-card.tool-primary .dash-tool-chevron {
-      color: var(--skb-primary);
-      opacity: 1;
     }
 
 
@@ -1931,24 +1697,11 @@
     [data-theme="light"] .dash-status-dot .dot.pulse {
       background: #16a34a;
     }
-    /* (light-theme override for the removed fingerprint ::after dot deleted) */
-    [data-theme="light"] .dash-passphrase-hint .hint-icon {
-      color: rgba(216, 124, 20, 0.8);
-    }
     [data-theme="light"] .dash-tool-card:hover {
       border-color: rgba(216, 124, 20, 0.5);
     }
     [data-theme="light"] .dash-tool-card:hover .dash-tool-icon {
       border-color: rgba(216, 124, 20, 0.5);
-    }
-    [data-theme="light"] .dash-tool-card.tool-primary {
-      background: rgba(216, 124, 20, 0.04);
-    }
-    [data-theme="light"] .dash-tool-card.tool-primary:hover {
-      background: rgba(216, 124, 20, 0.08);
-    }
-    [data-theme="light"] .dash-tool-card.tool-primary .dash-tool-icon {
-      background: rgba(216, 124, 20, 0.08);
     }
     [data-theme="light"] #amnesia-ghost-badge {
       background: rgba(139, 92, 246, 0.06);
@@ -2060,28 +1813,6 @@
       border-bottom: 2px solid var(--skb-border);
       padding-bottom: 1.5rem;
       margin-bottom: 1.5rem;
-    }
-
-    .tool-back-btn {
-      border: 2px solid var(--skb-border);
-      border-radius: 0;
-      font-family: var(--skb-mono);
-      font-size: 0.8125rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      padding: 0.5rem 1.1rem;
-      background: transparent;
-      color: var(--skb-text-muted);
-      transition: border-color 0.1s, color 0.1s, background 0.1s;
-    }
-    .tool-back-btn:hover {
-      border-color: var(--skb-primary);
-      color: var(--skb-primary);
-      background: transparent;
-    }
-    .tool-back-btn:active {
-      transform: translateY(1px);
     }
 
     .tool-hero-title {
@@ -2445,12 +2176,6 @@
       box-shadow: none;
     }
 
-    .skb-card-title {
-      font-family: var(--skb-mono);
-      font-weight: 900;
-      letter-spacing: 0.2em;
-    }
-
     /* ---- Form Inputs (global brutalist override) ---- */
     .skb-input,
     .skb-select,
@@ -2504,11 +2229,6 @@
     .skb-btn-secondary {
       border-radius: 0 !important;
       border: 2px solid var(--skb-border) !important;
-    }
-
-    .skb-btn-danger {
-      border-radius: 0 !important;
-      border: 2px solid var(--skb-danger) !important;
     }
 
     /* btn-secondary class used in PSBT and other tools */
@@ -2844,15 +2564,6 @@
     /* Show the compact sidebar seed status (hidden by default on full dashboard) */
     html.skb-sidebar-fits body.tool-active #sidebar-seed-status {
       display: block !important;
-    }
-
-    /* Section labels: smaller for sidebar */
-    html.skb-sidebar-fits body.tool-active .dash-section-label span {
-      font-size: 0.6875rem;
-      letter-spacing: 0.2em;
-    }
-    html.skb-sidebar-fits body.tool-active .dash-section-label::after {
-      display: none;
     }
 
     /* Tool grid: single-column flex in sidebar (enables order resorting) */
@@ -3641,19 +3352,6 @@
       color: var(--skb-text-muted);
     }
 
-    .generate-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-    .generate-actions .skb-btn {
-      flex: 1;
-      padding: 0.75rem;
-    }
-    .generate-actions .skb-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
 
 
     /* ============================================
@@ -3829,21 +3527,6 @@
        ============================================ */
     /* #state-psbt-signer hidden by [id^="state-"] rule */
 
-    .psbt-back-btn {
-      background: transparent;
-      border: none;
-      color: var(--skb-text-muted);
-      cursor: pointer;
-      font-size: 0.875rem;
-      padding: 0.5rem 0;
-      margin-bottom: 1rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      transition: color var(--skb-transition);
-    }
-    .psbt-back-btn:hover { color: var(--skb-primary); }
-
     /* Step indicator */
     .psbt-steps {
       display: flex;
@@ -3989,7 +3672,6 @@
     .psbt-ingest-btn:active {
       transform: translateY(1px);
     }
-    .psbt-ingest-icon { font-size: 1.3rem; flex-shrink: 0; }
     .psbt-ingest-label { font-size: 0.9375rem; }
     .psbt-ingest-sub { font-size: 0.75rem; color: var(--skb-text-dim); font-weight: 400; }
 
@@ -4039,39 +3721,6 @@
     .psbt-review-value.primary { color: var(--skb-primary); font-weight: 700; }
     .psbt-review-value.secondary { color: var(--skb-secondary); }
 
-    .psbt-address-block {
-      margin-bottom: 0.75rem;
-      padding: 0.75rem;
-      background: var(--skb-bg-input);
-      border-radius: 0;
-    }
-    .psbt-address-block.change {
-      border-left-color: var(--skb-secondary);
-      opacity: 0.8;
-    }
-    .psbt-address-block .psbt-addr-label {
-      font-size: 0.6875rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 0.25rem;
-    }
-    .psbt-address-block .psbt-addr-label.send { color: var(--skb-primary); }
-    .psbt-address-block .psbt-addr-label.change-label { color: var(--skb-secondary); }
-    .psbt-address-block .psbt-addr-text {
-      font-family: var(--skb-mono);
-      font-size: 0.8125rem;
-      word-break: break-all;
-      color: var(--skb-text);
-    }
-    .psbt-address-block .psbt-addr-amount {
-      font-family: var(--skb-mono);
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--skb-text);
-      margin-top: 0.25rem;
-    }
-
     /* ---- PSBT Trust Boundary Banner ---- */
     .psbt-trust-banner {
       margin-bottom: 1rem;
@@ -4087,11 +3736,6 @@
     }
     .psbt-trust-banner.hidden {
       display: none !important;
-    }
-    .psbt-trust-banner__body {
-      color: var(--skb-text);
-      font-size: 0.8125rem;
-      line-height: 1.55;
     }
 
     /* ---- PSBT Verification Card (per-destination, mandatory check) ---- */
@@ -4373,7 +4017,6 @@
     .psbt-change-card--line > summary::after { content: '\25B8  details'; margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--skb-text-muted); font-family: inherit; }
     .psbt-change-card--line[open] > summary::after { content: '\25BE  details'; }
     .psbt-change-card--line > summary .tag { margin-right: 0.4rem; }
-    .psbt-key-line { font-size: 0.875rem; margin-bottom: 0.25rem; }
     /* The Sign button and its status stay in view at the bottom of the Signer. */
     #psbt-sign-bar { position: sticky; bottom: 0; z-index: 5; background: var(--skb-bg-primary, #0b0b0d); padding: 0.75rem 0 0.75rem; border-top: 1px solid var(--skb-border); margin-top: 0.5rem; box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35); }
     #psbt-sign-bar .psbt-actions { margin-top: 0.5rem; }
@@ -4703,12 +4346,6 @@
       position: relative;
       border-bottom: 2px solid var(--skb-border);
     }
-    .tool-hero .tool-back-btn {
-      display: block;
-      text-align: left;
-      margin-bottom: 0.75rem;
-      width: fit-content;
-    }
     .tool-hero-title {
       font-family: var(--skb-sans);
       font-size: 2.2rem;
@@ -4738,32 +4375,6 @@
       line-height: 1.55;
       max-width: 580px;
       opacity: 0.75;
-    }
-
-    /* Generic tool card styling for all new tools */
-    .tool-back-btn {
-      display: inline-block;
-      background: transparent;
-      border: 2px solid var(--skb-border);
-      border-radius: 0;
-      color: var(--skb-text-muted);
-      padding: 0.5rem 1.1rem;
-      font-family: var(--skb-mono);
-      font-size: 0.8125rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      cursor: pointer;
-      margin-bottom: 1rem;
-      transition: border-color 0.1s, color 0.1s;
-    }
-    .tool-back-btn:hover {
-      background: transparent;
-      border-color: var(--skb-primary);
-      color: var(--skb-primary);
-    }
-    .tool-back-btn:active {
-      transform: translateY(1px);
     }
 
     /* Codex rich-text toolbar */
@@ -4926,37 +4537,6 @@
       display: block;
     }
 
-    /* SeedQR grid */
-    .seedqr-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-      gap: 2px;
-      margin: 1rem 0;
-      padding: 1rem;
-      background: var(--skb-bg-input);
-      border-radius: 0;
-      border: 2px solid var(--skb-border);
-    }
-    .seedqr-cell {
-      width: 40px;
-      height: 40px;
-      background: white;
-      border: 1px solid var(--skb-border);
-      cursor: pointer;
-      border-radius: 2px;
-    }
-    .seedqr-cell.black {
-      background: black;
-    }
-
-    /* Designer SVG container */
-    .designer-container {
-      background: var(--skb-bg-input);
-      border-radius: 0;
-      border: 2px solid var(--skb-border);
-      padding: 1rem;
-      overflow-x: auto;
-    }
     /* Entropy Onboarding */
     .eob-word-toggle {
       display: flex;
@@ -6537,12 +6117,6 @@
          (3+ keys, 2+ passphrases, full 200-char additional notes) still
          fits the same single page. */
       body.printing-wrec #wrec-print-area > div > div { line-height: 1.45 !important; }
-    }
-
-    .designer-svg {
-      width: 100%;
-      max-width: 1200px;
-      height: auto;
     }
 
 
@@ -13275,27 +12849,6 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     } catch (e) { /* noop */ }
 
-    // -----------------------------------------------------------
-    // 5. VISUAL SIGNALING — banner, drawer, toast
-    // -----------------------------------------------------------
-    function _injectBanner() {
-        if (document.getElementById('skb-dev-banner')) return;
-        var banner = document.createElement('div');
-        banner.id = 'skb-dev-banner';
-        banner.style.cssText =
-            'position: fixed; top: 0; left: 0; right: 0; z-index: 999999; ' +
-            'background: linear-gradient(90deg, #ef4444 0%, #f97316 100%); ' +
-            'color: #fff; text-align: center; padding: 4px 12px; ' +
-            'font-family: ui-monospace, Menlo, Consolas, monospace; ' +
-            'font-size: 12px; font-weight: 900; letter-spacing: 0.12em; ' +
-            'text-transform: uppercase; user-select: none; pointer-events: none; ' +
-            'box-shadow: 0 1px 4px rgba(0,0,0,0.3);';
-        banner.textContent =
-            '\u26A0 DEV MODE \u2014 OS BRIDGE MOCKED \u2014 MODE: ' +
-            devMode.toUpperCase() + ' \u26A0';
-        document.body.prepend(banner);
-    }
-
     function _baseUrl() {
         // Strip any existing devMode= param, preserve everything else.
         var search = (window.location.search || '').replace(/([?&])devMode=[^&]*(&|$)/, function (_, p, t) {
@@ -15094,10 +14647,6 @@ function _skui_execPowerAction(action) {
 function skui_confirmPowerOff() { if (_okToLoseUnsaved('Power off')) _skui_execPowerAction('poweroff'); }
 function skui_confirmRestart()  { if (_okToLoseUnsaved('Restart')) _skui_execPowerAction('reboot');   }
 
-// Back-compat shim: anything that still calls skui_shutdownVault()
-// (external bookmarklets, keybindings) now opens the Power Options modal.
-function skui_shutdownVault() { skui_openPowerOptions(); }
-
 
 // ---- Ephemeral Fade Engine ----
 // Reusable function that fades out a status message after a delay,
@@ -15286,15 +14835,6 @@ function showGeneratePanel() {
             showStatus('Entropy Generator module not loaded. Rebuild from source.', 'error');
         }
     }
-}
-
-function hideGeneratePanel() {
-    // Kept for backwards compatibility with any historic callers. The
-    // new Welcome→Forge flow uses eob_cancel() for back navigation.
-    var legacy = document.getElementById('generate-panel');
-    if (legacy) legacy.style.display = 'none';
-    var wb = document.getElementById('welcome-buttons');
-    if (wb) wb.style.display = 'flex';
 }
 
 function selectWordCount(count, el) {
@@ -16073,7 +15613,6 @@ async function rst_doRestore() {
 
 var _xrrShareCount = 3;
 var _xrrWordCount = 24;
-var _xrrQrScanners = {};    // { shareIdx: SKScanner }
 var _xrrRecoveredMnemonic = null;
 
 function showXorRecoveryPanel() {
@@ -16197,8 +15736,6 @@ function xrr_scanQR(si) {
     _xrrStopScan = function() { stop(); reader.style.display = 'none'; if (btn) btn.textContent = 'Scan QR'; };
     _xrrStopScan.share = si;
 }
-
-function xrr_stopQR(si) { xrr_stopAllQR(); }
 
 function xrr_stopAllQR() {
     if (_xrrStopScan) { var f = _xrrStopScan; _xrrStopScan = null; try { f(); } catch (_) {} }
@@ -16387,17 +15924,6 @@ function dash_toggleAdvanced(btn) {
 
     var panel = document.getElementById('dash-advanced-content');
     if (panel) panel.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
-}
-
-/**
- * Legacy shim: some code paths still call onPassphraseChange(value).
- * After Sprint 15, this no longer auto-applies — it just stores
- * the value in SafeKeepOS for session continuity. The actual
- * fingerprint derivation only happens via dash_applyPassphrase().
- */
-function onPassphraseChange(value) {
-    window.SafeKeepOS.setPassphrase(value);
-    if (typeof _dash_updatePassphraseButtons === 'function') _dash_updatePassphraseButtons();
 }
 
 function togglePassphraseVisibility() {
@@ -17358,10 +16884,6 @@ function hideResetModal() {
     if (destroyInput) destroyInput.value = '';
 }
 
-// Legacy shim retained so any stray callers (or the hidden #reset-confirm-input
-// fallback) don't blow up. The real gate is now _resetCheckDestroy().
-function checkResetConfirm() { /* no-op — superseded by quiz + cooldown */ }
-
 function _resetSubmitQuiz() {
     if (!_resetState.indices.length) return;
     var errEl = document.getElementById('reset-quiz-error');
@@ -18292,11 +17814,6 @@ var _vaultVolatile = false;     // true when a temporary (non-master) seed is lo
 var _vtmpWordCount = 24;
 var _vtmpQrScanner = null;
 var _vtmpSelectedAC = -1;
-
-/**
- * Global volatile flag — checked by storage firewall to block disk writes.
- */
-function isVolatileSession() { return _vaultVolatile; }
 
 /* What would be lost if the app closed or locked now, in words. */
 function _unsavedWork() {
@@ -19974,8 +19491,6 @@ function showState(stateId) {
         allCards[ci].classList.remove('sidebar-active');
     }
     if (isTool) {
-        // Match the onclick attribute to find the right card
-        var matchStr = "showState('" + stateId + "')";
         for (var ci = 0; ci < allCards.length; ci++) {
             // data-state names the screen for cards whose onclick doesn't
             // (the PSBT Signer opens through openPsbtSigner()).
@@ -20916,10 +20431,10 @@ async function _psbtZlibDecompress(bytes) {
     }
 }
 
-// ---- Base43 decoder (inverse of _psbtEncodeBase43) ----
+// ---- Base43 decoder ----
 // Electrum's native PSBT QR transport. Charset must match
 // _PSBT_BASE43_CHARS exactly: 0123456789A-Z$*+-./:
-// Algorithm mirrors the encoder: treat the string as a big integer
+// Treat the string as a big integer
 // in base-43, then convert that integer to a big-endian byte array
 // using iterated divmod-256. Leading '0' characters in the input
 // correspond to leading zero bytes in the output.
@@ -29944,42 +29459,10 @@ async function tzSettingsForget() {
     if (!r || !r.ok) _tzSettingsShowStatus((r && r.error) || 'Could not forget the Trezor.', true);
 }
 
-// ---- Base43 encoder (Electrum's native QR encoding for PSBTs/txns) ----
+// ---- Base43 (Electrum's native QR encoding for PSBTs/txns) ----
 // Electrum uses base43 (NOT base64) for its QR transport layer.
 // Charset: 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:
 const _PSBT_BASE43_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:';
-
-function _psbtEncodeBase43(bytes) {
-    if (!bytes || bytes.length === 0) return '';
-    const b43 = _PSBT_BASE43_CHARS;
-    // Convert bytes to a big integer, then repeatedly mod 43
-    // Process in chunks to avoid BigInt overflow on very large txns
-    let result = '';
-    // Work on pairs of bytes (16 bits) → up to 3 base43 digits each
-    // But for correctness with leading zeros we need full arbitrary precision.
-    // Use a simple byte-array division approach:
-    const input = Array.from(bytes);
-    while (input.length > 0) {
-        let remainder = 0;
-        const quotient = [];
-        for (let i = 0; i < input.length; i++) {
-            const acc = remainder * 256 + input[i];
-            const digit = Math.floor(acc / 43);
-            remainder = acc % 43;
-            if (quotient.length > 0 || digit > 0) {
-                quotient.push(digit);
-            }
-        }
-        result = b43[remainder] + result;
-        input.length = 0;
-        for (let i = 0; i < quotient.length; i++) input.push(quotient[i]);
-    }
-    // Preserve leading zero bytes as '0' characters
-    for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
-        result = '0' + result;
-    }
-    return result;
-}
 
 // ---- QR format change handler ----
 
@@ -31199,7 +30682,6 @@ async function psbtSaveRawTx() {
 // ABSORBED TOOL JAVASCRIPT (9 tools)
 // ============================================
 
-const WORDLIST = window.BtcMath?.wordlist || [];
 
 // ---- Tool 1: Passphrase Generator (pp_*) ----
 // Uses ONLY crypto.getRandomValues() — absolutely no Math.random().
@@ -31277,8 +30759,6 @@ function pp_generate() {
     try {
         // Read wordlist LAZILY at call time — window.BtcMath is set by the
         // module entry point (boot-entry.js), which runs AFTER inline scripts.
-        // The top-level `const WORDLIST` captures an empty array at parse time,
-        // so we must read from the live global here.
         var wl = window.BtcMath?.wordlist;
         if (!wl || wl.length === 0) {
             showStatus('BIP-39 wordlist not loaded. Please reload.', 'error');
@@ -31364,16 +30844,6 @@ function pp_updateEntropy() {
         labelEl.textContent = 'Excellent — very strong passphrase';
         labelEl.style.color = 'var(--skb-secondary)';
     }
-}
-
-function pp_copy() {
-    var text = pp_config.lastPassphrase;
-    if (!text) return;
-    navigator.clipboard.writeText(text).then(function() {
-        showStatus('Passphrase copied to clipboard.', 'success');
-    }).catch(function() {
-        showStatus('Copy failed — please select and copy manually.', 'error');
-    });
 }
 
 // ------------------------------------------------------------------
@@ -31587,17 +31057,6 @@ function _cipherEscape(str) {
     var d = document.createElement('div');
     d.textContent = str || '';
     return d.innerHTML;
-}
-
-/**
- * Generate masked preview: first 2 chars + [N chars] + last 2 chars.
- * Matches the mask logic in boot.js for display consistency.
- */
-function _cipherMask(raw) {
-    if (!raw || raw.length < 6) return raw ? '*'.repeat(raw.length) : '';
-    var first = raw.substring(0, 2);
-    var last  = raw.substring(raw.length - 2);
-    return first + '.......[' + raw.length + ' chars].......' + last;
 }
 
 /**
@@ -32946,7 +32405,6 @@ async function bip85_generate() {
         // Read master seed from the grid cells
         const grid = document.getElementById('bip85-master-grid');
         const masterWords = grid ? Array.from(grid.querySelectorAll('.bip85-out-word')).map(el => el.textContent.trim()) : [];
-        const masterMnemonic = masterWords.join(' ');
         if (!_descPassphraseConfirmed('bip85-passphrase')) {
             showStatus('Type the passphrase a second time to confirm it.', 'error');
             document.getElementById('bip85-passphrase-confirm').focus();
@@ -33560,19 +33018,6 @@ function desc_checksum(desc) {
 }
 
 // =============================================
-// SLIP-132 Version Bytes
-// =============================================
-var DESC_SLIP132 = {
-    '84':   { public: 0x04b24746 },   // zpub
-    '86':   { public: 0x0488b21e },   // xpub (taproot standard)
-    '49':   { public: 0x049d7cb2 },   // ypub
-    '44':   { public: 0x0488b21e },   // xpub
-    '48_0': { public: 0x0488b21e },   // xpub (Legacy P2SH multisig)
-    '48_1': { public: 0x0295b43f },   // Ypub (Nested P2SH-P2WSH multisig)
-    '48_2': { public: 0x02aa7ed3 }    // Zpub (Native P2WSH multisig)
-};
-
-// =============================================
 // BIP-32 standard version bytes for descriptor payloads.
 //
 // Per the Bitcoin Core descriptor specification (BIP-380), every
@@ -33582,10 +33027,8 @@ var DESC_SLIP132 = {
 // the script type. SLIP-132 prefixes (zpub/ypub/Zpub/Ypub/vpub/upub
 // /Vpub/Upub) inside a descriptor are non-standard and are rejected
 // by Bitcoin Core, Sparrow, Nunchuk, and every other descriptor-
-// aware coordinator. We previously used DESC_SLIP132 to bake the
-// SLIP-132 prefix into the descriptor — that block is preserved
-// above for any non-descriptor use, but every descriptor build path
-// now normalizes through _descNormalizeXpub() below.
+// aware coordinator. Every descriptor build path normalizes through
+// _descNormalizeXpub() below.
 // =============================================
 var DESC_BIP32_PUBLIC_MAINNET = 0x0488B21E; // xpub
 var DESC_BIP32_PUBLIC_TESTNET = 0x043587CF; // tpub
@@ -34364,10 +33807,6 @@ async function desc_generateMulti(bip39, wordlist, HDKey, btcSigner) {
     var bip48Suffix = bip48SuffixMap[addrType] || "2'";
     var derivationPath = "m/48'/0'/0'/" + bip48Suffix;
     var cleanPath = derivationPath.replace('m/', '');
-
-    // SLIP-132 key for this address type
-    var slip132KeyMap = { '44': '48_0', '49': '48_1', '84': '48_2' };
-    var slip132Key = slip132KeyMap[addrType] || '48_2';
 
     // === Key 1: This device (from session seed) ===
     var sessionSeed = window.SeedSession?.get()?.mnemonic;
@@ -35326,33 +34765,6 @@ function desc_parseKeyOrigin(keyExpr) {
     }
 
     return { fingerprint: fingerprint, path: path, xpub: xpub, wildcardSuffix: wildcardSuffix };
-}
-
-/**
- * Derive an address from pubkey(s) given the descriptor type.
- */
-function desc_deriveAddress(type, pubkeys, threshold, btcSigner) {
-    if (type === 'wpkh') {
-        return btcSigner.p2wpkh(pubkeys[0]).address;
-    } else if (type === 'tr') {
-        var xOnly = pubkeys[0].length === 33 ? pubkeys[0].slice(1) : pubkeys[0];
-        return btcSigner.p2tr(xOnly).address;
-    } else if (type === 'sh-wpkh') {
-        return btcSigner.p2sh(btcSigner.p2wpkh(pubkeys[0])).address;
-    } else if (type === 'pkh') {
-        return btcSigner.p2pkh(pubkeys[0]).address;
-    } else if (type === 'wsh-sortedmulti') {
-        var sorted = pubkeys.slice().sort(function(a, b) {
-            for (var k = 0; k < Math.min(a.length, b.length); k++) {
-                if (a[k] !== b[k]) return a[k] - b[k];
-            }
-            return a.length - b.length;
-        });
-        return btcSigner.p2wsh(btcSigner.p2ms(threshold, sorted)).address;
-    } else if (type === 'wsh-multi') {
-        return btcSigner.p2wsh(btcSigner.p2ms(threshold, pubkeys)).address;
-    }
-    throw new Error('Cannot derive address for type: ' + type);
 }
 
 // =============================================
@@ -37304,122 +36716,6 @@ function desc_arraysEqual(a, b) {
     return true;
 }
 
-// =============================================
-// MINISCRIPT INTEGRATION
-// Bridge between @bitcoinerlab/miniscript and @scure/btc-signer.
-// compilePolicy → witness script bytes → p2wsh() → address.
-// Gracefully degrades if Miniscript WASM failed to load.
-// =============================================
-
-/**
- * Check if the Miniscript engine is available.
- */
-function ms_isAvailable() {
-    return !!(window.Miniscript && window.Miniscript.compilePolicy);
-}
-
-/**
- * Compile a Miniscript policy string to a P2WSH address.
- * Policy format: and(pk(A),or(pk(B),after(1000)))
- * Keys must be hex-encoded 33-byte compressed pubkeys.
- *
- * Returns: { address, witnessScript (hex), asm, type: 'wsh' }
- */
-function ms_compileToAddress(policy) {
-    if (!ms_isAvailable()) {
-        throw new Error('Miniscript engine not loaded. The @bitcoinerlab/miniscript WASM module may have failed to initialize.');
-    }
-    var result = window.Miniscript.compilePolicy(policy);
-    if (!result || !result.asm) {
-        throw new Error('Policy compilation failed. Check your policy syntax.');
-    }
-    if (!result.issane) {
-        throw new Error('Policy compiled but is not sane (fails consensus or standardness checks). Review your policy.');
-    }
-
-    // Convert ASM hex string to Uint8Array witness script
-    var witnessScriptBytes = ms_hexToBytes(result.asm);
-
-    // Build a P2Ret-compatible object for btcSigner.p2wsh()
-    var btcSigner = window.BtcMath.btcSigner;
-    if (!btcSigner) throw new Error('btcSigner not available.');
-
-    // p2wsh expects a child P2Ret with { type, script }
-    var scriptObj = { type: 'unknown', script: witnessScriptBytes };
-    var wsh = btcSigner.p2wsh(scriptObj);
-
-    return {
-        address: wsh.address,
-        witnessScript: result.asm,
-        type: 'wsh'
-    };
-}
-
-/**
- * Compile a raw miniscript string (not policy) to a P2WSH address.
- */
-function ms_compileMiniscriptToAddress(miniscriptStr) {
-    if (!ms_isAvailable()) {
-        throw new Error('Miniscript engine not loaded.');
-    }
-    var result = window.Miniscript.compileMiniscript(miniscriptStr);
-    if (!result || !result.asm) {
-        throw new Error('Miniscript compilation failed.');
-    }
-
-    var witnessScriptBytes = ms_hexToBytes(result.asm);
-    var btcSigner = window.BtcMath.btcSigner;
-    var scriptObj = { type: 'unknown', script: witnessScriptBytes };
-    var wsh = btcSigner.p2wsh(scriptObj);
-
-    return {
-        address: wsh.address,
-        witnessScript: result.asm,
-        issane: result.issane,
-        type: 'wsh'
-    };
-}
-
-/**
- * Hex string to Uint8Array.
- */
-function ms_hexToBytes(hex) {
-    if (hex.length % 2 !== 0) throw new Error('Invalid hex string');
-    var bytes = new Uint8Array(hex.length / 2);
-    for (var i = 0; i < hex.length; i += 2) {
-        bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
-    }
-    return bytes;
-}
-
-/**
- * Build a wsh(miniscript(...)) descriptor string from a policy,
- * substituting derived pubkeys from the active seed + cosigner xpubs.
- *
- * This is the top-level function for The Script's Miniscript mode (future).
- * For now it serves as the integration point — called when a user enters
- * a policy and we need to produce an address + descriptor.
- *
- * keyMap: { 'A': '02abc...', 'B': '03def...' } — symbolic names to pubkeys
- */
-function ms_policyToDescriptor(policy, keyMap) {
-    // Substitute symbolic key names with actual hex pubkeys
-    var resolved = policy;
-    for (var name in keyMap) {
-        if (keyMap.hasOwnProperty(name)) {
-            resolved = resolved.split('pk(' + name + ')').join('pk(' + keyMap[name] + ')');
-        }
-    }
-
-    var compiled = ms_compileToAddress(resolved);
-    // Build descriptor string: wsh(<miniscript>)
-    // The actual descriptor format for miniscript uses the miniscript notation, not the policy
-    return {
-        address: compiled.address,
-        witnessScript: compiled.witnessScript,
-        descriptor: 'wsh(' + resolved + ')'
-    };
-}
 
 
 // ---- Tool 5: SeedQR Generator (sqr_*) ----
@@ -37596,18 +36892,6 @@ function sqr_encodeCompact(wordsArray) {
     // mnemonicToEntropy returns raw entropy bytes (16 for 12w, 32 for 24w)
     var entropy = bip39.mnemonicToEntropy(mnemonic, wl);
     return new Uint8Array(entropy);
-}
-
-// --- Compact SeedQR decoding: raw entropy bytes → mnemonic words ---
-function sqr_decodeCompact(entropyBytes) {
-    var bip39 = window.BtcMath ? window.BtcMath.bip39 : null;
-    var wl = window.BtcMath ? window.BtcMath.wordlist : null;
-    if (!bip39 || !wl) throw new Error('Crypto libraries not available.');
-    if (entropyBytes.length !== 16 && entropyBytes.length !== 32) {
-        throw new Error('Invalid compact SeedQR: ' + entropyBytes.length + ' bytes (expected 16 or 32).');
-    }
-    var mnemonic = bip39.entropyToMnemonic(new Uint8Array(entropyBytes), wl);
-    return mnemonic.split(' ');
 }
 
 // --- Compare two Uint8Arrays for equality ---
@@ -39157,14 +38441,6 @@ function xfr_arrayToBase64(buffer) {
     return window.btoa(binary);
 }
 
-// Base64 → Uint8Array
-function xfr_base64ToArray(base64) {
-    var binaryString = window.atob(base64);
-    var bytes = new Uint8Array(binaryString.length);
-    for (var i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
-    return bytes;
-}
-
 // Split file into chunks
 function xfr_splitFile(file, chunkSize) {
     return new Promise(function(resolve) {
@@ -40508,23 +39784,6 @@ async function codex_delete() {
     if (editorEl) editorEl.addEventListener('input', function() { _codexHasWork = true; });
     if (titleEl) titleEl.addEventListener('input', function() { _codexHasWork = true; });
 })();
-
-/**
- * The Codex — full reset: clear editor, title, active note, and persistence flag.
- */
-function codex_clearAll() {
-    // Absolute Amnesia: overwrite the system clipboard in case the user
-    // copied sensitive note content during this session.
-    _wipeClipboard();
-
-    _codexActiveSlug = null;
-    _codexHasWork = false;
-    document.getElementById('codex-title').value = '';
-    document.getElementById('codex-editor').innerHTML = '';
-    var deleteBtn = document.getElementById('codex-delete-btn');
-    if (deleteBtn) deleteBtn.style.display = 'none';
-    showStatus('The Private Notes tool has been reset. Editor cleared.', 'info');
-}
 
 /**
  * Print a single note as a cold-storage backup. Spawns a self-contained popup
@@ -51302,14 +50561,6 @@ function tfa_esc(s) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-/** Classifier — delegates to window.TwoFA, with a regex fallback. */
-function tfa_classify(raw) {
-    if (window.TwoFA && typeof window.TwoFA.classify === 'function') return window.TwoFA.classify(raw);
-    if (/^otpauth-migration:\/\//i.test(raw)) return 'migration';
-    if (/^otpauth:\/\//i.test(raw)) return 'otpauth';
-    return 'unknown';
-}
-
 /**
  * Per-frame scan callback. Captures the raw payload, then decodes it via
  * window.TwoFA (otpauth:// single URI or otpauth-migration:// batch protobuf)
@@ -51922,7 +51173,6 @@ function tfa_renderTable() {
   .skb-btn-primary:hover:not(:disabled), .skb-btn--primary:hover:not(:disabled) { filter: brightness(1.07); }
   .skb-btn-secondary, .btn-secondary { border: 1px solid var(--skb-border) !important; }
   .skb-btn-secondary:hover:not(:disabled), .btn-secondary:hover:not(:disabled) { border-color: var(--skb-border-hover) !important; }
-  .skb-btn-danger { border: 1px solid var(--skb-danger) !important; }
   .skb-btn:focus-visible, .skb-btn-primary:focus-visible, .skb-btn--primary:focus-visible,
   .skb-btn-secondary:focus-visible, .skb-btn-danger:focus-visible, .btn-secondary:focus-visible,
   .btn-danger:focus-visible, .dash-pp-btn:focus-visible, .dash-tool-card:focus-visible,
@@ -52305,12 +51555,6 @@ function tfa_renderTable() {
     .dashv2-action span:not(.dashv2-ico) { color: var(--skb-text-muted); font-size: 0.8125rem; text-wrap: balance; }
     .dashv2-ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--skb-primary-muted); color: var(--skb-primary); }
     .dashv2-ico svg { width: 21px; height: 21px; }
-    .dashv2-saved { padding: 1.1rem 1.1rem 0.5rem; margin-bottom: 1.6rem; }
-    .dashv2-saved[hidden] { display: none; }
-    .dashv2-saved-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--skb-border); }
-    .dashv2-saved-row:first-child { border-top: 0; }
-    .dashv2-saved-row b { display: block; font-size: 0.875rem; color: var(--skb-text); }
-    .dashv2-saved-row span { color: var(--skb-text-muted); font-size: 0.8rem; }
     /* ---- Rounded corners: pills and dots fully round (id-scoped so they
        beat the global corner rule above). ---- */
     :root { --skb-ui-radius: 8px; }

@@ -135,10 +135,6 @@ for (const [name, body, script, addr] of MS) {
      r.keys.map((k) => k.fingerprint).join() === roots.map(fpHex).join(), JSON.stringify({ ok: r.ok, e: r.error, m: r.msM, n: r.msN, s: r.script }));
   ck(`${name}: first address`, r.firstAddress === addr, r.firstAddress + ' vs ' + addr + ' ' + r.addressNote);
 }
-// Cross-check wsh(sortedmulti) against the Output Descriptor tool's own derivation code
-{ vm.runInContext(extract('desc_deriveAddress'), env0.ctx);
-  const viaTool = env0.ctx.desc_deriveAddress('wsh-sortedmulti', pubs0, 2, btcSigner);
-  ck('wsh(sortedmulti) address agrees with desc_deriveAddress', parse(cs(MS[0][1])).firstAddress === viaTool, viaTool); }
 // The old reader called these single-sig P2WPKH; make sure that's fixed
 ck('sh(wsh(...)) multisig is no longer mistaken for single-sig', parse(cs(MS[2][1])).isMulti && parse(cs(MS[3][1])).isMulti);
 

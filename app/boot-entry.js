@@ -42,18 +42,6 @@ import { generateMnemonics, combineMnemonics, Share as Slip39Share } from 'shami
 // opened from disk): the warning screen, the network banner and a notice helper.
 import { isDemoActive, installDemoUi, notice as demoNotice, demoOpenedFromWeb, stopWrongPlace } from './shared/demo-mode.js';
 
-// Miniscript: policy compilation for advanced custody (wsh(miniscript(...)))
-// @bitcoinerlab/miniscript compiles policies → witness scripts
-// Uses WASM internally — Vite must be configured to inline the .wasm asset.
-// If the WASM build fails, Miniscript features gracefully degrade (see boot.html).
-let Miniscript = null;
-try {
-  const ms = await import('@bitcoinerlab/miniscript');
-  Miniscript = { compilePolicy: ms.compilePolicy, compileMiniscript: ms.compileMiniscript };
-} catch (e) {
-  console.warn('Miniscript library not available — advanced policy features disabled.', e.message);
-}
-
 // ---- Typography: embedded fonts (offline, inlined into the single-file build) ----
 // The kiosk OS ships no modern UI fonts, so the app used to fall back to the
 // generic Linux default (DejaVu). Inter (UI) and JetBrains Mono (keys, words,
@@ -97,7 +85,6 @@ const slip39ShareInfo = (mnemonic) => {
 };
 window.SLIP39 = { generateMnemonics, combineMnemonics, shareInfo: slip39ShareInfo };
 window.BIP138 = Object.freeze({ ...bip138 });
-window.Miniscript = Miniscript;
 // Every QR code drawn on screen asks the page to bring it into view
 // (skui_onQrDrawn in boot.html), for both the promise and callback styles.
 const qrDrawn = (canvas) => { if (typeof window.skui_onQrDrawn === 'function') window.skui_onQrDrawn(canvas); };

@@ -10,7 +10,6 @@
     "build:demo-file": "node build-offline.mjs --demo-file"
   },
   "dependencies": {
-    "@bitcoinerlab/miniscript": "^2.0.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@ngraveio/bc-ur": "^1.1.13",
@@ -19,7 +18,6 @@
     "@scure/bip39": "^2.0.1",
     "@scure/btc-signer": "^2.0.1",
     "bip39": "^3.1.0",
-    "bip85": "^0.0.3",
     "jsqr": "^1.4.0",
     "lifehash": "1.0.0",
     "pdfjs-dist": "6.5.438",
