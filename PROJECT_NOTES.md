@@ -13,6 +13,17 @@
 
 ### On `main` since v1.76, not yet released
 
+- **The camera stayed on after leaving a scan** (reported on Sign a
+  Transaction: Scan, then the sidebar's Dashboard). Older than v1.76. Three
+  causes, fixed in `SKScanner` and `showState`:
+  - `showState` stopped some tools' cameras by name, and not the signer's.
+    It now calls `SKScanner.stopAll()`.
+  - `stopAll()` (also used when locking) stopped nothing: `start()` calls
+    `stop()`, which took the scanner off the list. It is now added after.
+  - A camera still opening when its scan was stopped came on and stayed on.
+  - A scanner also stops when its panel is hidden (another tab in a tool).
+    `SKScanner.create(id, onLeave)`: always pass the tool's stop function.
+    `test-camera-off.mjs` covers all 25 scanners and fails if one lacks it.
 - **Unused code removed** (no change for users): 20 functions, 6 variables
   and 75 CSS rules nothing refers to, about 750 lines of `boot.html`, and
   the npm packages `@bitcoinerlab/miniscript` (bundled and loaded at every

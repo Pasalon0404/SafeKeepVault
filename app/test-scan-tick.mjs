@@ -28,7 +28,7 @@ ck('SKScanner found', start > 0 && end > start);
 function harness() {
   let frames = [], now = 0, rafQueue = [];
   const events = [];
-  const el = () => ({ setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, style: {}, innerHTML: '' });
+  const el = () => ({ getClientRects: () => [{}], setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, style: {}, innerHTML: '' });
   const ctx = {
     window: {}, Set, Math, console,
     performance: { now: () => now },
