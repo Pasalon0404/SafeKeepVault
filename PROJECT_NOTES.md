@@ -11,6 +11,22 @@
 
 ## Current state (Dec 25, 2026) — v1.76
 
+### On `main` since v1.76, not yet released
+
+- **Unused code removed** (no change for users): 20 functions, 6 variables
+  and 75 CSS rules nothing refers to, about 750 lines of `boot.html`, and
+  the npm packages `@bitcoinerlab/miniscript` (bundled and loaded at every
+  start, used by nothing) and `bip85` (never imported; BIP-85 is our own
+  code). With the packages only they needed, 16 fewer.
+  - Found with a JavaScript and a CSS parser, counting names in strings and
+    HTML as uses. Class names built from pieces (`'is-' + kind`) and
+    selectors with `:is(…)` look unused and aren't.
+  - Checked by comparing all 24 views before and after, in both themes and at
+    two sizes: same pixels, same styles on every element.
+  - `test-derivation-vectors.mjs` and `test-wallet-record.mjs` checked
+    addresses with `desc_deriveAddress`, which the app no longer called. The
+    first now runs `desc_generateSingle`, the Output Descriptor tool's code.
+
 ### v1.76 (Dec 25, 2026)
 
 **v1.76** (`v1.76 · build 732 · 37bc842`, #165 to #170). Image
@@ -22,8 +38,8 @@ the app or the OS changed after it.
 - Checked after upload: all three signatures verify, every file in the
   update matches its signed manifest, the zip's image hashes to the ZBook's
   `safekeep.img`, and the Mac's rebuilds of the app and demo file match.
-- Still open: the published update file hasn't been installed on a flash
-  drive yet; the website isn't updated yet.
+- The published update file was installed on a flash drive and worked.
+- Still open: the website.
 
 - **The first `v1.76` tag (`6ef242f`) failed and published nothing**:
   `release.yml` had its own list of tests to hold back until after the

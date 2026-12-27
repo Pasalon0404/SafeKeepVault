@@ -6,8 +6,8 @@ import * as bip39 from '@scure/bip39'; import { wordlist } from '@scure/bip39/wo
 import { HDKey } from '@scure/bip32'; import * as btcSigner from '@scure/btc-signer';
 /**
  * test-derivation-vectors.mjs — seed/derivation/encoding against official vectors:
- * BIP-39 (Trezor), BIP-32, BIP-44/49/84/86 addresses + xpubs, desc_deriveAddress,
- * sortedmulti (BIP-67), base58check vs @scure/base, SLIP-132 normalization,
+ * BIP-39 (Trezor), BIP-32, BIP-44/49/84/86 addresses + xpubs, the Output
+ * Descriptor tool's own addresses (desc_generateSingle), base58check vs @scure/base, SLIP-132 normalization,
  * desc_checksum vs the BIP-380 reference algorithm.
  * Run: node test-derivation-vectors.mjs
  */
@@ -56,7 +56,7 @@ vm.runInContext([grab('var _sha256K = new Uint32Array([', ']);'), extract('_rr')
   extract('_base58encode'), extract('_base58decode'), extract('_base58check'), extract('_base58checkDecode'),
   'var DESC_BIP32_PUBLIC_MAINNET = 0x0488B21E; var DESC_BIP32_PUBLIC_TESTNET = 0x043587CF;',
   grab('var _DESC_MAINNET_VERS = {', '};'), grab('var _DESC_TESTNET_VERS = {', '};'),
-  extract('_descNormalizeXpub'), extract('desc_checksum'), extract('desc_deriveAddress')].join('\n'), ctx);
+  extract('_descNormalizeXpub'), extract('desc_checksum'), extract('_descSingleSig'), extract('desc_generateSingle')].join('\n'), ctx);
 let pass = 0, fail = 0; const ck = (n, c, x) => { c ? pass++ : fail++; if (!c) console.log('  FAIL', n, x || ''); };
 const hex = u => Buffer.from(u).toString('hex');
 const M = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -91,15 +91,22 @@ ck('BIP84 account zpub', zpub === 'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1
 const xpub86 = HDKey.fromMasterSeed(seed, slip['86']).derive("m/86'/0'/0'").publicExtendedKey;
 ck('BIP86 account xpub', xpub86 === 'xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ', xpub86);
 
-// ---- desc_deriveAddress (the Script/Descriptor tool) vs same vectors ----
-const k84 = HDKey.fromMasterSeed(seed).derive("m/84'/0'/0'/0/0").publicKey, k86 = HDKey.fromMasterSeed(seed).derive("m/86'/0'/0'/0/0").publicKey;
-ck('desc wpkh', ctx.desc_deriveAddress('wpkh', [k84], 1, btcSigner) === 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
-ck('desc tr', ctx.desc_deriveAddress('tr', [k86], 1, btcSigner) === 'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr');
-// sortedmulti must equal btc-signer's own BIP-67 sort, independent of input order
-for (let t = 0; t < 200; t++) { const ks = [0,1,2].map(j => HDKey.fromMasterSeed(randomBytes(32)).publicKey);
-  const a = ctx.desc_deriveAddress('wsh-sortedmulti', ks, 2, btcSigner), b = ctx.desc_deriveAddress('wsh-sortedmulti', ks.slice().reverse(), 2, btcSigner);
-  const ref = btcSigner.p2wsh(btcSigner.p2ms(2, ks.slice().sort((x,y)=>Buffer.compare(Buffer.from(x),Buffer.from(y))))).address;
-  if (!(a === b && a === ref)) { ck('sortedmulti order-independence', false); break; } if (t === 199) ck('sortedmulti x200 (BIP-67)', true); }
+// ---- The Output Descriptor tool (desc_generateSingle, as the app runs it) vs the same vectors ----
+// Multisig addresses: test-multisig-builder.mjs.
+{
+  const { document } = makeDom({ 'desc-passphrase': '' });
+  Object.assign(ctx, { document, window: { BtcMath: { bip39, wordlist, HDKey, btcSigner } }, desc_state: { loadedSeed: M }, showStatus() {}, _descShowAddrExport() {}, desc_recvReset() {} });
+  const first = { '84': ['wpkh(', 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'], '86': ['tr(', 'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr'],
+    '49': ['sh(wpkh(', '37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf'], '44': ['pkh(', '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA'] };
+  for (const [type, [open, addr]] of Object.entries(first)) {
+    ctx.desc_state.scriptType = type;
+    await ctx.desc_generateSingle(bip39, wordlist, HDKey, btcSigner);
+    const list = [...document.getElementById('desc-address-list').innerHTML.matchAll(/m\/0\/(\d)<\/span> &nbsp; (\w+)/g)].map((x) => x[2]);
+    ck(`Output Descriptor ${type}: first address`, list[0] === addr, list[0]);
+    ck(`Output Descriptor ${type}: five addresses, m/0/0 to m/0/4`, list.length === 5 && list.every((a, i) => a === armAddr(type, 0, i)), list.join());
+    ck(`Output Descriptor ${type}: descriptor`, ctx.desc_state.currentDescriptor.startsWith(`${open}[73c5da0a/${type}'/0'/0']xpub`), ctx.desc_state.currentDescriptor);
+  }
+}
 
 // ---- base58check vs @scure/base (independent) ----
 const { createBase58check } = await import('@scure/base'); const { sha256 } = await import('@noble/hashes/sha2.js');
