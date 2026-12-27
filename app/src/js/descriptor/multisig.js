@@ -176,7 +176,7 @@ function desc_renderCosignerInputs(n) {
             '</div>' +
             '<div style="margin-bottom: 0.5rem;">' +
                 '<label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Extended Public Key</label>' +
-                '<input type="text" id="desc-ms-xpub-' + i + '" placeholder="[fingerprint/48h/0h/0h/2h]Zpub... or xpub..." ' +
+                '<input type="text" id="desc-ms-xpub-' + i + '" placeholder="[fingerprint/48h/0h/0h/2h]Zpub... or xpub..." oninput="desc_onCosignerKey(' + i + ')" ' +
                     'autocomplete="off" spellcheck="false" ' +
                     'style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text);">' +
             '</div>' +
@@ -212,6 +212,8 @@ function desc_saveCosignerXpubs() {
         var fp = fpEl ? fpEl.value.trim() : '';
         if (xpub || fp) {
             _descCosignerXpubs[i] = { xpub: xpub, fp: fp };
+        } else if (xpubEl && fpEl) {
+            delete _descCosignerXpubs[i];   // emptied by hand: don't bring the old key back
         }
     }
 }
@@ -223,9 +225,30 @@ function desc_restoreCosignerXpubs() {
         if (!saved) return;
         var xpubEl = document.getElementById('desc-ms-xpub-' + key);
         var fpEl = document.getElementById('desc-ms-fp-' + key);
-        if (xpubEl && saved.xpub) xpubEl.value = saved.xpub;
-        if (fpEl && saved.fp) fpEl.value = saved.fp;
+        if (xpubEl) xpubEl.value = saved.xpub || '';
+        if (fpEl) fpEl.value = saved.fp || '';
+        if (fpEl && saved.fp && saved.fp === _descKeyFp(saved.xpub)) fpEl._fromKey = saved.fp;
     });
+}
+
+/* The master fingerprint a key origin string carries ([fingerprint/path]xpub),
+   or '' when it has none (a bare xpub, or the 00000000 placeholder). */
+function _descKeyFp(key) {
+    var m = /^\s*\[([0-9a-fA-F]{8})[\/\]]/.exec(key || '');
+    return m && m[1] !== '00000000' ? m[1].toLowerCase() : '';
+}
+
+/* A co-signer's key was typed, pasted, scanned or read: its Fingerprint box
+   shows that key's fingerprint. For a key without one, a fingerprint that came
+   from the key before it is removed; one typed by hand stays. */
+function desc_onCosignerKey(idx) {
+    var xpubEl = document.getElementById('desc-ms-xpub-' + idx);
+    var fpEl = document.getElementById('desc-ms-fp-' + idx);
+    if (!xpubEl || !fpEl) return;
+    var fp = _descKeyFp(xpubEl.value);
+    if (fp) fpEl.value = fp;
+    else if (fpEl._fromKey && fpEl.value.trim().toLowerCase() === fpEl._fromKey) fpEl.value = '';
+    fpEl._fromKey = fp;
 }
 
 function desc_clearCosignerXpubs() {
@@ -259,7 +282,12 @@ async function desc_scanCosignerQR(idx) {
                 : text;
             var inputEl = document.getElementById('desc-ms-xpub-' + idx);
             if (inputEl) {
-                inputEl.value = (parsed || '').trim();
+                var key = (parsed || '').trim(), fpEl = document.getElementById('desc-ms-fp-' + idx);
+                // Another key was here: whatever its fingerprint box held goes with it.
+                if (fpEl && inputEl.value.trim() && inputEl.value.trim() !== key) fpEl.value = '';
+                inputEl.value = key;
+                desc_onCosignerKey(idx);
+                document.getElementById('desc-output').style.display = 'none';
                 showStatus('Co-signer key ' + idx + ' scanned from QR.', 'success');
             }
         });
@@ -312,7 +340,7 @@ async function desc_msUseSeedVault(idx) {
     try {
         var k = await _descLocalKeyOrigin(e.mnemonic, '', addrType);
         document.getElementById('desc-ms-xpub-' + idx).value = k.origin;
-        document.getElementById('desc-ms-fp-' + idx).value = k.fingerprint;
+        desc_onCosignerKey(idx);
         _descMsSv[idx] = { name: e.name, fingerprint: k.fingerprint, origin: k.origin };
         document.getElementById('desc-output').style.display = 'none';
         document.getElementById('desc-ms-sv-area-' + idx).hidden = true;
@@ -422,7 +450,7 @@ async function desc_importCosignerFromDevice(idx, kind) {
         }
         var originPath = deriv.replace(/^m\//, '');   // same notation as Key 1 in the descriptor
         document.getElementById('desc-ms-xpub-' + idx).value = '[' + xfp + '/' + originPath + ']' + xpub;
-        document.getElementById('desc-ms-fp-' + idx).value = xfp;
+        desc_onCosignerKey(idx);
         document.getElementById('desc-output').style.display = 'none';
 
         // Same device already used for another key? (Building would refuse it too.)

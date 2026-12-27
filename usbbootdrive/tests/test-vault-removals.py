@@ -78,8 +78,14 @@ try:
     write(p('seeds', 'master-seed (1).json'), '{"mnemonic": "x", "passphrase": ""}')
     write(p('seeds', 'master-seed-info.html'), '<!--SAFEKEEP_META:{"title":"Master seed info","slug":"master-seed-info"}-->\n')
     write(p('seeds', 'master-seed-2.json'), '{"slug": "master-seed-2", "passphrase": "x"}')
+    write(p('seeds', 'arrow.html'), '<!--SAFEKEEP_META:{"title":"Old wallet --> new wallet","slug":"arrow","updatedAt":"2026"}-->\nhi')
+    write(p('codex', 'legacy.html'), 'hi')
+    write(p('codex', 'legacy.meta.json'), '{"title": "Legacy", "slug": "legacy"}')
+    write(p('codex', 'cut.html'), '<!--SAFEKEEP_META:{"title":"Cut o')
+    write(p('passphrases', 'damaged.json'), '{"slug": "dam')
     w = os.path.join(root, 'w.sh')
     write(w, 'VAULT_MOUNT=%s\nSEED_DIR=$VAULT_MOUNT/seeds\n_skb_removals() { echo 0; }\n' % V
+          + BOOT[BOOT.index('    _skb_write_indexes() {'):BOOT.index('    if [ "$EPHEMERAL_MODE" != "1" ]; then\n        _skb_removals')]
           + BOOT[BOOT.index('    CODEX_DIR="$VAULT_MOUNT/codex"'):BOOT.index('    CODEX_WATCHER_PID=$!')] + '\nwait\n')
     proc = subprocess.Popen(['bash', w], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(40):
@@ -87,6 +93,10 @@ try:
         if there('passphrases', '.passphrase-index.json') and there('passphrases', 'master-seed-2.json'): break
     os.killpg(proc.pid, signal.SIGTERM); proc.wait()
     ck('a note and a passphrase stuck in seeds/ are filed', there('codex', 'master-seed-info.html') and there('passphrases', 'master-seed-2.json'))
+    notes = {n['slug']: n['title'] for n in json.load(open(p('codex', '.codex-index.json')))}
+    ck('a title holding "-->" keeps its name and hides no other note', notes == {'arrow': 'Old wallet --> new wallet', 'legacy': 'Legacy',
+       'cut': 'cut', 'master-seed-info': 'Master seed info'}, str(notes))
+    ck('a damaged passphrase file hides no other passphrase', [x['slug'] for x in json.load(open(p('passphrases', '.passphrase-index.json')))] == ['master-seed-2'])
     ck('the master seed itself is never moved', there('seeds', 'master-seed.json') and there('seeds', 'master-seed (1).json'))
 finally:
     shutil.rmtree(root, ignore_errors=True)

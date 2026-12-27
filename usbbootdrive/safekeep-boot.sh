@@ -900,6 +900,124 @@ print(done)
 SKREMOVE_PY
     }
 
+    # Write the two lists the app reads: codex/.codex-index.json (each note's
+    # title, name and date) and passphrases/.passphrase-index.json. Run at
+    # boot, by the File Router after it files something, and after a restore.
+    # Every file is read on its own: one that is damaged costs only its own
+    # entry (a note is still listed, under its file name), never the list.
+    #
+    # A note starts with <!--SAFEKEEP_META:{"title":…}-->. The JSON is read as
+    # JSON, not cut at the first "-->": a title may hold those characters.
+    _skb_write_indexes() {
+        python3 -I - "$VAULT_MOUNT" <<'INDEX_PY'
+import json, os, sys
+vault = sys.argv[1]
+PREFIX = '<!--SAFEKEEP_META:'
+
+def files(d, ext):
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return []
+    return [n for n in names if n.endswith(ext) and not n.startswith('.') and os.path.isfile(os.path.join(d, n))]
+
+def as_dict(read):
+    try:
+        v = read()
+    except (OSError, ValueError, RecursionError):
+        return None
+    return v if isinstance(v, dict) else None
+
+def header(path):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        line = f.readline(65536)
+    if not line.startswith(PREFIX):
+        raise ValueError
+    return json.JSONDecoder().raw_decode(line, len(PREFIX))[0]
+
+def load(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+def write(path, entries):
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(entries, f)
+    os.replace(tmp, path)
+
+codex, notes = os.path.join(vault, 'codex'), []
+for n in files(codex, '.html'):
+    slug = n[:-5]
+    meta = (as_dict(lambda: header(os.path.join(codex, n)))
+            or as_dict(lambda: load(os.path.join(codex, slug + '.meta.json')))   # notes from before the header
+            or {'title': slug, 'updatedAt': ''})
+    meta['slug'] = slug   # the file is what the app opens
+    notes.append(meta)
+passdir, passes = os.path.join(vault, 'passphrases'), []
+for n in files(passdir, '.json'):
+    entry = as_dict(lambda: load(os.path.join(passdir, n)))
+    if entry is None:
+        print('Indexes: skipped an unreadable passphrase file')
+    else:
+        passes.append(entry)
+for d, name, entries in ((codex, '.codex-index.json', notes), (passdir, '.passphrase-index.json', passes)):
+    os.makedirs(d, exist_ok=True)
+    write(os.path.join(d, name), entries)
+print('Indexes: %d note(s), %d passphrase(s)' % (len(notes), len(passes)))
+INDEX_PY
+    }
+
+    # Backup and restore requests carry an id, and every result repeats it, so
+    # the app never takes an earlier request's result for its own.
+    # The id in a request file; empty when there is none or it isn't plain.
+    _rlq_id() {
+        python3 -I -c '
+import json, re, sys
+try:
+    with open(sys.argv[1]) as f:
+        i = json.load(f).get("id")
+    print(i if isinstance(i, str) and re.fullmatch("[A-Za-z0-9]{1,40}", i) else "")
+except Exception:
+    print("")
+' "$1" 2>/dev/null
+    }
+    # _rlq_result FILE ID JSON: write a result in one step.
+    _rlq_result() {
+        local BODY="$3"
+        [ -n "$2" ] && BODY="{\"id\":\"$2\",${BODY#\{}"
+        printf '%s\n' "$BODY" > "$1.tmp" && mv -f "$1.tmp" "$1"
+    }
+    # _rlq_fail FILE ID MESSAGE: the same for an error with any text in it.
+    _rlq_fail() {
+        _rlq_result "$1" "$2" "$(python3 -I -c 'import json, sys; print(json.dumps({"ok": False, "error": sys.argv[1]}))' "$3")"
+    }
+    # _rlq_begin RESULT ACK ID: clear what an earlier request left behind and
+    # tell the app that the work has started: it then waits for the end.
+    _rlq_begin() {
+        rm -f "$1" "$2"
+        [ -n "$3" ] && _rlq_result "$1" "$3" '{"working":true}'
+        return 0
+    }
+    # _rlq_wait_ack RESULT ACK ID TRIGGER...: keep the result until the app has
+    # read it, 120 s at most, or until its next request (any TRIGGER). An
+    # answer to an earlier request doesn't count. True when the app answered.
+    _rlq_wait_ack() {
+        local RES="$1" ACK="$2" ID="$3" WAITED=0 SEEN=1 ACK_ID T
+        shift 3
+        while [ $WAITED -lt 120 ]; do
+            if [ -f "$ACK" ]; then
+                ACK_ID=$(_rlq_id "$ACK")
+                rm -f "$ACK"
+                if [ -z "$ACK_ID" ] || [ "$ACK_ID" = "$ID" ]; then SEEN=0; break; fi
+            fi
+            for T in "$@"; do [ -f "$T" ] && break 2; done
+            sleep 1
+            WAITED=$((WAITED + 1))
+        done
+        rm -f "$RES" "$ACK"
+        return $SEEN
+    }
+
     if [ "$EPHEMERAL_MODE" != "1" ]; then
         _skb_removals >/dev/null || true
         find "$VAULT_MOUNT/codex" -maxdepth 1 -type f -name '*.html' -size 0 -delete 2>/dev/null || true
@@ -908,48 +1026,8 @@ SKREMOVE_PY
 
     CODEX_INDEX_DIR="$VAULT_MOUNT/codex"
     mkdir -p "$CODEX_INDEX_DIR" 2>/dev/null
-    CODEX_INDEX="$CODEX_INDEX_DIR/.codex-index.json"
-    (
-        echo "["
-        FIRST=true
-        for f in "$CODEX_INDEX_DIR"/*.html; do
-            [ -f "$f" ] || continue
-            BASENAME=$(basename "$f")
-            SLUG="${BASENAME%.html}"
-            # Try the embedded SAFEKEEP_META header first.
-            META_LINE=$(head -1 "$f" 2>/dev/null)
-            META_JSON=""
-            case "$META_LINE" in
-                '<!--SAFEKEEP_META:'*'-->'*)
-                    # Strip the prefix and trailing -->.  Tolerates a CR.
-                    META_JSON="${META_LINE#<!--SAFEKEEP_META:}"
-                    META_JSON="${META_JSON%%-->*}"
-                    ;;
-            esac
-            # Legacy fallback — pre-Sprint 22 notes have a sidecar.
-            if [ -z "$META_JSON" ]; then
-                SIDECAR="$CODEX_INDEX_DIR/${SLUG}.meta.json"
-                if [ -f "$SIDECAR" ]; then
-                    META_JSON=$(cat "$SIDECAR")
-                fi
-            fi
-            # No metadata anywhere — synthesize a minimal entry from the
-            # filename so the note still appears in the listing rather
-            # than being silently dropped.
-            if [ -z "$META_JSON" ]; then
-                META_JSON="{\"title\":\"$SLUG\",\"slug\":\"$SLUG\",\"updatedAt\":\"\"}"
-            fi
-            if [ "$FIRST" = true ]; then
-                FIRST=false
-            else
-                echo ","
-            fi
-            printf '%s' "$META_JSON"
-        done
-        echo
-        echo "]"
-    ) > "$CODEX_INDEX"
-    echo "Codex index: $(wc -l < "$CODEX_INDEX") lines"
+    mkdir -p "$VAULT_MOUNT/passphrases" 2>/dev/null
+    _skb_write_indexes
 
     # --- Documents: finish any import that fully arrived before the last
     # shutdown, drop half-arrived requests, then write the index the app
@@ -976,34 +1054,6 @@ SKREMOVE_PY
             done
         ) &
     fi
-
-    # --- Generate Passphrase Index for boot-time cipher loading ---
-    # Same approach: pre-generate a JSON index of all passphrase files
-    # so SafeKeepOS can populate _passphraseStore at boot time.
-    PASS_INDEX_DIR="$VAULT_MOUNT/passphrases"
-    mkdir -p "$PASS_INDEX_DIR" 2>/dev/null
-    PASS_INDEX="$PASS_INDEX_DIR/.passphrase-index.json"
-    (
-        echo "["
-        FIRST=true
-        for f in "$PASS_INDEX_DIR"/*.json; do
-            [ -f "$f" ] || continue
-            BASENAME=$(basename "$f")
-            # Skip the index file itself
-            case "$BASENAME" in
-                .passphrase-index.json) continue ;;
-            esac
-            if [ "$FIRST" = true ]; then
-                FIRST=false
-            else
-                echo ","
-            fi
-            # Emit the full .json contents (contains nickname, slug, passphrase, masked, updatedAt)
-            cat "$f"
-        done
-        echo "]"
-    ) > "$PASS_INDEX"
-    echo "Passphrase index: $(wc -l < "$PASS_INDEX") lines"
 
     # --- Signal directory (tmpfs) for OS protocol files ---
     # Used for non-seed protocol signals (e.g. POWER_ACTION.txt) that
@@ -1346,13 +1396,15 @@ POLICYEOF
         while true; do
             if [ -f "$RELIQUARY_TRIGGER" ]; then
                 echo ".7z Backup Watcher: trigger detected — creating encrypted backup..."
+                RLQ_ID=$(_rlq_id "$RELIQUARY_TRIGGER")
+                _rlq_begin "$RELIQUARY_RESULT" "$RELIQUARY_ACK" "$RLQ_ID"
 
                 # ── Pre-flight checks ──
 
                 # 1) Dynamically detect the USB transfer drive
                 USB_TARGET=$(find_transfer_drive)
                 if [ -z "$USB_TARGET" ]; then
-                    echo '{"ok":false,"error":"No external USB transfer drive detected. Insert the USB drive and try again."}' > "$RELIQUARY_RESULT"
+                    _rlq_result "$RELIQUARY_RESULT" "$RLQ_ID" '{"ok":false,"error":"No external USB transfer drive detected. Insert the USB drive and try again."}'
                     rm -f "$RELIQUARY_TRIGGER"
                     echo ".7z Backup Watcher: FAILED — no USB drive detected"
                     sleep 1
@@ -1363,7 +1415,7 @@ POLICYEOF
                 # Writable check — try to touch a temp file
                 WRITE_TEST="$USB_TARGET/.reliquary_write_test"
                 if ! touch "$WRITE_TEST" 2>/dev/null; then
-                    echo "{\"ok\":false,\"error\":\"USB drive at $USB_TARGET is read-only. Check filesystem or remount.\"}" > "$RELIQUARY_RESULT"
+                    _rlq_fail "$RELIQUARY_RESULT" "$RLQ_ID" "USB drive at $USB_TARGET is read-only. Check filesystem or remount."
                     rm -f "$RELIQUARY_TRIGGER"
                     echo ".7z Backup Watcher: FAILED — USB drive is read-only"
                     sleep 1
@@ -1373,7 +1425,7 @@ POLICYEOF
 
                 # 2) 7z must be installed
                 if ! command -v 7z >/dev/null 2>&1; then
-                    echo '{"ok":false,"error":"7z (p7zip-full) is not installed. Run: sudo apt install p7zip-full"}' > "$RELIQUARY_RESULT"
+                    _rlq_result "$RELIQUARY_RESULT" "$RLQ_ID" '{"ok":false,"error":"7z (p7zip-full) is not installed. Run: sudo apt install p7zip-full"}'
                     rm -f "$RELIQUARY_TRIGGER"
                     echo ".7z Backup Watcher: FAILED — 7z not found"
                     sleep 1
@@ -1562,7 +1614,7 @@ RELIQUARY_PY
                     # Verify the file actually exists on the USB drive
                     if [ -f "$USB_TARGET/$ACTUAL_FILE" ]; then
                         FILESIZE=$(stat -c%s "$USB_TARGET/$ACTUAL_FILE" 2>/dev/null || echo "0")
-                        echo "{\"ok\":true,\"filename\":\"$ACTUAL_FILE\",\"size\":$FILESIZE,\"path\":\"$USB_TARGET\"}" > "$RELIQUARY_RESULT"
+                        _rlq_result "$RELIQUARY_RESULT" "$RLQ_ID" "{\"ok\":true,\"filename\":\"$ACTUAL_FILE\",\"size\":$FILESIZE,\"path\":\"$USB_TARGET\"}"
                         echo ".7z Backup Watcher: SUCCESS — $USB_TARGET/$ACTUAL_FILE ($FILESIZE bytes)"
                         # Regenerate the archive index so the newly-created
                         # file (backup .7z OR hardware-wallet .json export)
@@ -1573,32 +1625,22 @@ RELIQUARY_PY
                             echo ".7z Backup Watcher: archive index refreshed for $USB_TARGET"
                         fi
                     else
-                        echo "{\"ok\":false,\"error\":\"7z reported success but file not found at $USB_TARGET/$ACTUAL_FILE\"}" > "$RELIQUARY_RESULT"
+                        _rlq_fail "$RELIQUARY_RESULT" "$RLQ_ID" "7z reported success but file not found at $USB_TARGET/$ACTUAL_FILE"
                         echo ".7z Backup Watcher: FAILED — file missing after 7z success"
                     fi
                 else
                     # Sanitize output for JSON (escape quotes and newlines)
-                    SAFE_OUTPUT=$(echo "$OUTPUT" | head -5 | tr '\n' ' ' | sed 's/"/\\"/g' | cut -c1-200)
-                    echo "{\"ok\":false,\"error\":\"7z exited with code $EXIT_CODE: $SAFE_OUTPUT\"}" > "$RELIQUARY_RESULT"
+                    SAFE_OUTPUT=$(echo "$OUTPUT" | head -5 | tr '\n' ' ' | cut -c1-200)
+                    _rlq_fail "$RELIQUARY_RESULT" "$RLQ_ID" "7z exited with code $EXIT_CODE: $SAFE_OUTPUT"
                     echo ".7z Backup Watcher: FAILED — 7z exit code $EXIT_CODE"
                 fi
 
-                # Remove the trigger — the web app polls RELIQUARY_RESULT
-                rm -f "$RELIQUARY_TRIGGER"
+                # The helper deleted the trigger when it read it. Only if it
+                # couldn't: a trigger with another id is the next request.
+                [ -f "$RELIQUARY_TRIGGER" ] && [ "$(_rlq_id "$RELIQUARY_TRIGGER")" = "$RLQ_ID" ] && rm -f "$RELIQUARY_TRIGGER"
 
-                # Wait for the web app to acknowledge, then clean up result
-                ACK_WAIT=0
-                while [ $ACK_WAIT -lt 120 ]; do
-                    if [ -f "$RELIQUARY_ACK" ]; then
-                        rm -f "$RELIQUARY_ACK" "$RELIQUARY_RESULT"
-                        echo ".7z Backup Watcher: cleanup complete (ACK received)"
-                        break
-                    fi
-                    sleep 1
-                    ACK_WAIT=$((ACK_WAIT + 1))
-                done
-                # If no ACK after 120s, clean up anyway
-                rm -f "$RELIQUARY_ACK" "$RELIQUARY_RESULT" 2>/dev/null
+                _rlq_wait_ack "$RELIQUARY_RESULT" "$RELIQUARY_ACK" "$RLQ_ID" "$RELIQUARY_TRIGGER" \
+                    && echo ".7z Backup Watcher: cleanup complete (ACK received)"
             fi
             sleep 1
         done
@@ -2590,76 +2632,7 @@ SSPYEOF
             if [ $ROUTED_FILES -gt 0 ]; then
                 echo "File Router: $ROUTED_FILES file(s) routed — regenerating indexes..."
 
-                # ── Codex index (.codex-index.json) ──
-                # Task #213 (data-loss bugfix): scan *.html files and
-                # extract the embedded SAFEKEEP_META JSON header from the
-                # first line. The previous implementation scanned *.meta.json
-                # sidecars, which the JS layer (Sprint 22) no longer writes —
-                # leaving the index permanently empty and causing notes to
-                # vanish after backup/restore. Mirrors the boot-time logic
-                # in the "Generate Codex Index" block above; keep the two
-                # in lockstep if you change either.
-                (
-                    echo "["
-                    FIRST=true
-                    for f in "$CODEX_DIR"/*.html; do
-                        [ -f "$f" ] || continue
-                        CBASE=$(basename "$f")
-                        CSLUG="${CBASE%.html}"
-                        # Embedded header (Sprint 22+).
-                        CMETA_LINE=$(head -1 "$f" 2>/dev/null)
-                        CMETA_JSON=""
-                        case "$CMETA_LINE" in
-                            '<!--SAFEKEEP_META:'*'-->'*)
-                                CMETA_JSON="${CMETA_LINE#<!--SAFEKEEP_META:}"
-                                CMETA_JSON="${CMETA_JSON%%-->*}"
-                                ;;
-                        esac
-                        # Legacy sidecar fallback (pre-Sprint 22 notes).
-                        if [ -z "$CMETA_JSON" ]; then
-                            CSIDECAR="$CODEX_DIR/${CSLUG}.meta.json"
-                            if [ -f "$CSIDECAR" ]; then
-                                CMETA_JSON=$(cat "$CSIDECAR")
-                            fi
-                        fi
-                        # No metadata anywhere — synthesize so the note
-                        # still appears rather than being silently dropped.
-                        if [ -z "$CMETA_JSON" ]; then
-                            CMETA_JSON="{\"title\":\"$CSLUG\",\"slug\":\"$CSLUG\",\"updatedAt\":\"\"}"
-                        fi
-                        if [ "$FIRST" = true ]; then
-                            FIRST=false
-                        else
-                            echo ","
-                        fi
-                        printf '%s' "$CMETA_JSON"
-                    done
-                    echo
-                    echo "]"
-                ) > "$CODEX_DIR/.codex-index.json"
-                echo "File Router: rebuilt .codex-index.json ($(wc -c < "$CODEX_DIR/.codex-index.json") bytes)"
-
-                # ── Passphrase index (.passphrase-index.json) ──
-                # Scan all *.json files in passphrases/ (excluding the index
-                # itself). Emit each file's full contents into a JSON array.
-                (
-                    echo "["
-                    FIRST=true
-                    for f in "$PASSPHRASE_DIR"/*.json; do
-                        [ -f "$f" ] || continue
-                        case "$(basename "$f")" in
-                            .passphrase-index.json) continue ;;
-                        esac
-                        if [ "$FIRST" = true ]; then
-                            FIRST=false
-                        else
-                            echo ","
-                        fi
-                        cat "$f"
-                    done
-                    echo "]"
-                ) > "$PASSPHRASE_DIR/.passphrase-index.json"
-                echo "File Router: rebuilt .passphrase-index.json ($(wc -c < "$PASSPHRASE_DIR/.passphrase-index.json") bytes)"
+                _skb_write_indexes
             fi
 
             # ── Documents: SKDOC-<id>.skmeta/.skbin/.skren/.skdel from
@@ -3124,10 +3097,12 @@ CHECK_PY
             # ── Phase 1: INSPECT ──
             if [ -f "$RESTORE_INSPECT_TRIGGER" ]; then
                 echo "Restore Watcher: inspect trigger detected — extracting archive..."
+                INSPECT_ID=$(_rlq_id "$RESTORE_INSPECT_TRIGGER")
+                _rlq_begin "$RESTORE_INSPECT_RESULT" "$RESTORE_INSPECT_ACK" "$INSPECT_ID"
 
                 # Pre-flight: 7z must be installed
                 if ! command -v 7z >/dev/null 2>&1; then
-                    echo '{"ok":false,"error":"7z (p7zip-full) is not installed."}' > "$RESTORE_INSPECT_RESULT"
+                    _rlq_result "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" '{"ok":false,"error":"7z (p7zip-full) is not installed."}'
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     sleep 1
                     continue
@@ -3136,7 +3111,7 @@ CHECK_PY
                 # Dynamically detect the USB transfer drive
                 USB_SRC=$(find_transfer_drive)
                 if [ -z "$USB_SRC" ]; then
-                    echo '{"ok":false,"error":"No USB transfer drive detected. Insert the drive and try again."}' > "$RESTORE_INSPECT_RESULT"
+                    _rlq_result "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" '{"ok":false,"error":"No USB transfer drive detected. Insert the drive and try again."}'
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     echo "Restore Watcher: FAILED — no USB drive"
                     sleep 1
@@ -3160,7 +3135,7 @@ except Exception as e:
                 ARCHIVE_PW=$(echo "$INSPECT_DATA" | sed -n '2p')
 
                 if [ -z "$ARCHIVE_FILE" ] || ! _rlq_name_ok "$ARCHIVE_FILE"; then
-                    echo '{"ok":false,"error":"Not a .7z backup name."}' > "$RESTORE_INSPECT_RESULT"
+                    _rlq_result "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" '{"ok":false,"error":"Not a .7z backup name."}'
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     sleep 1
                     continue
@@ -3169,7 +3144,7 @@ except Exception as e:
                 ARCHIVE_PATH="$USB_SRC/$ARCHIVE_FILE"
                 echo "Restore Watcher: archive=$ARCHIVE_PATH  pw_len=${#ARCHIVE_PW}"
                 if [ ! -f "$ARCHIVE_PATH" ]; then
-                    echo "{\"ok\":false,\"error\":\"Archive not found: $ARCHIVE_FILE\"}" > "$RESTORE_INSPECT_RESULT"
+                    _rlq_fail "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" "Archive not found: $ARCHIVE_FILE"
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     echo "Restore Watcher: FAILED — file not found: $ARCHIVE_PATH"
                     sleep 1
@@ -3186,8 +3161,8 @@ except Exception as e:
                 echo "Restore Watcher: 7z exit code=$EXIT_CODE"
 
                 if [ $EXIT_CODE -ne 0 ]; then
-                    SAFE_OUTPUT=$(echo "$OUTPUT" | head -5 | tr '\n' ' ' | sed 's/"/\\"/g' | cut -c1-200)
-                    echo "{\"ok\":false,\"error\":\"7z extraction failed (code $EXIT_CODE): $SAFE_OUTPUT\"}" > "$RESTORE_INSPECT_RESULT"
+                    SAFE_OUTPUT=$(echo "$OUTPUT" | head -5 | tr '\n' ' ' | cut -c1-200)
+                    _rlq_fail "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" "7z extraction failed (code $EXIT_CODE): $SAFE_OUTPUT"
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     rm -rf "$RELIQUARY_TMP"
                     echo "Restore Watcher: FAILED — 7z exit code $EXIT_CODE"
@@ -3236,7 +3211,7 @@ except Exception as e:
 
                 if [ -z "$PROBE_ROOT" ]; then
                     echo "Restore Watcher: FATAL — no vault directories found anywhere in extraction"
-                    echo "{\"ok\":false,\"error\":\"This backup holds no vault data: no notes, documents, saved passphrases, 2FA codes, settings or seed.\"}" > "$RESTORE_INSPECT_RESULT"
+                    _rlq_fail "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" "This backup holds no vault data: no notes, documents, saved passphrases, 2FA codes, settings or seed."
                     rm -f "$RESTORE_INSPECT_TRIGGER"
                     rm -rf "$RELIQUARY_TMP"
                     sleep 1
@@ -3276,7 +3251,7 @@ COUNT_PY
                     CIPHER_COUNT=$(ls "$PROBE_ROOT/passphrases/" 2>/dev/null | wc -l)
                 fi
 
-                echo "{\"ok\":true,\"codex\":$HAS_CODEX,\"settings\":$HAS_SETTINGS,\"cipher\":$HAS_CIPHER,\"seed\":$HAS_SEED,\"codexCount\":$CODEX_COUNT,\"cipherCount\":$CIPHER_COUNT,\"documents\":$HAS_DOCS,\"documentsCount\":$DOCS_COUNT,\"twofaCount\":${TWOFA_COUNT:-0},\"seedVaultCount\":${SVAULT_COUNT:-0}}" > "$RESTORE_INSPECT_RESULT"
+                _rlq_result "$RESTORE_INSPECT_RESULT" "$INSPECT_ID" "{\"ok\":true,\"codex\":$HAS_CODEX,\"settings\":$HAS_SETTINGS,\"cipher\":$HAS_CIPHER,\"seed\":$HAS_SEED,\"codexCount\":$CODEX_COUNT,\"cipherCount\":$CIPHER_COUNT,\"documents\":$HAS_DOCS,\"documentsCount\":$DOCS_COUNT,\"twofaCount\":${TWOFA_COUNT:-0},\"seedVaultCount\":${SVAULT_COUNT:-0}}"
                 rm -f "$RESTORE_INSPECT_TRIGGER"
                 echo "Restore Watcher: inspect SUCCESS — codex=$HAS_CODEX settings=$HAS_SETTINGS cipher=$HAS_CIPHER seed=$HAS_SEED"
 
@@ -3287,19 +3262,12 @@ COUNT_PY
                 ARCHIVE_PW=""
 
                 # Wait for ACK, then clean up result file
-                ACK_WAIT=0
                 ACK_SEEN=false
-                while [ $ACK_WAIT -lt 120 ]; do
-                    if [ -f "$RESTORE_INSPECT_ACK" ]; then
-                        rm -f "$RESTORE_INSPECT_ACK" "$RESTORE_INSPECT_RESULT"
-                        echo "Restore Watcher: inspect cleanup complete (ACK received)"
-                        ACK_SEEN=true
-                        break
-                    fi
-                    sleep 1
-                    ACK_WAIT=$((ACK_WAIT + 1))
-                done
-                rm -f "$RESTORE_INSPECT_ACK" "$RESTORE_INSPECT_RESULT" 2>/dev/null
+                if _rlq_wait_ack "$RESTORE_INSPECT_RESULT" "$RESTORE_INSPECT_ACK" "$INSPECT_ID" \
+                    "$RESTORE_INSPECT_TRIGGER" "$RESTORE_CHECK_TRIGGER" "$RESTORE_COMMIT_TRIGGER"; then
+                    echo "Restore Watcher: inspect cleanup complete (ACK received)"
+                    ACK_SEEN=true
+                fi
                 # No Restore click within the wait: don't keep the unpacked
                 # backup (seed included) and its password in RAM until reboot.
                 # A later Restore re-extracts from the archive (below).
@@ -3321,6 +3289,11 @@ COUNT_PY
             # ── Phase 2: COMMIT ──
             if [ -f "$RESTORE_COMMIT_TRIGGER" ]; then
                 echo "Restore Watcher: commit trigger detected — writing to vault..."
+                COMMIT_ID=$(_rlq_id "$RESTORE_COMMIT_TRIGGER")
+                _rlq_begin "$RESTORE_COMMIT_RESULT" "$RESTORE_COMMIT_ACK" "$COMMIT_ID"
+                # In use now: the 10-minute clean-up of an unpacked backup that
+                # wasn't restored must not delete it halfway through the copy.
+                rm -f "$RELIQUARY_TMP/.inspect_token"
 
                 # ── Self-healing re-extraction ──
                 # The commit phase must NOT depend on the inspect phase's leftover
@@ -3356,7 +3329,16 @@ except Exception:
                             # Ours, never the backup's: it names the folder to copy from.
                             rm -rf "$RELIQUARY_TMP/.probe_root"
                             echo "Restore Watcher: re-extract 7z exit=$CM_CODE (archive=$CM_FILE)"
-                            [ $CM_CODE -ne 0 ] && echo "Restore Watcher: re-extract output: $(echo "$CM_OUT" | head -3 | tr '\n' ' ')"
+                            # A damaged backup or a failing flash drive can still
+                            # unpack in part. Never replace a vault with that.
+                            if [ $CM_CODE -ne 0 ]; then
+                                echo "Restore Watcher: re-extract output: $(echo "$CM_OUT" | head -3 | tr '\n' ' ')"
+                                rm -rf "$RELIQUARY_TMP"
+                                _rlq_fail "$RESTORE_COMMIT_RESULT" "$COMMIT_ID" "The backup could not be read in full this time, so nothing was restored and your vault is unchanged. Check the USB flash drive, unlock the backup again, then restore."
+                                rm -f "$RESTORE_COMMIT_TRIGGER"
+                                sleep 1
+                                continue
+                            fi
                         else
                             echo "Restore Watcher: re-extract unavailable (USB='$CM_USB' path='$CM_PATH')"
                         fi
@@ -3407,7 +3389,7 @@ except Exception:
                 if [ -z "$PROBE_ROOT" ] || [ ! -d "$PROBE_ROOT" ]; then
                     echo "Restore Watcher: FATAL — cannot locate vault data in extraction"
                     echo "Restore Watcher: ls $RELIQUARY_TMP = $(ls -la "$RELIQUARY_TMP" 2>&1 | head -10)"
-                    echo '{"ok":false,"error":"Could not read the backup archive (extraction failed). Re-select the archive, re-enter the password, and Unlock again."}' > "$RESTORE_COMMIT_RESULT"
+                    _rlq_result "$RESTORE_COMMIT_RESULT" "$COMMIT_ID" '{"ok":false,"error":"Could not read the backup archive (extraction failed). Re-select the archive, re-enter the password, and Unlock again."}'
                     rm -f "$RESTORE_COMMIT_TRIGGER"
                     sleep 1
                     continue
@@ -3449,6 +3431,21 @@ except Exception as e:
 
                 COMMIT_EXIT=0
                 if [ "$COMMIT_MODE" = "overwrite" ]; then
+                    # Will it fit? Asked before anything is deleted: what is
+                    # free now plus what the wipe frees, in KB.
+                    NEED_KB=$(du -sk "$PROBE_ROOT" 2>/dev/null | cut -f1)
+                    FREE_KB=$(df -Pk "$VAULT_MOUNT" 2>/dev/null | awk 'NR==2 {print $4}')
+                    for VDIR in codex passphrases twofa settings documents; do
+                        [ -d "$VAULT_MOUNT/$VDIR" ] && FREE_KB=$((${FREE_KB:-0} + $(du -sk "$VAULT_MOUNT/$VDIR" 2>/dev/null | cut -f1)))
+                    done
+                    if [ "$((${NEED_KB:-0} + 1024))" -gt "${FREE_KB:-0}" ]; then
+                        echo "Restore Watcher: FAILED — backup needs $NEED_KB KB, vault has $FREE_KB KB"
+                        rm -rf "$RELIQUARY_TMP"
+                        _rlq_fail "$RESTORE_COMMIT_RESULT" "$COMMIT_ID" "This backup is too large for this vault, so nothing was restored and your vault is unchanged."
+                        rm -f "$RESTORE_COMMIT_TRIGGER"
+                        sleep 1
+                        continue
+                    fi
                     echo "Restore Watcher: OVERWRITE — wiping vault dirs then copying..."
                     sudo rm -rf "$VAULT_MOUNT/codex" "$VAULT_MOUNT/settings" "$VAULT_MOUNT/passphrases" "$VAULT_MOUNT/twofa" "$VAULT_MOUNT/documents"
                     # seeds/ is emptied, not deleted: it's also the app's
@@ -3555,6 +3552,10 @@ RESTORE_COPY_PY
                 mkdir -p "$VAULT_MOUNT/documents" && chmod 700 "$VAULT_MOUNT/documents"
                 python3 -I /usr/local/lib/safekeep/safekeep-documents.py index "$VAULT_MOUNT/documents" 2>&1 || true
 
+                # The lists of notes and passphrases too: an older backup's may
+                # be damaged, and the app reads them right after this.
+                _skb_write_indexes || true
+
                 # Post-copy verification: explicitly check dotfiles survived
                 echo "Restore Watcher: post-copy dotfile verification:"
                 for VDIR in codex passphrases twofa settings seeds documents; do
@@ -3565,29 +3566,20 @@ RESTORE_COPY_PY
                 done
 
                 if [ $COMMIT_EXIT -eq 0 ]; then
-                    echo '{"ok":true}' > "$RESTORE_COMMIT_RESULT"
+                    _rlq_result "$RESTORE_COMMIT_RESULT" "$COMMIT_ID" '{"ok":true}'
                     echo "Restore Watcher: commit SUCCESS — vault restored"
                     echo "Restore Watcher: vault contents after restore:"
                     ls -la "$VAULT_MOUNT/" 2>/dev/null | head -15
                 else
-                    echo "{\"ok\":false,\"error\":\"Copy to vault failed (code $COMMIT_EXIT).\"}" > "$RESTORE_COMMIT_RESULT"
+                    _rlq_fail "$RESTORE_COMMIT_RESULT" "$COMMIT_ID" "Copy to vault failed (code $COMMIT_EXIT)."
                     echo "Restore Watcher: FAILED — cp exit code $COMMIT_EXIT"
                 fi
 
                 rm -f "$RESTORE_COMMIT_TRIGGER"
 
-                # Wait for ACK, then clean up
-                ACK_WAIT=0
-                while [ $ACK_WAIT -lt 120 ]; do
-                    if [ -f "$RESTORE_COMMIT_ACK" ]; then
-                        rm -f "$RESTORE_COMMIT_ACK" "$RESTORE_COMMIT_RESULT"
-                        echo "Restore Watcher: commit cleanup complete (ACK received)"
-                        break
-                    fi
-                    sleep 1
-                    ACK_WAIT=$((ACK_WAIT + 1))
-                done
-                rm -f "$RESTORE_COMMIT_ACK" "$RESTORE_COMMIT_RESULT" 2>/dev/null
+                _rlq_wait_ack "$RESTORE_COMMIT_RESULT" "$RESTORE_COMMIT_ACK" "$COMMIT_ID" \
+                    "$RESTORE_COMMIT_TRIGGER" "$RESTORE_INSPECT_TRIGGER" "$RESTORE_CHECK_TRIGGER" \
+                    && echo "Restore Watcher: commit cleanup complete (ACK received)"
             fi
 
             sleep 1

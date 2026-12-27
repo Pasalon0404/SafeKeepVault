@@ -252,7 +252,13 @@ async function desc_generateMulti(bip39, wordlist, HDKey, btcSigner) {
         // If the user just pasted a bare xpub, wrap it with fingerprint (user-provided or placeholder)
         var keyOriginStr = '';
         if (rawVal.startsWith('[')) {
-            // Already has origin info — inject user fingerprint if provided
+            // The key names its own fingerprint. The box only fills in for the
+            // 00000000 placeholder: with two different ones, one is wrong, and
+            // the hardware wallet would refuse to sign for the wrong one.
+            var keyFP = _descKeyFp(rawVal);
+            if (keyFP && userFP && userFP !== keyFP) {
+                throw new Error('Co-signer Key ' + i + ' says its fingerprint is ' + keyFP.toUpperCase() + ', but the Master Fingerprint box says ' + userFP.toUpperCase() + '. Clear the box to use the key\u2019s own, or enter the right key.');
+            }
             if (userFP && userFP.length === 8) {
                 // Replace the fingerprint inside the brackets
                 keyOriginStr = rawVal.replace(/^\[([0-9a-fA-F]{8})/, '[' + userFP);

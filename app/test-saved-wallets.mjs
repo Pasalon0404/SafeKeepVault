@@ -107,7 +107,7 @@ vm.runInContext([
       '_descNormalizeXpub', '_wrecEscape', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecIndexZeroPubkey', '_wrecCompareBytes',
       '_wrecFirstAddress', '_wrecAddressFromPubkeys', '_descChainNodes', '_descImportPrivateCheck',
       '_savedWalletBody', '_savedWalletParse', '_savedWalletSummary', 'savedWallets_load', '_savedWalletsStore', '_descRenderSavedWallets', '_descSaveResult',
-      'desc_saveWallet', '_descSaveAs', 'desc_saveImported', 'desc_openSavedWallet', 'desc_removeSavedWallet', '_savedWalletNameError', 'desc_renameSavedWallet', '_descFillMultisigForm', '_descSetSingleForm', '_descClearCosigners', 'desc_arraysEqual'].map((n) => extract(n)),
+      'desc_saveWallet', '_descSaveAs', 'desc_saveImported', 'desc_openSavedWallet', 'desc_removeSavedWallet', '_savedWalletNameError', 'desc_renameSavedWallet', '_descFillMultisigForm', '_descSetSingleForm', '_descClearCosigners', '_descKeyFp', 'desc_onCosignerKey', 'desc_arraysEqual'].map((n) => extract(n)),
   'var _descCosignerXpubs = {};',
 ].join('\n'), ctx);
 const cs = (body) => body + '#' + ctx.desc_checksum(body);

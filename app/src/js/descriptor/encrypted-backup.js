@@ -433,6 +433,7 @@ async function _descFillMultisigForm(p) {
         var xpub = origin + _descNormalizeXpub(k.xpub);
         document.getElementById('desc-ms-fp-' + slot).value = fp;
         document.getElementById('desc-ms-xpub-' + slot).value = xpub;
+        desc_onCosignerKey(slot);
         _descCosignerXpubs[slot] = { xpub: xpub, fp: fp };
         slot++;
     });
