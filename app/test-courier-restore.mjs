@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -21,7 +22,7 @@ import vm from 'node:vm';
  * Run: node test-courier-restore.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const SRC = readApp();
 const QRP = readFileSync(join(__dirname, 'shared/qr-parser.js'), 'utf8');
 const { SKTransfer } = await import(join(__dirname, 'shared/transfer-drive.js'));
 // The Courier sender loops: after the last frame the next loop starts. A

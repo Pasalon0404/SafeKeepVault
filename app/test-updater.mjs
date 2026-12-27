@@ -18,6 +18,7 @@
  * Needs python3, gpg and gpgv (and squashfs-tools for part 1).
  * Run: node test-updater.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync, readdirSync, symlinkSync, copyFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -333,7 +334,7 @@ sign(U1, MFPR);
 }
 
 {
-  const ui = read('app/boot.html');
+  const ui = readApp();
   ck('Device Options has Show update log, reading the RAM log', ui.includes('onclick="updSettingsShowLog()">Show update log</button>') && ui.includes("read('file:///tmp/safekeep-update.log')"));
 }
 

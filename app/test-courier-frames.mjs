@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -18,7 +19,7 @@ import vm from 'node:vm';
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const QRP = readFileSync(join(__dirname, 'shared/qr-parser.js'), 'utf8');
-const SRC = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const SRC = readApp();
 let pass = 0, fail = 0; const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  -> ' + x)); };
 
 function extract(name) {
@@ -216,7 +217,7 @@ console.log('Density changed mid-transfer:');
 // SafeKeep's Transfer screen receives through the same collector, and its
 // sender applies speed and density while sending.
 {
-  const H = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+  const H = readApp();
   const i = H.indexOf('function xfr_processQR('); const src = H.slice(i, H.indexOf('\n}\n', i));
   ck('Transfer receiver uses the shared Courier collector', /QRParser\.createCourierCollector\(\)/.test(src) && /recvCollector\.add\(frame\)/.test(src) && /receiving starts over/.test(src));
   ck('Transfer receiver finishes only when the collector says done', /if \(r\.done\)/.test(src) && !/received === xfr_state\.recvTotalChunks/.test(src));

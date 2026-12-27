@@ -19,6 +19,7 @@
  * Run:  node test-dice-fairness.mjs
  */
 
+import { readApp } from './shared/assemble.mjs';
 import { assessDice, chiSquaredPValue, describeAssessment, findRollPatterns, verifiableDiceGate, PATTERN_LIMITS } from './shared/dice-fairness.js';
 import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
@@ -90,7 +91,7 @@ console.log('\n3. Simulation (crypto RNG)');
 
 console.log('\n4. boot.html wiring');
 {
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const entry = readFileSync(new URL('./boot-entry.js', import.meta.url), 'utf8');
     ck('panel element present', html.includes('id="eob-dice-fairness"'));
     ck('boot-entry.js imports the module', entry.includes("import './shared/dice-fairness.js'"));

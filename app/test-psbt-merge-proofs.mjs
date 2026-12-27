@@ -19,17 +19,17 @@
  * Run:  node test-psbt-merge-proofs.mjs
  */
 
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const BOOT = join(__dirname, 'boot.html');
 
 // ---------------------------------------------------------------------------
 // 1. Extract the four functions verbatim from boot.html.
 // ---------------------------------------------------------------------------
-const src = readFileSync(BOOT, 'utf8');
+const src = readApp();
 
 function extractTopLevelFn(text, signature) {
   const start = text.indexOf(signature);

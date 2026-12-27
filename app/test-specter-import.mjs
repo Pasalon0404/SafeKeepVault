@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -11,7 +12,7 @@ import vm from 'node:vm';
  * Run: node test-specter-import.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const HTML = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const HTML = readApp();
 let pass = 0, fail = 0; const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  -> ' + x)); };
 function extract(name) {
   const mm = new RegExp('(^|\\n)(async\\s+)?function\\s+' + name + '\\s*\\(').exec(HTML);

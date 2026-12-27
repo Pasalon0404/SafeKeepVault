@@ -10,6 +10,7 @@
  *      the minutes as a plain number next to the vault (only valid values).
  * Needs bash and python3. Run: node test-auto-off.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 const OS = join(HERE, '..', 'usbbootdrive');
 let pass = 0, fail = 0;
 const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c || x === undefined ? '' : '  -> ' + x)); };

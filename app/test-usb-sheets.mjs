@@ -18,6 +18,7 @@
  * Needs `npm run build` first, python3, and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-usb-sheets.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -144,7 +145,7 @@ console.log('\n3. SLIP-39 share');
 
 console.log('\n4. Every other print place prints a PDF only');
 {
-    const html = await (await import('node:fs/promises')).readFile(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const usbCalls = [...html.matchAll(/(\w+)\(\)">[^<]*Print on a USB Printer</g)].map((m) => m[1]).sort();
     ck('only the child seed has a USB button in the page (SeedQR has its own panel)', JSON.stringify(usbCalls) === '["bip85_printUsb"]', JSON.stringify(usbCalls));
     const gone = ['arm_printUsb', 'pp_printUsb', 'desc_printUsb', 'dbk_printUsb', 'wrec_printUsb', 'sqr_printBlankGridUsb', 'tfa_printUsb', 'codex_printUsb'];

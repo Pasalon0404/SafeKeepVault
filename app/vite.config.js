@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { includeParts } from './shared/assemble.mjs';
 import { resolve } from 'path';
 
 // ---------------------------------------------------------------
@@ -46,6 +47,7 @@ export default defineConfig({
     // port: 5173,
   },
   plugins: [
+    includeParts(),
     nodePolyfills(),
     viteSingleFile(),
   ],

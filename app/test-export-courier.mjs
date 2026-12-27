@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -9,7 +10,7 @@ import vm from 'node:vm';
  * Run: node test-export-courier.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const HTML = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const HTML = readApp();
 let pass = 0, fail = 0; const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  -> ' + x)); };
 const fn = (name) => { const i = HTML.search(new RegExp('\\n(async )?function ' + name + '\\s*\\(')); return HTML.slice(i, HTML.indexOf('\n}\n', i) + 2); };
 const save = fn('_armSaveExportToTransfer');

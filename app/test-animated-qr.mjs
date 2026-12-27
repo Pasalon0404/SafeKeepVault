@@ -12,6 +12,7 @@
  *
  * Run: node test-animated-qr.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -21,7 +22,7 @@ import { Buffer } from 'buffer';
 import { qrVersion, isDense, urBytesFrames, DENSE_MIN_VERSION } from './shared/animated-qr.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 let pass = 0, fail = 0;
 const ck = (n, c, x) => { c ? pass++ : fail++; console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  got: ' + x)); };
 

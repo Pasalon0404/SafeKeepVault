@@ -23,6 +23,7 @@
  * aren't covered here.
  * Run:  node test-demo-file.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, existsSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -54,7 +55,7 @@ const fn = bootJs.slice(bootJs.indexOf('function isBootDrive()'), bootJs.indexOf
 const isBootDrive = new Function('window', fn + '\nreturn isBootDrive();');
 check('isBootDrive: the flash drive (file://, no marker) is the boot drive', isBootDrive(win(undefined, 'file:')) === true);
 check('isBootDrive: false with either marker', isBootDrive(win('file', 'file:')) === false && isBootDrive(win(true, 'file:')) === false);
-const boot = read('boot.html');
+const boot = readApp();
 const fileChecks = boot.split('\n').filter((l) => /location\.protocol [!=]== 'file:'/.test(l));
 const unguarded = fileChecks.filter((l) => !/SKV_DEMO/.test(l));
 check('every file:// check in boot.html that means "the flash drive" also rules out a demo marker', unguarded.length === 0, unguarded.join('\n'));

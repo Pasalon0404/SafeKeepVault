@@ -13,6 +13,7 @@
  *
  * Run:  node test-brightness.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, mkdirSync, writeFileSync, mkdtempSync, rmSync, existsSync, readdirSync, chmodSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -129,7 +130,7 @@ console.log('\n3. OS wiring');
 }
 
 console.log('\n4. App wiring');
-const html = read(new URL('./boot.html', import.meta.url));
+const html = readApp();
 const bridge = read(new URL('./shared/boot.js', import.meta.url));
 {
     const fn = (name) => { const a = html.indexOf(name); return a < 0 ? '' : html.slice(a, html.indexOf('\n}\n', a)); };

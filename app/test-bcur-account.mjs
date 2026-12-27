@@ -9,6 +9,7 @@
  *
  * Run: node test-bcur-account.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -19,7 +20,7 @@ import { URDecoder } from '@ngraveio/bc-ur';
 import CBOR from 'cbor-sync';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 let pass = 0, fail = 0;
 const ck = (n, c, x) => { c ? pass++ : fail++; console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  got: ' + x)); };
 

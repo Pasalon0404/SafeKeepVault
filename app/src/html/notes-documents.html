@@ -1,0 +1,170 @@
+        <!-- ============================================
+             STATE: PRIVATE NOTES (Tool 8)
+             ============================================ -->
+        <div id="state-securenote">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Private<span>Notes</span></h2>
+                <p class="tool-hero-subtitle">Vault Notes</p>
+                <p class="tool-hero-desc">Keep notes, and documents such as a letter of instruction, a will or account records, inside the encrypted vault. No secondary passwords needed — the vault's encryption protects everything.</p>
+                <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>This USB only</span></p>
+            </div>
+
+            <!-- Amnesia Mode Warning (hidden by default) -->
+            <div id="codex-amnesia-banner" style="display: none; margin-bottom: 0.75rem; padding: 0.65rem 1rem; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: var(--skb-radius); text-align: center;">
+                <div style="font-size: 0.9rem; font-weight: 700; color: #8b5cf6;">Temporary Session Active</div>
+                <div style="font-size: 0.75rem; color: #8b5cf6; opacity: 0.8; margin-top: 0.15rem;">Private Notes is running in RAM only. Notes cannot be saved to the encrypted vault. Use the editor as a temporary scratchpad.</div>
+            </div>
+
+            <div class="tool-tabs" id="codex-tabs">
+                <button type="button" class="tool-tab-btn active" id="codex-tab-btn-notes" onclick="docs_switchTab('notes')">Notes</button>
+                <button type="button" class="tool-tab-btn" id="codex-tab-btn-documents" onclick="docs_switchTab('documents')">Documents</button>
+            </div>
+
+            <!-- ======== NOTES TAB ======== -->
+            <div id="codex-tab-notes">
+            <!-- Stacked layout: Editor (full width) on top, Archive directly below -->
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+
+                <!-- THE EDITOR -->
+                <div class="skb-card" style="padding: 0.75rem;">
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Title</label>
+                        <input type="text" id="codex-title" placeholder="Note title" style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.9rem; font-weight: 600;">
+                    </div>
+
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Content</label>
+                        <!-- Rich-text toolbar -->
+                        <div class="codex-toolbar" id="codex-toolbar">
+                            <button type="button" data-cmd="bold" onmousedown="codex_fmt(event,'bold')" title="Bold"><b>B</b></button>
+                            <button type="button" data-cmd="italic" onmousedown="codex_fmt(event,'italic')" title="Italic"><i>I</i></button>
+                            <button type="button" data-cmd="underline" onmousedown="codex_fmt(event,'underline')" title="Underline"><u>U</u></button>
+                            <button type="button" data-cmd="strikeThrough" onmousedown="codex_fmt(event,'strikeThrough')" title="Strikethrough"><s>S</s></button>
+                            <div class="codex-tb-sep"></div>
+                            <button type="button" data-cmd="justifyLeft" onmousedown="codex_fmt(event,'justifyLeft')" title="Align Left">&#8676;</button>
+                            <button type="button" data-cmd="justifyCenter" onmousedown="codex_fmt(event,'justifyCenter')" title="Align Center">&#8596;</button>
+                            <button type="button" data-cmd="justifyRight" onmousedown="codex_fmt(event,'justifyRight')" title="Align Right">&#8677;</button>
+                            <div class="codex-tb-sep"></div>
+                            <button type="button" data-cmd="insertUnorderedList" onmousedown="codex_fmt(event,'insertUnorderedList')" title="Bullet List">&#8226;&equiv;</button>
+                            <button type="button" data-cmd="insertOrderedList" onmousedown="codex_fmt(event,'insertOrderedList')" title="Number List">1.&equiv;</button>
+                            <div class="codex-tb-sep"></div>
+                            <button type="button" id="codex-copy-btn" onmousedown="codex_copy(event)" title="Copy Selection">COPY</button>
+                            <button type="button" id="codex-paste-btn" onmousedown="codex_paste(event)" title="Paste from Clipboard">PASTE</button>
+                        </div>
+                        <!-- Contenteditable editor -->
+                        <div id="codex-editor" class="codex-editor-ce" contenteditable="true" data-placeholder="Write your note here..."></div>
+                    </div>
+
+                    <!--
+                      Cross-browser-hardened button row.
+
+                      The previous rule set ("display: flex; gap: 0.5rem;" on the
+                      container with "flex: 1" on the Save button) ran into a
+                      well-known flex quirk on stricter engines (Firefox ESR and
+                      some older Chromium kiosk builds): the "flex: 1" shorthand
+                      resolves inconsistently across engines (`1 1 0%` vs
+                      `1 1 auto`), and flex items default to `min-width: auto`
+                      which lets a button shrink below its intrinsic content
+                      width when sandwiched between siblings sized `flex: 0 0 auto`.
+                      Result: Save collapsed to a sliver, "Clear / New" lost its
+                      box, and the editor's :focus orange border (set by
+                      .codex-editor-ce:focus → border-color: var(--skb-primary))
+                      read as if the orange had "bled" into the textarea border
+                      because the Save button was no longer flush with it.
+
+                      The rules below pin every relevant axis:
+                        • Container: explicit flex-direction / flex-wrap /
+                          align-items / width — no engine guesswork.
+                        • Save: `flex: 1 1 auto` (explicit, no shorthand
+                          ambiguity) plus an explicit min-width floor so it
+                          can never collapse, plus a self-contained 2px
+                          primary border so the button OWNS its styling
+                          rather than inheriting from .skb-btn.
+                        • Aux buttons: `flex: 0 0 auto` AND `flex-shrink: 0`
+                          (redundant but defensive against shrink-to-zero
+                          algorithms).
+                        • All three buttons: explicit padding, min-height,
+                          and box-sizing so their structure can't be
+                          collapsed by ancestor box-sizing rules.
+                    -->
+                    <div style="display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: 1rem; width: 100%;">
+                        <button type="button" class="skb-btn" id="codex-save-btn"
+                                style="flex: 1 1 auto; min-width: 10rem; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem; background: var(--skb-primary); color: black; font-weight: 600; border: 2px solid var(--skb-primary);"
+                                onclick="codex_save()">Save to Vault</button>
+                        <button type="button" class="skb-btn"
+                                style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem;"
+                                onclick="codex_new()">Clear / New</button>
+                        <button type="button" class="skb-btn" id="codex-print-btn"
+                                style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem;"
+                                onclick="codex_print()">Print</button>
+                        <button type="button" class="skb-btn" id="codex-delete-btn"
+                                style="flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; padding: 0.65rem 1rem; min-height: 2.5rem; color: var(--skb-danger, #ff3c3c); border-color: var(--skb-danger, #ff3c3c); display: none;"
+                                onclick="codex_delete()">Delete</button>
+                    </div>
+                </div>
+
+                <!-- THE ARCHIVE — saved note list (relocated directly below the editor) -->
+                <div class="skb-card" style="padding: 0.75rem;">
+                    <div style="margin-bottom: 0.75rem;">
+                        <h3 style="margin: 0; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Archive</h3>
+                    </div>
+                    <div id="codex-archive-list" style="max-height: 360px; overflow-y: auto;">
+                        <div style="font-size: 0.8rem; color: var(--skb-text-dim); padding: 1rem 0; text-align: center;">No saved notes</div>
+                    </div>
+                </div>
+
+            </div>
+            </div>
+
+            <!-- ======== DOCUMENTS TAB (DOCUMENTS_DESIGN.md) ======== -->
+            <div id="codex-tab-documents" style="display: none;">
+                <div id="docs-unavailable" class="skb-card" style="display: none; padding: 1rem; text-align: center; color: var(--skb-text-muted); font-size: 0.85rem;"></div>
+                <div id="docs-main" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div class="skb-card" style="padding: 0.75rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                            <div style="flex: 1 1 18rem; min-width: 0;">
+                                <div style="font-size: 0.85rem; font-weight: 600;">Documents in the vault</div>
+                                <div style="font-size: 0.78rem; color: var(--skb-text-muted); margin-top: 0.15rem;">Bring in a file from the Transfer Drive: PDFs, images, text files and OpenDocument text (.odt) can be read here; any other file is kept and can be exported. Up to 100 MB each.</div>
+                                <div id="docs-space-bar" style="height: 6px; background: var(--skb-border); border-radius: 3px; margin-top: 0.6rem; overflow: hidden;"><div id="docs-space-fill" style="height: 100%; width: 0%; background: var(--skb-primary);"></div></div>
+                                <div id="docs-space-text" style="font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.3rem;"></div>
+                            </div>
+                            <button type="button" class="skb-btn" id="docs-import-btn" onclick="docs_openImport()" style="flex: 0 0 auto; background: var(--skb-primary); color: black; font-weight: 600; border: 2px solid var(--skb-primary); padding: 0.6rem 1rem;">Import from Transfer Drive</button>
+                        </div>
+                    </div>
+
+                    <div id="docs-status" style="display: none;"></div>
+
+                    <div id="docs-import-panel" class="skb-card" style="display: none; padding: 0.75rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem;">
+                            <div style="font-size: 0.85rem; font-weight: 600;">Choose a file on the Transfer Drive</div>
+                            <button type="button" class="skb-btn" onclick="docs_closeImport()" style="padding: 0.3rem 0.8rem;">Cancel</button>
+                        </div>
+                        <div id="docs-import-list" style="max-height: 260px; overflow-y: auto;"></div>
+                        <label style="display: flex; gap: 0.6rem; align-items: flex-start; margin-top: 0.75rem; font-size: 0.8rem; cursor: pointer;">
+                            <input type="checkbox" id="docs-remove-after" checked style="margin-top: 0.15rem;">
+                            <span><strong>Remove it from the Transfer Drive after importing.</strong>
+                            <span style="display: block; color: var(--skb-text-muted); margin-top: 0.15rem;">The Transfer Drive isn't encrypted. Removing the file there is not a secure erase, so copy a truly sensitive file onto the Transfer Drive from a computer you trust, and delete it there too.</span></span>
+                        </label>
+                    </div>
+
+                    <div id="docs-viewer" class="skb-card" style="display: none; padding: 0.75rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem;">
+                            <div style="min-width: 0;">
+                                <div id="docs-viewer-name" style="font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+                                <div id="docs-viewer-status" style="font-size: 0.75rem; color: var(--skb-text-muted);"></div>
+                            </div>
+                            <button type="button" class="skb-btn" onclick="docs_closeViewer()" style="flex: 0 0 auto; padding: 0.3rem 0.8rem;">Close</button>
+                        </div>
+                        <div id="docs-viewer-frame" style="height: 70vh; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                    </div>
+
+                    <div class="skb-card" style="padding: 0.75rem;">
+                        <h3 style="margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Stored documents</h3>
+                        <div id="docs-list">
+                            <div style="font-size: 0.8rem; color: var(--skb-text-dim); padding: 1rem 0; text-align: center;">No documents yet</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+

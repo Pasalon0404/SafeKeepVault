@@ -14,6 +14,7 @@
  * Needs `npm run build` first and a Chromium-family browser (CHROMIUM_BINARY).
  * Run:  node test-camera-off.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -60,7 +61,7 @@ const SCANNERS = [
 const SHARES = [['Seed XOR share', '_xorScanShare', 'state-seedxor'], ['Shamir share', '_s39ScanShare', 'state-slip39']];
 
 console.log('1. Every scanner has a stop function to call when it is left');
-const SRC = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+const SRC = readApp();
 const creates = SRC.split('\n').filter((l) => /SKScanner\.create\(/.test(l) && !/^\s*\/\//.test(l)).map((l) => l.trim());
 ck('scanners found', creates.length === 25, String(creates.length));
 for (const l of creates) ck(l.slice(0, 90), /SKScanner\.create\([^,]+, (function\(\) \{.+\}|\w+)\);$/.test(l));

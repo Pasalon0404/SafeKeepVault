@@ -9,13 +9,14 @@
  * SKScanner runs in a VM with a fake camera, canvas and jsQR.
  * Run: node test-scan-tick.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, 'boot.html'), 'utf8');
+const SRC = readApp();
 let pass = 0, fail = 0;
 const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c || x === undefined ? '' : '  -> ' + x)); };
 

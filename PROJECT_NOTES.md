@@ -13,6 +13,14 @@
 
 ### On `main` since v1.76, not yet released
 
+- **Splitting `boot.html`, step 1** (`SPLIT_DESIGN.md`; no change for users).
+  `app/boot.html` is now a frame: a line `@@include js/tools/notes-documents.js@@`
+  stands for that file in `app/src/`. `app/shared/assemble.mjs` joins them for
+  the build, the dev server and the tests (`readApp()`), and stops on any
+  missing, repeated, unlisted or outside file. Private notes and documents
+  have moved; the rest is step 2. Old and new builds have the same SHA-256.
+  - A new file in `src/` that isn't added to git marks the build
+    `+ local changes`, because nobody else could reproduce it.
 - **The camera stayed on after leaving a scan** (reported on Sign a
   Transaction: Scan, then the sidebar's Dashboard). Older than v1.76. Three
   causes, fixed in `SKScanner` and `showState`:

@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -10,7 +11,7 @@ import { dirname, join } from 'node:path';
  * Run: node test-dashboard-health.mjs
  */
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const HTML = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const HTML = readApp();
 let pass = 0, fail = 0; const ck = (n, c) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n); };
 const fn = (name) => { const i = HTML.search(new RegExp('\\nfunction ' + name + '\\s*\\(')); return HTML.slice(i, HTML.indexOf('\n}\n', i)); };
 ck('transitionToDashboard draws the Dashboard (wallet card + Health)', /dashv2_render\(\)/.test(fn('transitionToDashboard')));

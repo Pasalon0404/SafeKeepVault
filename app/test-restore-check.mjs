@@ -1,3 +1,4 @@
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,7 @@ import vm from 'node:vm';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BOOTSH = readFileSync(join(__dirname, '../usbbootdrive/safekeep-boot.sh'), 'utf8');
 const BOOTJS = readFileSync(join(__dirname, 'shared/boot.js'), 'utf8');
-const HTML = readFileSync(join(__dirname, 'boot.html'), 'utf8');
+const HTML = readApp();
 let pass = 0, fail = 0; const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? '  PASS ' : '  FAIL ') + n + (c ? '' : '  -> ' + x)); };
 
 const m = /<<'CHECK_PY'\n([\s\S]*?)\nCHECK_PY\n/.exec(BOOTSH);

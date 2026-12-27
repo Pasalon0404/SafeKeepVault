@@ -15,6 +15,7 @@
  *      /etc/safekeep-chromium, and build.sh passes the overrides through.
  * Needs bash. Run: node test-os-lockdown.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -348,7 +349,7 @@ const runDrop = (root, block = dropBlock) => bash('set -euo pipefail\n' + block.
   }
   ck('Restore leaves no password or path file behind', !/\.archive_pw/.test(boot) && !/\.archive_path/.test(boot));
   ck('an inspected backup that is never restored is cleared after 10 minutes', /\.inspect_token/.test(boot) && /sleep 600/.test(boot), 'expects .inspect_token and sleep 600');
-  const app = readFileSync(join(HERE, 'boot.html'), 'utf8');
+  const app = readApp();
   ck('passphrase generator: 6 words by default, shown as selected',
     /var pp_config = \{\n    wordCount: 6,/.test(app) && /id="pp-wc-6" style="flex: 1; background: var\(--skb-primary\)/.test(app) && /id="pp-wc-4" style="flex: 1; background: var\(--skb-bg-input\);"/.test(app));
   ck('Auto-Lock also checks the real time (a timer pauses while a computer sleeps)',

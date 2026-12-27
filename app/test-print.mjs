@@ -15,13 +15,14 @@
  *
  * Run:  node test-print.mjs
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { (cond ? pass++ : fail++); console.log(`  [${cond ? 'PASS' : 'FAIL'}] ${name}${(extra && !cond) ? '  → ' + extra : ''}`); };
 const OS = new URL('../usbbootdrive/', import.meta.url);
 const read = (u) => readFileSync(u, 'utf8');
-const html = read(new URL('./boot.html', import.meta.url));
+const html = readApp();
 const bridge = read(new URL('./shared/boot.js', import.meta.url));
 const boot = read(new URL('safekeep-boot.sh', OS));
 const harden = read(new URL('safekeep-harden.sh', OS));

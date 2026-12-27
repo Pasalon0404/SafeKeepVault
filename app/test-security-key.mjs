@@ -15,6 +15,7 @@
  *
  *   The helper itself is tested in usbbootdrive/tests/test-fido2-helper.py.
  */
+import { readApp } from './shared/assemble.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, chmodSync, rmSync, truncateSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -329,13 +330,13 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     ck('setup: the progress window doesn\'t mention a Master Passphrase for a key-only vault',
         setupSrc.includes('echo "35"; echo "# $LOCK_MSG"') && /if \[ "\$UNLOCK_CHOICE" = "key" \]; then\n\s*LOCK_MSG="Locking the vault \(your security key is added next\)\.\.\."/.test(setupSrc)
         && !/echo "# [^"]*Master Passphrase/.test(setupSrc));
-    const appHtml = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const appHtml = readApp();
     ck('app: no message assumes the vault has a passphrase',
         !appHtml.includes('Enter your Master Passphrase there.') && !appHtml.includes('Use your vault password') && !appHtml.includes('flash drive and its Master Passphrase still'));
     ck('unlock: the summary is cleared on every run', unlock.indexOf('rm -f "$UNLOCK_SUMMARY_FILE"') > 0 && unlock.indexOf('rm -f "$UNLOCK_SUMMARY_FILE"') < unlock.indexOf('1. CHECK IF ALREADY UNLOCKED'));
     ck('unlock: a vault without the helper stays passphrase-only', unlock.includes('if [ -f "$FIDO2_HELPER" ]; then') && unlock.includes('VAULT_HAS_PASSPHRASE=true'));
 
-    const html = readFileSync(new URL('./boot.html', import.meta.url), 'utf8');
+    const html = readApp();
     const bootJs = readFileSync(new URL('./shared/boot.js', import.meta.url), 'utf8');
     ck('boot.js: "securitykey" is a power action the app can send', bootJs.includes("action !== 'securitykey'") && bootJs.includes("return _submitPowerAction('securitykey');"));
     ck('boot.js: exports manageSecurityKeys and getUnlockMethods', /\n\s+manageSecurityKeys,\n\s+getUnlockMethods,/.test(bootJs));
