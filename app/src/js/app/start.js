@@ -71,11 +71,6 @@ window.onBootComplete = function(result) {
     }
 };
 
-// --- DEV_MODE fast-path boot (MOVED) ------------------------------
-// Now lives in its own ISOLATED <script> block (between block 3 and
-// this block) so it survives even if this 18k-line block has a fatal
-// parse error. See "DEV_MODE BOOT BYPASS — ISOLATED SCRIPT BLOCK".
-
 // --- Safety-net watchdog ------------------------------------------
 // If, for ANY reason, state-loading is still visible 3 seconds after
 // DOMContentLoaded, force-hide it and expose the welcome state. This

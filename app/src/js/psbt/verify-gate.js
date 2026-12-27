@@ -183,7 +183,7 @@ function _psbtUpdateSignGate() {
     // looks wrong from my key's perspective, but I want to attempt
     // signing anyway." This is the lever that unlocks multisig PSBTs
     // where the audit raised a hijack flag because our local fingerprint
-    // wasn't found in the change-output quorum (line ~15924). Without
+    // wasn't found in the change-output quorum. Without
     // this override the multisig sign path is unreachable — the click
     // does nothing because the button is disabled. Single-sig works
     // because single-sig outputs almost never trip the hijack branch.

@@ -1,18 +1,3 @@
-/**
- * Estimate the virtual size (vB) the transaction will have once signed.
- *
- * @scure/btc-signer's tx.vsize / tx.weight throw "Transaction is not
- * finalized" on an unsigned PSBT, so the fee rate can't be measured directly.
- * Instead each input's final scriptSig + witness size is predicted from the
- * script it spends: P2WPKH ~68 vB, P2TR key-path ~57.5 vB, P2SH-P2WPKH
- * ~91 vB, P2PKH ~148 vB, P2WSH / P2SH-P2WSH multisig from the witnessScript's
- * m-of-n. Inputs that are already finalized use their real sizes. ECDSA
- * signatures are counted at 72 bytes (incl. sighash byte), so a real
- * signature can come out up to ~1 byte per signature smaller.
- *
- * Returns a Number (vB, may be fractional) or null if any input's script
- * type can't be determined.
- */
 // ---- The outputs an input spends (amount + script) ----
 // A segwit input's witnessUtxo is used as given: segwit signatures commit to
 // the amount being spent. A legacy input carries the whole previous
@@ -53,6 +38,21 @@ function _psbtPrevTxMismatches(tx) {
     return out;
 }
 
+/**
+ * Estimate the virtual size (vB) the transaction will have once signed.
+ *
+ * @scure/btc-signer's tx.vsize / tx.weight throw "Transaction is not
+ * finalized" on an unsigned PSBT, so the fee rate can't be measured directly.
+ * Instead each input's final scriptSig + witness size is predicted from the
+ * script it spends: P2WPKH ~68 vB, P2TR key-path ~57.5 vB, P2SH-P2WPKH
+ * ~91 vB, P2PKH ~148 vB, P2WSH / P2SH-P2WSH multisig from the witnessScript's
+ * m-of-n. Inputs that are already finalized use their real sizes. ECDSA
+ * signatures are counted at 72 bytes (incl. sighash byte), so a real
+ * signature can come out up to ~1 byte per signature smaller.
+ *
+ * Returns a Number (vB, may be fractional) or null if any input's script
+ * type can't be determined.
+ */
 function _psbtEstimateVsize(tx) {
     const btcLib = window.BtcMath.btcSigner;
     const SIG = 72;            // DER ECDSA signature + sighash byte

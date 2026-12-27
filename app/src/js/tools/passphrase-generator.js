@@ -1,8 +1,3 @@
-// ============================================
-// ABSORBED TOOL JAVASCRIPT (9 tools)
-// ============================================
-
-
 // ---- Tool 1: Passphrase Generator (pp_*) ----
 // Uses ONLY crypto.getRandomValues() — absolutely no Math.random().
 // Generates passphrases from the BIP-39 wordlist with configurable

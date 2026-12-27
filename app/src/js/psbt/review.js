@@ -1,6 +1,3 @@
-/**
- * Build the review-phase HTML from audit results.
- */
 // ---- Small HTML escape helper — used for any string going into innerHTML ----
 function _psbtEscape(str) {
     if (str === null || str === undefined) return '';
@@ -205,6 +202,9 @@ function _psbtSavedWalletBannerHtml(auditResult) {
         (counts.size === 1 && total > 1 ? ' (all ' + total + ' inputs)' : '') + '.</div>';
 }
 
+/**
+ * Build the review-phase HTML from audit results.
+ */
 function _psbtBuildReviewHtml(tx, auditResult) {
     let outputsHtml = '';
 

@@ -12,7 +12,7 @@ Built as designed, except:
 - each key's path is taken from the descriptor's origins, and stored only
   when it isn't on the BIP's common list;
 - code: `shared/bip138.js` (window.BIP138; `@noble/ciphers` 2.4.0, pinned),
-  `dbk_*` in `app/boot.html` (Output Descriptor → Saved Wallets), two
+  `dbk_*` in `app/src/js/descriptor/encrypted-backup.js` (Output Descriptor → Saved Wallets), two
   start-up self-checks; tests `test-bip138-vectors.mjs` (129, every
   official vector, copied in `test-fixtures/bip138/`) and
   `test-descriptor-backup.mjs` (22, built app).

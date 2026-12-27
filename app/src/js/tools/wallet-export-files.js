@@ -1256,8 +1256,8 @@ async function arm_toggleXpubQR() {
     // here because every mutation site writes either 'block' or 'none'
     // directly; the markup default is also inline `display: none`. We
     // still keep `_armXpubQRVisible` in sync so the format-change
-    // handler's `if (_armXpubQRVisible) { re-render canvas }` branch at
-    // line ~27919 keeps working.
+    // handler's `if (_armXpubQRVisible) { re-render canvas }` branch
+    // keeps working.
     const isCurrentlyVisible = container.style.display !== 'none'
                             && container.style.display !== '';
     const willBeVisible = !isCurrentlyVisible;

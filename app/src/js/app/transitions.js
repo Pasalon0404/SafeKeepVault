@@ -134,9 +134,8 @@ function transitionToDashboard(seedData) {
     //
     // Why it lives here: prior to this addition only two of the seed-load
     // entry points (vtmp_loadTempSeed and vaultDoMasterUnlock) called
-    // _updateVolatileFirewall() explicitly. The boot-time master unlock at
-    // line 33251 + the Section 6 manual restore (line 11262) + the XOR
-    // recovery path (line 11728) all skip it, relying on the static
+    // _updateVolatileFirewall() explicitly. The boot-time master unlock,
+    // the manual restore and the XOR recovery path all skip it, relying on the static
     // `_vaultVolatile = false` initial value. That works on a clean boot,
     // but any path that touched the flag earlier in the session (or any
     // stale `data-volatile-hidden` attribute that snuck in via a corrupt

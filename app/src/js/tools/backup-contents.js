@@ -407,22 +407,3 @@ function rlq_stopPasswordScan(target) {
     _rlqPwScanTarget = null;
 }
 
-/**
- * Application Settings registry — the canonical list of localStorage keys
- * the "Application Settings" checkbox bundles into the encrypted backup.
- *
- * The SafeKeepOS bridge scrapes localStorage when 'settings' is among the
- * selections, but we ALSO assemble an explicit payload below so that:
- *   1. The export contract is auditable from the JS layer alone.
- *   2. New settings (e.g. the Sound mute/volume preferences added in the
- *      Web Audio engine) can't silently regress out of the backup.
- *   3. The on-disk archive carries a self-describing `settings.json` blob
- *      keyed exactly by these names.
- *
- * RESTORE re-application: rlq_commit() ends with a full window.location.reload()
- * (~1.5s after commit). On reboot the audio engine IIFE rehydrates from
- * `safekeepUiAudio`, theme/scale read from their respective keys, etc., so
- * Sound mute state and volume level are reapplied automatically — both to
- * the Web Audio master GainNode AND to the Device Options UI controls
- * (#settings-audio-toggle / #settings-audio-volume).
- */
