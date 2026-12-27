@@ -1,0 +1,66 @@
+        <!-- ============================================
+             STATE: SEED XOR CALCULATOR (Tool 2)
+             ============================================ -->
+        <div id="state-seedxor">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Seed XOR<span>Splitter</span></h2>
+                <p class="tool-hero-subtitle">Split Your Seed Into XOR Shares</p>
+                <p class="tool-hero-desc">Split your seed into 2, 3 or 4 shares. Each share looks like an ordinary 12- or 24-word seed and on its own reveals nothing. Every share is needed to recover your seed: on the welcome screen, choose Restore via Seed XOR.</p>
+            </div>
+
+            <!-- Step 1: choose (SHARE_TOOLS_DESIGN.md). Steps 2-4 are drawn
+                 into #xor-flow by shared/share-flow-ui.js. -->
+            <div id="xor-setup">
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text);">Seed to Split</label>
+                        <span style="font-size: 0.6875rem; color: var(--skb-text-muted);" id="xor-seed-source"></span>
+                    </div>
+                    <div id="xor-seed-display" style="display: none;">
+                        <div class="skb-seed-accordion" id="xor-seed-accordion" data-collapsed="1">
+                            <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                    onclick="seedAccordionToggle('xor-seed-accordion')">
+                                <span class="skb-seed-accordion__summary">
+                                    <span class="skb-seed-accordion__label">Last word</span>
+                                    <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                    <span class="skb-seed-accordion__sep">·</span>
+                                    <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                    <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                                </span>
+                                <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                            </button>
+                            <div class="skb-seed-accordion__panel">
+                                <div class="skb-seed-accordion__panel-inner">
+                                    <div class="bip85-out-grid" id="xor-seed-grid"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="xor-seed-empty" style="text-align: center; padding: 1.5rem; color: var(--skb-text-muted); font-size: 0.875rem;">
+                        No master seed loaded. Return to the Dashboard and load a seed first.
+                    </div>
+                </div>
+
+                <div class="skb-card" style="margin-bottom: 1rem;" id="xor-split-config">
+                    <label style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); display: block; margin-bottom: 0.75rem;">Number of Shares</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button type="button" class="skb-btn" id="xor-shares-2" style="flex: 1; background: var(--skb-bg-input);" onclick="xor_setShares(2)">2 shares</button>
+                        <button type="button" class="skb-btn" id="xor-shares-3" style="flex: 1; background: var(--skb-primary); color: black; font-weight: 600;" onclick="xor_setShares(3)">3 shares</button>
+                        <button type="button" class="skb-btn" id="xor-shares-4" style="flex: 1; background: var(--skb-bg-input);" onclick="xor_setShares(4)">4 shares</button>
+                    </div>
+                    <p id="xor-shares-note" style="font-size: 0.875rem; color: var(--skb-text-muted); margin: 0.85rem 0 0; line-height: 1.5;">
+                        All 3 shares are needed to recover your seed. Losing any one share loses the seed, so keep each in a different safe place.
+                    </p>
+                </div>
+
+                <button type="button" class="skb-btn skb-btn--primary" style="width: 100%; padding: 0.75rem; font-size: 1rem; font-weight: 700;" id="xor-split-btn" onclick="xor_handleSplit()">Make Shares</button>
+                <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0.75rem 0 0; text-align: center;">
+                    Next, SafeKeep shows each share in turn. Write it down, then type it back so SafeKeep can check your copy.
+                </p>
+                <button type="button" class="skb-btn" style="width: 100%; margin-top: 1.25rem; padding: 0.65rem;" id="xor-check-btn" onclick="xor_openChecker()">Check Shares I Already Have</button>
+            </div>
+
+            <div id="xor-flow"></div>
+        </div>
+
+

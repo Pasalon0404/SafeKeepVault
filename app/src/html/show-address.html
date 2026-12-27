@@ -1,0 +1,34 @@
+        <!-- ======== SHOW AN ADDRESS (redesign 2026-11) ======== -->
+        <div id="state-receive">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Show an<span>Address</span></h2>
+                <p class="tool-hero-subtitle">Receive bitcoin</p>
+                <p class="tool-hero-desc">A receive address of your wallet as a large QR code. SafeKeep is offline and can't see which addresses already received money, so it shows the next one after the last address it showed you, and remembers that on this flash drive.</p>
+            </div>
+            <div class="skb-card rcv-card">
+                <label for="rcv-wallet" class="rcv-label">Wallet</label>
+                <select id="rcv-wallet" onchange="rcv_selectWallet(this.value)"></select>
+                <div class="rcv-main" id="rcv-main">
+                    <div class="rcv-qr-wrap"><canvas id="rcv-qr" width="300" height="300"></canvas></div>
+                    <div class="rcv-info">
+                        <div class="rcv-num" id="rcv-num"></div>
+                        <div class="rcv-addr" id="rcv-addr"></div>
+                        <div class="rcv-path" id="rcv-path"></div>
+                        <div class="rcv-btns">
+                            <button type="button" class="skb-btn" onclick="rcv_copy()">Copy address</button>
+                            <button type="button" class="skb-btn skb-btn--primary" id="rcv-new-btn" onclick="rcv_new()">New address</button>
+                        </div>
+                        <p class="rcv-note" id="rcv-note"></p>
+                        <details class="rcv-more" id="rcv-more">
+                            <summary>Show a different address number</summary>
+                            <div class="rcv-goto">
+                                <label for="rcv-goto" class="rcv-goto-label">Address number</label>
+                                <input type="number" id="rcv-goto" min="0" max="2147483647" step="1" inputmode="numeric" class="skb-input" oninput="rcv_gotoLive()" onkeydown="if (event.key === 'Enter') rcv_goto()">
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="rcv-empty" id="rcv-empty" hidden></div>
+            </div>
+        </div>
+

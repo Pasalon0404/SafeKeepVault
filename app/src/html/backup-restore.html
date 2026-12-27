@@ -1,0 +1,314 @@
+        <!-- ============================================
+             STATE: THE RELIQUARY (Encrypted Backup & Restore)
+             ============================================ -->
+        <div id="state-reliquary">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Encrypted<span>Backup</span></h2>
+                <p class="tool-hero-subtitle">Encrypted Vault Backup</p>
+                <p class="tool-hero-desc">Export selected vault contents as an AES-256 encrypted archive to the transfer drive. The native 7z utility encrypts both file data and filenames, creating a sealed backup that can only be opened with the correct password.</p>
+                <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>This USB, or any standard 7-Zip extraction tool</span></p>
+            </div>
+
+            <!-- ======== BACKUP FLOW (Export from Dashboard) ======== -->
+            <div id="rlq-backup-panel">
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <h3 style="margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Select Items to Export</h3>
+
+                    <!-- Select all: every item but the Master Seed, which keeps its own "Type Yes" confirmation. -->
+                    <label class="rlq-check-item" id="rlq-item-all" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; cursor: pointer; border-bottom: 1px solid var(--skb-border);">
+                        <input type="checkbox" id="rlq-chk-all" onchange="rlq_onSelectAll()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Select all</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);" id="rlq-all-hint">Every item below except the Master Seed, which you confirm on its own</div>
+                        </div>
+                    </label>
+
+                    <!-- Codex -->
+                    <!-- Task #26: All four labels carry .skb-checkbox-group
+                         (defined in shared/design-system.css) so the
+                         descendant `input[type="checkbox"]` picks up the
+                         design-system's 16x16 sizing + orange accent-color.
+                         Without this class the four boxes were rendering at
+                         the OS-native default size with no theme color, and
+                         macOS/WebKit was painting the Master Seed as a tiny
+                         dead-gray square against the others. The class is
+                         applied to ALL FOUR — not just the seed — so the
+                         row is uniform end-to-end. -->
+                    <label class="rlq-check-item" id="rlq-item-codex" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
+                        <input type="checkbox" id="rlq-chk-codex" value="codex" onchange="rlq_onCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Private Notes</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Vault notes stored in Private Notes</div>
+                        </div>
+                    </label>
+
+                    <!-- Documents (DOCUMENTS_DESIGN.md) -->
+                    <label class="rlq-check-item" id="rlq-item-documents" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
+                        <input type="checkbox" id="rlq-chk-documents" value="documents" onchange="rlq_onCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Documents</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Files kept in Private Notes → Documents (can make the backup large)</div>
+                        </div>
+                    </label>
+
+                    <!-- Settings -->
+                    <label class="rlq-check-item" id="rlq-item-settings" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
+                        <input type="checkbox" id="rlq-chk-settings" value="settings" onchange="rlq_onCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Application Settings</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Device options and saved wallets</div>
+                        </div>
+                    </label>
+
+                    <!-- Cipher (warning) -->
+                    <label class="rlq-check-item" id="rlq-item-cipher" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
+                        <input type="checkbox" id="rlq-chk-cipher" value="cipher" onchange="rlq_onCipherCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Saved Passphrases</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Passphrases saved in Passphrase Library</div>
+                        </div>
+                    </label>
+
+                    <!-- 2FA Backup -->
+                    <label class="rlq-check-item" id="rlq-item-twofa" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0.35rem; cursor: pointer;">
+                        <input type="checkbox" id="rlq-chk-twofa" value="twofa" onchange="rlq_onCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">2FA Backup</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">Authenticator (TOTP) secrets saved in 2FA Backup</div>
+                        </div>
+                    </label>
+
+                    <!--
+                      Seed (critical — gated by "Type Yes" confirmation modal).
+
+                      DOM rules (Task #29 — strict structural mirror): the
+                      inner content of <label id="rlq-item-seed"> MUST be
+                      byte-for-byte identical to the three siblings above —
+                      <input type="checkbox"> followed by <div> with two
+                      title/subtitle divs, nothing else. No DOM Comment nodes
+                      inside the label, no extra wrappers, no hidden helper
+                      spans. macOS/WebKit's native checkbox renderer was
+                      sizing this input differently from its siblings as long
+                      as ANY structural asymmetry existed in the parent
+                      label's child list (a 22-line HTML comment that
+                      previously lived between <label> and <input> was the
+                      visible offender — comments are Node.COMMENT_NODE
+                      children even though they aren't styled).
+
+                      Click interception for the confirmation gate is
+                      implemented entirely on the wrapping <label>'s
+                      onclick="rlq_onSeedClick(event)" — see that function
+                      for the three-state machine. The <input> carries the
+                      same onchange="rlq_onCheck()" the siblings carry so
+                      its attribute set is also identical to the others;
+                      rlq_onCheck is a no-op visual-update stub, and the
+                      JS-level preventDefault means a native onchange never
+                      fires on this input anyway.
+                    -->
+                    <label class="rlq-check-item" id="rlq-item-seed" style="display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; margin-bottom: 0; cursor: pointer;" onclick="rlq_onSeedClick(event)">
+                        <input type="checkbox" id="rlq-chk-seed" value="seed" onchange="rlq_onCheck()">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 600;">Master Seed</div>
+                            <div style="font-size: 0.72rem; color: var(--skb-text-dim);">BIP-39 mnemonic</div>
+                        </div>
+                    </label>
+                    <div id="rlq-seed-not-kept" style="display: none; padding: 0.6rem 0.75rem; font-size: 0.75rem; color: var(--skb-text-muted); line-height: 1.5;">
+                        Master Seed: this flash drive doesn&rsquo;t keep your seed (Device Options &rarr; Seed storage), so backups don&rsquo;t contain it. Your SeedQR and written words are its backup.
+                    </div>
+                </div>
+
+                <!-- Seed confirmation modal (hidden by default) -->
+                <div id="rlq-seed-modal" style="display: none; margin-bottom: 1rem; padding: 1rem; background: rgba(255, 60, 60, 0.08); border: 2px solid var(--skb-danger, #ff3c3c); border-radius: var(--skb-radius);">
+                    <div style="font-size: 0.9rem; font-weight: 700; color: var(--skb-danger, #ff3c3c); margin-bottom: 0.5rem;">CRITICAL: Exporting your seed creates a digital hot-wallet risk.</div>
+                    <div style="font-size: 0.8rem; color: var(--skb-text); margin-bottom: 0.75rem; line-height: 1.5;">A seed backup on a transfer drive can be stolen, copied, or intercepted. This negates the air-gap security of your vault. Only proceed if you understand the risk and have a specific reason to export the seed AND you are using a strong password.</div>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="text" id="rlq-seed-confirm-input" placeholder='Type "Yes" to confirm you have a strong password' style="flex: 1; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-danger, #ff3c3c); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;">
+                        <button type="button" class="skb-btn" style="color: var(--skb-danger, #ff3c3c); border-color: var(--skb-danger, #ff3c3c);" onclick="rlq_confirmSeed()">Confirm</button>
+                        <button type="button" class="skb-btn" onclick="rlq_cancelSeed()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- With the Master Seed: the Seed Vault's seeds too, or not; and the
+                     warning when the backup could spend from a saved multisig wallet. -->
+                <div id="rlq-seed-scope" class="rlq-seed-scope" style="display: none;">
+                    <div class="rlq-scope-title">With the Master Seed:</div>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-master" value="master" onchange="rlq_onSeedScope()"><span>Master seed only</span></label>
+                    <label><input type="radio" name="rlq-seed-scope" id="rlq-scope-all" value="all" onchange="rlq_onSeedScope()"><span>Master seed and the Seed Vault&rsquo;s seeds <span id="rlq-sv-count"></span></span></label>
+                    <p class="rlq-scope-note">SafeKeep checks your saved multisig wallets and warns if this backup could spend from one on its own. It can&rsquo;t check wallets you haven&rsquo;t saved in Output Descriptor &rarr; Saved Wallets, or keys used with a passphrase.</p>
+                </div>
+                <div id="rlq-spend-warning" class="psbt-alert error rlq-spend-warning" role="alert" style="display: none;"></div>
+
+                <!-- Encryption Password -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.5rem; line-height: 1.4; padding: 0.4rem 0;">Recommendation: Use your primary SafeKeep Vault boot password to prevent password fatigue.</div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted);">Archive Encryption Password</label>
+                        <div style="display: flex; gap: 0.35rem;">
+                            <button type="button" class="skb-btn" id="rlq-backup-pp-vis-btn" onclick="skui_toggleVis('rlq-backup-password', 'rlq-backup-pp-vis-btn')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                            <button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;" onclick="rlq_scanPassword('backup')" title="Scan password via QR">Scan QR</button>
+                        </div>
+                    </div>
+                    <input type="password" id="rlq-backup-password" placeholder="AES-256 encryption password" autocomplete="off" oninput="rlq_onBackupPasswordInput()" style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono);">
+                    <!-- Strength of the backup password (rlq_renderStrength; PASSPHRASE_STRENGTH_DESIGN.md) -->
+                    <div id="rlq-pw-strength" style="display: none; margin-top: 0.5rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-size: 0.75rem; color: var(--skb-text-muted);">Strength</span>
+                            <span id="rlq-pw-strength-label" style="font-size: 0.75rem; font-weight: 600;"></span>
+                        </div>
+                        <div class="pp-entropy-meter"><div class="pp-entropy-fill" id="rlq-pw-strength-fill"></div></div>
+                        <div id="rlq-pw-strength-text" style="font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.3rem; line-height: 1.4;"></div>
+                    </div>
+                    <!-- QR Scanner area for backup password -->
+                    <div id="rlq-pw-qr-backup" style="display: none; margin-top: 0.5rem;">
+                        <div id="rlq-pw-qr-reader-backup" style="border-radius: 8px; overflow: hidden;"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="rlq_stopPasswordScan('backup')">Stop Scanner</button>
+                    </div>
+                    <!-- Shown instead of Confirm Password after a QR scan (see _rlqSetBackupFromQr) -->
+                    <div id="rlq-pw-qr-note" style="display: none; font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.35rem; padding: 0.3rem 0.5rem; background: var(--skb-bg-input); border-radius: var(--skb-radius-sm);">Scanned from a QR code, so there's no need to confirm it. If you type in the field above, you'll be asked to confirm again.</div>
+
+                    <!-- Confirm Password -->
+                    <div id="rlq-confirm-block">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; margin-top: 0.75rem;">
+                        <label style="font-size: 0.8rem; color: var(--skb-text-muted);">Confirm Password</label>
+                        <div style="display: flex; gap: 0.35rem;">
+                            <button type="button" class="skb-btn" id="rlq-confirm-pp-vis-btn" onclick="skui_toggleVis('rlq-confirm-password', 'rlq-confirm-pp-vis-btn')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                            <button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;" onclick="rlq_scanPassword('confirm')" title="Scan password via QR">Scan QR</button>
+                        </div>
+                    </div>
+                    <input type="password" id="rlq-confirm-password" placeholder="Re-enter encryption password" autocomplete="off" style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono);">
+                    <div id="rlq-pw-mismatch" style="display: none; font-size: 0.75rem; color: var(--skb-danger, #ff3c3c); margin-top: 0.35rem; padding: 0.3rem 0.5rem; background: rgba(255, 60, 60, 0.08); border-radius: var(--skb-radius-sm);">Passwords do not match.</div>
+                    <!-- QR Scanner area for confirm password -->
+                    <div id="rlq-pw-qr-confirm" style="display: none; margin-top: 0.5rem;">
+                        <div id="rlq-pw-qr-reader-confirm" style="border-radius: 8px; overflow: hidden;"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="rlq_stopPasswordScan('confirm')">Stop Scanner</button>
+                    </div>
+                    </div>
+                </div>
+
+                <!-- Export Button -->
+                <button type="button" class="skb-btn skb-btn--primary" id="rlq-export-btn" style="width: 100%; padding: 0.75rem; font-size: 0.95rem; font-weight: 700;" onclick="rlq_export()">Export Backup</button>
+
+                <!-- Export result -->
+                <div id="rlq-export-result" style="display: none; margin-top: 1rem;"></div>
+
+                <!-- Check a Backup: open a backup with its password and see what it
+                     holds, restoring nothing (Restore Watcher "check"). -->
+                <div id="rlq-check-card" class="skb-card" style="margin-top: 1rem;">
+                    <h3 style="margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Check a Backup</h3>
+                    <p style="font-size: 0.8rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">Make sure a backup opens with its password and holds what you expect, including whether its seed is the one loaded now. Nothing is restored or changed.</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <label for="rlq-check-file" style="font-size: 0.8rem; color: var(--skb-text-muted);">Backup on the Transfer Drive</label>
+                        <button type="button" class="skb-btn" onclick="rlq_checkRefreshList()"
+                                style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">&#8635; Refresh</button>
+                    </div>
+                    <select id="rlq-check-file" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); margin-bottom: 0.75rem;">
+                        <option value="">Looking for backups...</option>
+                    </select>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <label for="rlq-check-password" style="font-size: 0.8rem; color: var(--skb-text-muted);">Backup Password</label>
+                        <div style="display: flex; gap: 0.35rem;">
+                            <button type="button" class="skb-btn" id="rlq-check-pp-vis-btn" onclick="skui_toggleVis('rlq-check-password', 'rlq-check-pp-vis-btn')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                            <button type="button" class="skb-btn" id="rlq-check-scan-btn" onclick="rlq_scanPassword('check')" title="Scan password via QR"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Scan QR</button>
+                        </div>
+                    </div>
+                    <input type="password" id="rlq-check-password" placeholder="Type the backup's password" autocomplete="off"
+                           onkeydown="if (event.key === 'Enter') rlq_checkBackup()"
+                           style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); margin-bottom: 0.75rem;">
+                    <!-- QR scanner for the backup password -->
+                    <div id="rlq-pw-qr-check" style="display: none; margin-bottom: 0.75rem;">
+                        <div id="rlq-pw-qr-reader-check" style="border-radius: 8px; overflow: hidden;"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="rlq_stopPasswordScan('check')">Stop Scanner</button>
+                    </div>
+                    <button type="button" id="rlq-check-btn" class="skb-btn" style="width: 100%;" onclick="rlq_checkBackup()">Check Backup</button>
+                    <div id="rlq-check-result" style="display: none; margin-top: 0.75rem;"></div>
+                </div>
+            </div>
+
+            <!-- ======== RESTORE FLOW (Resurrection from Welcome) ======== -->
+            <div id="rlq-restore-panel" style="display: none;">
+
+                <!-- Phase 1: Unlock -->
+                <div id="rlq-restore-phase1" class="skb-card" style="margin-bottom: 1rem;">
+                    <h3 style="margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Phase 1: Unlock Archive</h3>
+
+                    <!-- Archive Selection -->
+                    <div style="margin-bottom: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.8rem; color: var(--skb-text-muted);">Select Backup from Transfer Drive</label>
+                            <button type="button" class="skb-btn" onclick="rlq_refreshBackupList()"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">&#8635; Refresh</button>
+                        </div>
+                        <!-- Backup list dropdown (auto-populated) -->
+                        <div id="rlq-backup-list" style="margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 200px; overflow-y: auto;">
+                            <div style="font-size: 0.8rem; color: var(--skb-text-dim); text-align: center; padding: 0.5rem 0;">Scanning transfer drive...</div>
+                        </div>
+                        <!-- Hidden input to hold the selected filename -->
+                        <input type="hidden" id="rlq-restore-filename" value="">
+                        <div id="rlq-selected-file" style="display: none; font-size: 0.82rem; color: var(--skb-primary); font-weight: 600; padding: 0.4rem 0.6rem; background: rgba(187, 134, 252, 0.08); border: 1px solid rgba(187, 134, 252, 0.25); border-radius: var(--skb-radius-sm);">
+                            Selected: <span id="rlq-selected-file-name"></span>
+                        </div>
+
+                        <!-- Demo file: pick a backup file saved earlier (it's downloaded when made). -->
+                        <div class="skv-demo-only" hidden style="margin-bottom: 0.5rem;">
+                            <button type="button" class="skb-btn" onclick="document.getElementById('rlq-demo-file-input').click()">Choose a backup file&hellip;</button>
+                            <input type="file" id="rlq-demo-file-input" hidden accept=".skdemo" data-skfp-native data-skfp-title="Choose a backup file" onchange="rlq_demoAddBackup(this.files); this.value = '';">
+                            <span style="font-size: 0.75rem; color: var(--skb-text-muted); margin-left: 0.4rem;">A backup made in the demo, from your Downloads folder.</span>
+                        </div>
+
+                        <!-- Bring a backup in with the Courier (animated QR loop from a phone
+                             or computer), so a new flash drive never has to be plugged into another
+                             computer. The file is saved to the Transfer Drive and selected. -->
+                        <button type="button" id="rlq-courier-start-btn" class="skb-btn" style="width: 100%; margin-top: 0.5rem;" onclick="rlq_courierStart()">Receive a Backup with the Courier</button>
+                        <div id="rlq-courier-area" style="display: none; margin-top: 0.5rem;">
+                            <p style="font-size: 0.8rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">On your phone or another computer, open the Courier Tool at safekeepbitcoin.com, choose your .7z backup and start the loop. Hold it in front of this computer's camera.</p>
+                            <div id="rlq-courier-reader" style="max-width: 450px; margin: 0 auto 0.5rem; border-radius: 8px; overflow: hidden;"></div>
+                            <div style="width: 100%; height: 8px; background: var(--skb-bg-input); border-radius: 4px; overflow: hidden; margin-bottom: 0.4rem;">
+                                <div id="rlq-courier-progress" style="height: 100%; background: var(--skb-primary); width: 0%; transition: width 0.15s ease;"></div>
+                            </div>
+                            <div id="rlq-courier-status" style="font-size: 0.8rem; color: var(--skb-text-muted); margin-bottom: 0.5rem;">Waiting for the Courier loop...</div>
+                            <button type="button" class="skb-btn" style="width: 100%; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="rlq_courierStop()">Cancel</button>
+                        </div>
+                    </div>
+
+                    <!-- Decryption Password -->
+                    <div style="margin-bottom: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.8rem; color: var(--skb-text-muted);">Decryption Password</label>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" class="skb-btn" id="rlq-restore-pp-vis-btn" onclick="skui_toggleVis('rlq-restore-password', 'rlq-restore-pp-vis-btn')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                                <button type="button" class="skb-btn" style="padding: 0.2rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;" onclick="rlq_scanPassword('restore')" title="Scan password via QR">Scan QR</button>
+                            </div>
+                        </div>
+                        <input type="password" id="rlq-restore-password" placeholder="Archive password" autocomplete="off"
+                               style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono);">
+                        <!-- QR Scanner area for restore password -->
+                        <div id="rlq-pw-qr-restore" style="display: none; margin-top: 0.5rem;">
+                            <div id="rlq-pw-qr-reader-restore" style="border-radius: 8px; overflow: hidden;"></div>
+                            <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="rlq_stopPasswordScan('restore')">Stop Scanner</button>
+                        </div>
+                    </div>
+                    <button type="button" class="skb-btn skb-btn--primary" style="width: 100%;" onclick="rlq_unlock()">Unlock &amp; Inspect</button>
+                </div>
+
+                <!-- Phase 2: Audit (hidden until unlock) -->
+                <div id="rlq-restore-phase2" style="display: none;">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <h3 style="margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-secondary, #03dac6); text-transform: uppercase; letter-spacing: 0.5px;">Phase 2: Archive Manifest</h3>
+                        <div id="rlq-manifest-display" style="font-size: 0.85rem; line-height: 1.7;"></div>
+                    </div>
+
+                    <!-- Phase 3: Commit -->
+                    <div class="skb-card">
+                        <h3 style="margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Phase 3: Commit to Vault</h3>
+                        <button type="button" id="rlq-commit-btn" class="skb-btn" style="width: 100%; padding: 0.75rem; font-weight: 600; font-size: 0.95rem; background: rgba(255, 60, 60, 0.08); border-color: var(--skb-danger, #ff3c3c); color: var(--skb-danger, #ff3c3c);" onclick="rlq_commit()">Restore Backup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+

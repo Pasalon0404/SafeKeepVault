@@ -1,0 +1,86 @@
+        <!-- ======== STATE: THE WITNESS (BIP-322 Message Signing) ======== -->
+        <div id="state-authenticator">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Message<span>Signer</span></h2>
+                <p class="tool-hero-subtitle">BIP-322 message signing tool</p>
+                <p class="tool-hero-desc">Sign messages with your Bitcoin private key to prove ownership of an address. Generate verifiable signatures that others can check without exposing your private key or broadcasting a transaction.</p>
+            </div>
+
+            <!-- Seed Status Banner -->
+            <div id="auth-seed-status" class="skb-card" style="margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--skb-border);">
+                <div id="auth-seed-label" style="font-size: 0.85rem; font-weight: 600;"></div>
+                <div id="auth-seed-fingerprint" style="font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+            </div>
+
+            <!-- ── SIGN SECTION ── -->
+            <h3 style="font-size: 0.95rem; font-weight: 700; margin: 1.25rem 0 0.75rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--skb-border); color: var(--skb-text);">Sign a Message</h3>
+
+            <!-- Derivation Path -->
+            <div class="skb-card" style="margin-bottom: 1rem;">
+                <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Derivation Path</label>
+                <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
+                    <select id="auth-path-preset" onchange="auth_onPresetChange()" style="flex: 1; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;">
+                        <option value="84" selected>Native SegWit (BIP-84) &mdash; bc1q...</option>
+                        <option value="86">Taproot (BIP-86) &mdash; bc1p...</option>
+                        <option value="49">Nested SegWit (BIP-49) &mdash; 3...</option>
+                        <option value="44">Legacy (BIP-44) &mdash; 1...</option>
+                        <option value="custom">Custom path...</option>
+                    </select>
+                </div>
+                <input type="text" id="auth-path-custom" placeholder="m/84'/0'/0'/0/0" spellcheck="false" autocomplete="off"
+                       style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;"
+                       oninput="auth_onPathChange()">
+                <div id="auth-derived-address" style="margin-top: 0.5rem; font-family: var(--skb-mono); font-size: 0.8rem; color: var(--skb-primary); word-break: break-all; min-height: 1.2em;"></div>
+            </div>
+
+            <!-- Message Input -->
+            <div class="skb-card" style="margin-bottom: 1rem;">
+                <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Message to Sign</label>
+                <textarea id="auth-message" rows="4" placeholder="Enter the plaintext message to sign..."
+                          spellcheck="false" autocomplete="off" oninput="auth_saveState()"
+                          style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem; resize: vertical;"></textarea>
+            </div>
+
+            <!-- Sign Button -->
+            <button type="button" class="skb-btn skb-btn--primary" id="auth-sign-btn" style="width: 100%; padding: 0.85rem; font-size: 1rem; font-weight: 700; margin-bottom: 1rem;" onclick="auth_sign()">
+                Sign Message
+            </button>
+
+            <!-- Result Card (hidden until signature generated) -->
+            <div id="auth-result" class="skb-card" style="display: none; margin-bottom: 1rem;">
+                <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Signed Address</label>
+                <div id="auth-result-address" style="font-family: var(--skb-mono); font-size: 0.8rem; color: var(--skb-primary); word-break: break-all; margin-bottom: 0.75rem;"></div>
+
+                <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Message</label>
+                <div id="auth-result-message" style="font-family: var(--skb-mono); font-size: 0.8rem; color: var(--skb-text-muted); word-break: break-all; margin-bottom: 0.75rem; white-space: pre-wrap;"></div>
+
+                <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">BIP-322 Signature (Base64)</label>
+                <div id="auth-result-sig" style="font-family: var(--skb-mono); font-size: 0.78rem; color: var(--skb-text); word-break: break-all; background: var(--skb-bg-input); padding: 0.5rem; border-radius: var(--skb-radius-sm); border: 1px solid var(--skb-border); margin-bottom: 0.75rem; user-select: all;"></div>
+
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="skb-btn" style="flex: 1;" onclick="auth_copy()">Copy Signature</button>
+                    <button type="button" class="skb-btn" style="flex: 1;" onclick="auth_showQR()">Export Verification QR</button>
+                </div>
+
+                <div id="auth-qr-area" style="display: none; text-align: center; margin-top: 0.75rem;">
+                    <canvas id="auth-qr-canvas" style="max-width: 280px; border-radius: var(--skb-radius-sm);"></canvas>
+                </div>
+            </div>
+
+            <!-- ── VERIFY SECTION ── -->
+            <h3 style="font-size: 0.95rem; font-weight: 700; margin: 1.25rem 0 0.75rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--skb-border); color: var(--skb-text);">Verify a Signature</h3>
+
+            <div class="skb-card" style="margin-bottom: 1rem;">
+                <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Address</label>
+                <input type="text" id="auth-verify-address" value="" placeholder="bc1q... or bc1p..." spellcheck="false" autocomplete="off"
+                       style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem;">
+                <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Message</label>
+                <textarea id="auth-verify-message" rows="2" placeholder="The original plaintext message" spellcheck="false"
+                          style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem; resize: vertical;"></textarea>
+                <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Signature (Base64)</label>
+                <textarea id="auth-verify-sig" rows="2" placeholder="Paste BIP-322 signature..." spellcheck="false"
+                          style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem; resize: vertical;"></textarea>
+                <button type="button" class="skb-btn" style="width: 100%;" onclick="auth_verify()">Verify Signature</button>
+                <div id="auth-verify-result" style="display: none; margin-top: 0.5rem; text-align: center; font-family: var(--skb-mono); font-size: 0.85rem;"></div>
+            </div>
+        </div>

@@ -1,11 +1,11 @@
 # Splitting `boot.html` into source files
 
-**Status: step 1 is done (private notes and documents). Steps 2 and 3 are next.** (Dec 27, 2026)
+**Status: steps 1 and 2 are done: every area has moved. Step 3, the tidying, is next.** (Dec 27, 2026)
 
 ## In short
 
-`app/boot.html` is 51,649 lines in one file. This plan cuts it into about 75
-smaller files, named by what they do, that the build joins back together.
+`app/boot.html` was 51,649 lines in one file. This plan cuts it into
+smaller files (137 in the end), named by what they do, that the build joins back together.
 
 - **The app doesn't change.** It is still one `boot.html` on the flash drive,
   with the same checksum and signature steps for a release.
@@ -65,19 +65,20 @@ a time, and this split doesn't depend on it.
 
 | Folder | What's in it | Files | Lines |
 |---|---|---|---|
-| `src/js/psbt/` | Signing: reading a transaction, change checks, silent payments, review, signing, co-signing, export | 10 | 9,600 |
-| `src/js/tools/` | Passphrases, SeedQR, QR transfer, notes and documents, backup and restore, archive, wallet record, seed management, message signing, 2FA | 12 | 11,700 |
-| `src/js/app/` | Screens, dashboard, lock, temporary sessions, clearing memory | 9 | 5,600 |
-| `src/js/seeds/` | Restore, dice and other entropy, Seed XOR, SLIP-39, Seed Vault, BIP-85 | 8 | 4,300 |
-| `src/js/descriptor/` | Building, checking, importing and backing up descriptors | 4 | 4,100 |
-| `src/js/settings/`, `src/js/hardware/` | Updates, security keys, Coldcard, Trezor | 4 | 2,300 |
-| `src/css/` | Styles | 8 | 6,000 |
-| `src/html/` | One file per screen | 21 | 4,800 |
-| `boot.html` | The frame: page header, startup scripts, dev mode, the list | 1 | 3,200 |
+| `src/js/psbt/` | Signing: loading a transaction, change checks, silent payments, review, signing, co-signing, export | 20 | 9,500 |
+| `src/js/tools/` | Passphrases, SeedQR, QR transfer, notes and documents, backup and restore, Transfer Drive, wallet record, seed management, message signing, 2FA | 19 | 11,300 |
+| `src/js/app/` | Dashboard, screens, lock, temporary sessions, clearing memory, QR scanner | 20 | 5,800 |
+| `src/js/seeds/` | Making and restoring seeds, entropy, Seed XOR, SLIP-39, Seed Vault, BIP-85 | 13 | 5,300 |
+| `src/js/descriptor/` | Building, checking, importing and backing up descriptors | 11 | 4,100 |
+| `src/js/settings/` | Updates, master passphrase, security keys, seed storage, Coldcard, Trezor | 8 | 1,800 |
+| `src/js/start/` | Keyboard safety and the preview fallback, dev mode (left out of the built app) | 2 | 1,900 |
+| `src/css/` | Styles, in the order they apply | 21 | 6,600 |
+| `src/html/` | One file per screen, the lock screen and the reset dialogs | 23 | 5,100 |
+| `boot.html` | The outline of the page: header, status bar, and the list of pieces | 1 | 400 |
 
-Counts are rounded, from the trial. The largest piece is seed management, at
-about 2,600 lines; most are under 1,000. Styles are cut by position for now,
-because the order of CSS rules matters and later rules override earlier ones.
+Line counts are rounded. There are more, smaller files than the 75 first
+planned, because each cut is at a section heading that was already there. The
+largest is 1,445 lines (wallet export files).
 
 ## Steps
 
@@ -94,6 +95,8 @@ matching SHA-256 covers the whole move at once, and a half-split file would
 be the most confusing state to work in. No other edits go in this PR.
 
 **Step 3: tidy up.**
+- Fix comments that no longer fit: the dev-mode notes that suggest
+  `npx serve`, and headings left beside the wrong tool.
 - Update the README (it says the app is one file of about 52,000 lines) and
   `PROJECT_NOTES.md`.
 - Add a line to `CLAUDE.md` saying where code goes.
@@ -111,6 +114,8 @@ If check 1 or 2 fails, the step doesn't go in.
 
 ## What it costs
 
+- **Previewing without a build:** a plain web server (`npx serve`) can't join
+  the pieces. Use `npm run dev`.
 - **History:** `git blame` on a moved file points at the move. `git blame -C -C`
   still finds the original commit.
 - **Error line numbers:** the app reports lines in the built file, as now.

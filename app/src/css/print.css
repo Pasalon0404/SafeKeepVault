@@ -1,0 +1,705 @@
+    /* Armory Print Styles */
+    .arm-print-checksum {
+      display: none;
+    }
+
+    /* ============================================================
+       Print-only containers — screen-side lock (Task #51)
+       ============================================================
+       Every per-tool print container is held at display:none on the
+       live screen via @media screen, and the matching @media print
+       block below flips them to display:block. Driving this purely
+       through media queries removes the need for JS to mutate
+       .style.display before window.print() — which was producing a
+       "ghost" of the print container flashing on the live page behind
+       the print dialog (window.print() blocks while the cleanup
+       mutation is queued behind it, so the show-toggle ran but the
+       hide-toggle didn't run until the user dismissed the dialog).
+       ============================================================ */
+    @media screen {
+      #sqr-print-area,
+      #desc-print-area,
+      #pp-print-area,
+      #tfa-print-area,
+      #arm-print-doc,
+      #bip85-print-area {
+        display: none !important;
+      }
+
+      /* ============================================================
+         Wallet Record — preview-card QR overflow fix (Task #54)
+         ============================================================
+         The on-screen Preview card (#wrec-preview) renders the same
+         HTML as the hidden print target (#wrec-print-area). Inside
+         that markup the descriptor QR is a <canvas> with inline
+         style="width: 220px; height: 220px; border: 1px solid #ddd;".
+         Default box-sizing is content-box, so the canvas's actual
+         rendered footprint is 220 + 2*1 = 222px, while the parent
+         grid track is exactly 220px (`grid-template-columns: 1fr
+         220px`). The 2px excess plus any sub-pixel grid rounding
+         pushes the canvas's right border past the white card's edge.
+
+         The fix targets ONLY #wrec-preview's QR canvas — the print
+         render lives at a different id (#wrec-print-area) so this
+         rule cannot affect the printed output. We deliberately do
+         not modify any @media print rule, the shared
+         _wrecRenderDocument JS, or the inline grid-template that
+         the print render depends on.
+
+           • box-sizing: border-box pulls the 1px border inside the
+             220px declared width (canvas content shrinks 2px,
+             visual footprint = 220px = parent track). Eliminates
+             the 2px overflow.
+           • max-width: 100% additionally caps the canvas if the
+             grid track ever ends up narrower than 220px on tight
+             viewports — the canvas scales down rather than clipping.
+           • aspect-ratio: 1 / 1 + height: auto (Task #56) — when
+             max-width clamps the width below 220px the inline
+             `height: 220px` would otherwise stay fixed, producing
+             a rectangle (e.g. 200 × 220 on a tight viewport). The
+             aspect-ratio rule recomputes height from the live
+             width so the QR stays a perfect square at any size.
+             height: auto is required to override the inline 220px
+             height; without it the inline value wins the cascade
+             and aspect-ratio has nothing to drive height with.
+             This does not affect canvas drawing fidelity — the
+             canvas's intrinsic 260×260 pixel buffer is rendered
+             onto whatever CSS dimensions resolve.
+           • !important is used because the canvas has inline
+             style attributes (built by JS string concatenation in
+             _wrecRenderDocument) — without !important the cascade
+             would let the inline values win. */
+      #wrec-preview canvas {
+        box-sizing: border-box !important;
+        max-width: 100% !important;
+        aspect-ratio: 1 / 1 !important;
+        height: auto !important;
+      }
+    }
+
+    @media print {
+      /* =============================================================
+         JS-ASSISTED PRINT SYSTEM
+         Each tool's print function adds a class to <body> before
+         window.print() and removes it after. CSS uses that class
+         to hide everything except the print area.
+         Classes: printing-descriptor, printing-armory,
+                  printing-seedqr, printing-passphrase, printing-bip85
+         ============================================================= */
+
+      /* --- Global chrome: always hide in print --- */
+      .dash-status-bar, footer { display: none !important; }
+
+      /* =============================================================
+         PART 1: BLACKOUT + ANCESTOR CHAIN
+         Step 1: Hide ALL direct children of .boot-content.
+         Step 2: Force the ancestor wrappers (body, .boot-screen,
+                 .boot-content) to plain block flow — strips flex,
+                 grid, sticky, fixed so the print paginator works.
+         Step 3: Whitelist ONLY the active state container.
+         ============================================================= */
+
+      /* Strip flex/grid from the outer wrappers. Also undo the screen's
+         window-sized layout (width: 100vw on .boot-content) and the
+         Display Scaling zoom on <body>, so the sheet is laid out for the
+         paper: at 125% it ran off the right edge, cutting off the QR code. */
+      body[class*="printing-"],
+      body[class*="printing-"] .boot-screen,
+      body[class*="printing-"] .boot-content {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      body[class*="printing-"] { zoom: 1 !important; }
+
+      /* Blackout: hide EVERYTHING inside .boot-content.
+         Rule 1: Direct children (covers wrappers, orphan elements).
+         Rule 2: Every state panel by attribute selector — this is the
+                 critical isolation fix. Chromium's print compositor
+                 can leak grid-positioned children when a CSS Grid
+                 parent is forced to display:block. Targeting [id^="state-"]
+                 directly ensures each state is independently collapsed
+                 regardless of grid layout residue. The per-tool whitelist
+                 rules (which use #id selectors = higher specificity)
+                 override this for the ONE active tool. */
+      body[class*="printing-"] .boot-header,
+      body[class*="printing-"] .boot-content > * {
+        display: none !important;
+      }
+      body[class*="printing-"] [id^="state-"] {
+        display: none !important;
+        grid-column: unset !important;
+        grid-row: unset !important;
+        position: static !important;
+        visibility: hidden !important;
+      }
+
+      /* =============================================================
+         PART 2: WHITELIST THE ACTIVE STATE + HIDE ITS UI SIBLINGS
+         Only the state container matching the body class gets
+         display:block. Everything else stays display:none from
+         the blackout above.
+         ============================================================= */
+
+      /* --- Descriptor (The Script) --- */
+      body.printing-descriptor #state-descriptor {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-descriptor #state-descriptor > .tool-hero,
+      body.printing-descriptor #desc-mode-tabs,
+      body.printing-descriptor #desc-single-section,
+      body.printing-descriptor #desc-multi-section,
+      body.printing-descriptor #desc-verify-section,
+      body.printing-descriptor #desc-generate-btn,
+      body.printing-descriptor #desc-output { display: none !important; }
+
+      /* --- Encrypted descriptor backup (BIP-138), from Saved Wallets --- */
+      body.printing-dbackup #state-descriptor {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-dbackup #state-descriptor > *:not(#dbk-print-area) { display: none !important; }
+      body.printing-dbackup #dbk-print-area { display: block !important; color: #000 !important; padding: 0 !important; }
+      body.printing-dbackup #dbk-print-area * { color: #000 !important; }
+
+      /* --- Armory (The Armory) --- */
+      body.printing-armory #state-armory {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-armory #state-armory > .tool-hero,
+      body.printing-armory #state-armory .tool-back-btn,
+      body.printing-armory #state-armory .arm-no-print,
+      body.printing-armory #state-armory button { display: none !important; }
+      body.printing-armory #arm-seed-grid { display: none !important; }
+
+      /* --- SeedQR (The Glyph) --- */
+      body.printing-seedqr #state-seedqr {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-seedqr #state-seedqr > .tool-hero,
+      body.printing-seedqr #state-seedqr > .tool-tabs,
+      body.printing-seedqr #sqr-tab-verify { display: none !important; }
+      body.printing-seedqr #sqr-tab-create {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+      }
+      body.printing-seedqr #sqr-tab-create > .skb-card,
+      body.printing-seedqr #sqr-tab-create > button,
+      body.printing-seedqr #sqr-output { display: none !important; }
+
+      /* --- Passphrase (The Cipher) --- */
+      body.printing-passphrase #state-passphrase {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      body.printing-passphrase #state-passphrase > .tool-hero,
+      body.printing-passphrase #state-passphrase > .tool-grid-2 { display: none !important; }
+
+      /* --- BIP-85 (The Lineage) --- */
+      body.printing-bip85 #state-bip85 {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      /* Hide ALL live UI (hero, cards, AND the "Reset Tool — Clear All Data"
+         button, which lives inside a wrapper <div> and so escaped the old
+         `> button` rule and bled onto page 2). Only #bip85-print-area survives. */
+      body.printing-bip85 #state-bip85 > *:not(#bip85-print-area) { display: none !important; }
+
+      /* --- 2FA Backup (Tool 16) --- */
+      body.printing-twofa #state-2fa {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      /* Hide every on-screen sibling (hero, scan card, table card, raw-log
+         card, QR modal) — only #tfa-print-area survives. */
+      body.printing-twofa #state-2fa > .tool-hero,
+      body.printing-twofa #state-2fa > .skb-card,
+      body.printing-twofa #state-2fa > #tfa-qr-modal { display: none !important; }
+
+      /* =============================================================
+         PART 3: PRINT AREA NORMALIZATION
+         Force all print areas to block layout with word wrapping.
+         Natural document flow — the inline styles on children
+         are preserved untouched.
+         ============================================================= */
+      #desc-print-area,
+      #sqr-print-area,
+      #pp-print-area,
+      #tfa-print-area,
+      #bip85-print-area {
+        display: block !important;
+        position: static !important;
+        height: auto !important;
+        width: 100% !important;
+        overflow: visible !important;
+        word-wrap: break-word !important;
+        word-break: break-all !important;
+        white-space: normal !important;
+      }
+
+      /* --- 2FA Backup print styling --- */
+      body.printing-twofa #tfa-print-area { padding: 1.5rem 2rem !important; color: #000 !important; }
+      body.printing-twofa #tfa-print-area * { color: #000 !important; }
+      body.printing-twofa .tfa-print-title { text-align: center; font-size: 1.3rem; margin: 0 0 0.25rem; }
+      body.printing-twofa .tfa-print-meta { text-align: center; font-size: 0.8rem; margin: 0 0 1.25rem; }
+      body.printing-twofa .tfa-print-card {
+        border: 1px solid #999 !important;
+        padding: 0.85rem 1rem !important;
+        margin: 0 0 0.9rem !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        display: grid !important;
+        grid-template-columns: 1fr 150px !important;
+        gap: 0.75rem !important;
+        align-items: center !important;
+      }
+      body.printing-twofa .tfa-print-field { font-size: 0.82rem !important; line-height: 1.7 !important; }
+      body.printing-twofa .tfa-print-label { font-weight: bold !important; }
+      body.printing-twofa .tfa-print-secret {
+        font-family: monospace !important; font-size: 0.9rem !important;
+        word-break: break-all !important; letter-spacing: 0.05em !important;
+      }
+      body.printing-twofa .tfa-print-card canvas {
+        width: 150px !important; height: 150px !important;
+        max-width: 150px !important; object-fit: contain;
+        justify-self: end !important;
+      }
+
+      /* --- Output Descriptor cold-storage print document ---
+         Mirrors the Armory (.arm-pd-*) artifact: same bounded boxes, monospace,
+         QR framing, single-page rhythm and footer. Every rule is scoped under
+         body.printing-descriptor so it cannot affect the Armory print or any
+         global styles. */
+      body.printing-descriptor #desc-print-area { padding: 0 !important; color: #000 !important; font-size: 10pt; line-height: 1.3; }
+      body.printing-descriptor #desc-print-area * { color: #000 !important; }
+
+      body.printing-descriptor .desc-pd-head { text-align: center; margin: 0 0 0.35rem; }
+      body.printing-descriptor .desc-pd-head h2 { font-size: 15pt; margin: 0 0 0.1rem; letter-spacing: 0.02em; }
+      body.printing-descriptor .desc-pd-sub { font-size: 9.5pt; color: #444 !important; text-transform: uppercase; letter-spacing: 0.08em; }
+
+      /* Isolation boxes — identical to the Armory */
+      body.printing-descriptor .desc-pd-box {
+        border: 1px solid #ccc;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        padding: 0.4rem 0.6rem;
+        margin: 0 0 0.4rem;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      body.printing-descriptor .desc-pd-row { display: flex; gap: 0.4rem; }
+      body.printing-descriptor .desc-pd-half { flex: 1; }
+      body.printing-descriptor .desc-pd-box-label {
+        font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.08em; color: #444 !important;
+        margin-bottom: 0.3rem; padding-bottom: 0.18rem; border-bottom: 1px solid #ddd;
+      }
+      body.printing-descriptor .desc-pd-note { font-size: 7.5pt; color: #666 !important; margin-top: 0.3rem; }
+      body.printing-descriptor .desc-pd-note span { font-family: "Courier New", Courier, monospace; }
+      body.printing-descriptor .desc-pd-token {
+        font-family: "Courier New", Courier, monospace; font-size: 12pt; font-weight: 700;
+        letter-spacing: 0.04em; text-transform: uppercase;
+      }
+      body.printing-descriptor .desc-pd-pp-val {
+        font-family: "Courier New", Courier, monospace; font-size: 10pt; font-weight: 700;
+        word-break: break-all; overflow-wrap: break-word;
+      }
+
+      /* Descriptor string — continuous monospace, wraps inside the box */
+      body.printing-descriptor .desc-pd-descriptor {
+        font-family: "Courier New", Courier, monospace; font-size: 9pt; line-height: 1.45;
+        word-break: break-all; overflow-wrap: break-word;
+      }
+
+      /* Receive addresses — small continuous monospace */
+      body.printing-descriptor .desc-pd-addrs {
+        font-family: "Courier New", Courier, monospace; font-size: 8pt; line-height: 1.5;
+        word-break: break-all; overflow-wrap: break-word;
+      }
+      body.printing-descriptor .desc-pd-addrs * {
+        font-family: "Courier New", Courier, monospace !important; font-size: 8pt !important;
+        line-height: 1.5 !important; color: #000 !important;
+      }
+
+      /* QR framing — identical to the Armory (1.8in, 2px border, quiet zone, caption) */
+      body.printing-descriptor .desc-pd-qr-frame {
+        text-align: center; margin: 0.35rem auto 0.45rem; padding: 0.16in;
+        border: 2px solid #000; border-radius: 4px; background: #fff; width: fit-content;
+        page-break-inside: avoid; break-inside: avoid;
+      }
+      body.printing-descriptor .desc-pd-qr-frame canvas {
+        width: 1.8in !important; height: 1.8in !important; max-width: 1.8in !important;
+        display: block; margin: 0 auto; object-fit: contain;
+      }
+      body.printing-descriptor .desc-pd-qr-caption {
+        font-size: 10pt; font-weight: 700; margin-top: 0.25rem;
+        text-transform: uppercase; letter-spacing: 0.05em;
+      }
+
+      /* Print footer (title + generation date) */
+      body.printing-descriptor .desc-pd-footer {
+        margin-top: 0.5rem; padding-top: 0.3rem; border-top: 1px solid #ccc;
+        display: flex; justify-content: space-between; font-size: 7.5pt; color: #555 !important;
+      }
+      body.printing-descriptor .desc-pd-footer span { font-family: "Courier New", Courier, monospace; }
+
+      /* --- Seed Management (Armory) cold-storage print document ---
+         The live tool UI is hidden entirely; only the structured artifact in
+         #arm-print-doc (built by arm_print/_armBuildPrintDoc) renders. */
+      body.printing-armory #arm-content { display: none !important; }
+      /* Condensed to fit a single page: tight rhythm, no fold lines. */
+      body.printing-armory #arm-print-doc {
+        display: block !important;
+        color: #000 !important;
+        font-size: 10pt;
+        line-height: 1.3;
+      }
+      body.printing-armory #arm-print-doc * { color: #000 !important; }
+
+      .arm-pd-head { text-align: center; margin: 0 0 0.35rem; }
+      .arm-pd-head h2 { font-size: 15pt; margin: 0 0 0.1rem; letter-spacing: 0.02em; }
+      .arm-pd-fp-line { font-size: 9.5pt; }
+      .arm-pd-fp-line strong { font-family: "Courier New", Courier, monospace; }
+
+      /* Isolation boxes around the critical payloads (tightened) */
+      .arm-pd-box {
+        border: 1px solid #ccc;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        padding: 0.4rem 0.6rem;
+        margin: 0 0 0.4rem;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .arm-pd-box-label {
+        font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.08em; color: #444 !important;
+        margin-bottom: 0.3rem; padding-bottom: 0.18rem; border-bottom: 1px solid #ddd;
+      }
+      .arm-pd-note { font-size: 7.5pt; color: #666 !important; margin-top: 0.3rem; font-style: italic; }
+
+      /* Final seed word (checksum only) — single prominent monospace token */
+      .arm-pd-seed { font-size: 0; }
+      .arm-pd-word-num { display: inline-block; width: 1.7em; font-size: 8.5pt; color: #888 !important; vertical-align: middle; }
+      .arm-pd-checksum-word {
+        font-family: "Courier New", Courier, monospace; font-size: 13pt; font-weight: 700;
+        letter-spacing: 0.04em; vertical-align: middle;
+        padding: 0.1rem 0.5rem; background: #fff; border: 1px solid #ddd; border-radius: 3px;
+      }
+
+      /* Passphrase explicit checkbox state */
+      .arm-pd-pp-state { display: flex; gap: 1.5rem; font-size: 10pt; }
+      .arm-pd-check { font-family: "Courier New", Courier, monospace; }
+      .arm-pd-pp-val {
+        font-family: "Courier New", Courier, monospace; font-size: 10pt; word-break: break-all;
+        margin-top: 0.3rem; padding: 0.3rem 0.45rem; background: #fff; border: 1px solid #ddd; border-radius: 3px;
+      }
+
+      /* Extended public key + path — continuous strings, wrapped inside the box */
+      .arm-pd-path-line { font-size: 8.5pt; margin-bottom: 0.25rem; }
+      .arm-pd-path-line span { font-family: "Courier New", Courier, monospace; }
+      .arm-pd-xpub {
+        font-family: "Courier New", Courier, monospace; font-size: 9pt; line-height: 1.4;
+        word-break: break-all; overflow-wrap: break-word;
+      }
+
+      /* QR framing: solid border, quiet-zone padding, bold caption (scaled down) */
+      .arm-pd-qr-frame {
+        text-align: center; margin: 0.35rem auto 0.45rem; padding: 0.16in;
+        border: 2px solid #000; border-radius: 4px; background: #fff; width: fit-content;
+        page-break-inside: avoid; break-inside: avoid;
+      }
+      .arm-pd-qr-frame canvas { width: 1.8in !important; height: 1.8in !important; display: block; margin: 0 auto; }
+      .arm-pd-qr-caption { font-size: 10pt; font-weight: 700; margin-top: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+      /* Receive addresses — continuous monospace, small enough for 5 on page 1 */
+      .arm-pd-addr-row { font-size: 8pt; margin-bottom: 0.12rem; display: flex; gap: 0.5rem; }
+      .arm-pd-addr-idx { color: #888 !important; min-width: 1.3em; text-align: right; }
+      .arm-pd-addr-val { font-family: "Courier New", Courier, monospace; word-break: break-all; overflow-wrap: break-word; }
+
+      /* Print footer (title + generation date) */
+      .arm-pd-footer {
+        margin-top: 0.5rem; padding-top: 0.3rem; border-top: 1px solid #ccc;
+        display: flex; justify-content: space-between; font-size: 7.5pt; color: #555 !important;
+      }
+      .arm-pd-footer span { font-family: "Courier New", Courier, monospace; }
+
+      /* --- SeedQR blank grid print area fine-tuning --- */
+      body.printing-seedqr #sqr-print-area { text-align: center; padding: 1in 0 0 !important; }
+      body.printing-seedqr #sqr-print-area svg { width: 4in; height: 4in; max-width: 100%; }
+
+      /* SeedQR manual-entry footer — flexbox form layout (Task #59).
+         Two fill-in lines that ride along on the printed page below the
+         4in × 4in grid. Page math:
+           1.0in  top padding (#sqr-print-area)
+         + 4.0in  SVG grid
+         + 0.6in  margin-top below the SVG
+         + ~1.0in two flex rows + their gap
+         = ~6.6in used, well under Letter's 11in usable height with
+           a typical printer's 0.5in safety margins.
+         Replaces the previous typed-underscore approach, which produced
+         uneven right margins because each label was a different length
+         and trailing-underscore counts were eyeballed.
+         The .sqr-print-fill divs use flex-grow:1 so they stretch to a
+         shared right edge, and align-items:flex-end on each row puts
+         the fill border on the same baseline as the label's last text
+         line — a clean "form line" look at every print resolution. */
+      body.printing-seedqr #sqr-print-footer {
+        max-width: 4in;
+        margin: 0.6in auto 0;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 12pt;
+        color: #000;
+        text-align: left;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      body.printing-seedqr #sqr-print-footer .sqr-print-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.18in;
+        margin-bottom: 0.32in;
+      }
+      body.printing-seedqr #sqr-print-footer .sqr-print-row:last-child {
+        margin-bottom: 0;
+      }
+      body.printing-seedqr #sqr-print-footer .sqr-print-label {
+        flex-shrink: 0;
+        line-height: 1.3;
+        letter-spacing: 0.02em;
+      }
+      /* The fill div is the visible write-line. flex-grow:1 lets it
+         consume the remaining row width up to the container's
+         right edge, so both rows' lines terminate at the exact same
+         x-coordinate (the footer's max-width: 4in boundary). The 1px
+         border-bottom IS the line — the div has no own height. */
+      body.printing-seedqr #sqr-print-footer .sqr-print-fill {
+        flex-grow: 1;
+        flex-shrink: 1;
+        border-bottom: 1px solid #000;
+        height: 0;
+        align-self: flex-end;
+      }
+
+      /* --- Passphrase print area fine-tuning --- */
+      body.printing-passphrase #pp-print-area { padding: 2rem !important; }
+      body.printing-passphrase #pp-print-area div { color: #000 !important; }
+      body.printing-passphrase #pp-print-passphrase { font-size: 1.3rem !important; letter-spacing: 0.02em; }
+
+      /* --- BIP-85 Child Seed cold-storage print document ---
+         Mirrors the Armory (.arm-pd-*) artifact; every rule scoped under
+         body.printing-bip85 so it cannot affect the Armory or Descriptor prints
+         or any global styles. The full child phrase is printed (not checksum-only). */
+      body.printing-bip85 #bip85-print-area { padding: 0 !important; color: #000 !important; font-size: 10pt; line-height: 1.3; }
+      body.printing-bip85 #bip85-print-area * { color: #000 !important; }
+
+      body.printing-bip85 .bip85-pd-head { text-align: center; margin: 0 0 0.35rem; }
+      body.printing-bip85 .bip85-pd-head h2 { font-size: 15pt; margin: 0 0 0.1rem; letter-spacing: 0.02em; }
+      body.printing-bip85 .bip85-pd-sub { font-size: 9.5pt; color: #444 !important; text-transform: uppercase; letter-spacing: 0.08em; }
+
+      /* Isolation boxes — identical to the Armory */
+      body.printing-bip85 .bip85-pd-box {
+        border: 1px solid #ccc;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        padding: 0.4rem 0.6rem;
+        margin: 0 0 0.4rem;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      body.printing-bip85 .bip85-pd-box-label {
+        font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.08em; color: #444 !important;
+        margin-bottom: 0.3rem; padding-bottom: 0.18rem; border-bottom: 1px solid #ddd;
+      }
+      body.printing-bip85 .bip85-pd-note { font-size: 7.5pt; color: #666 !important; margin-top: 0.3rem; }
+      body.printing-bip85 .bip85-pd-note span { font-family: "Courier New", Courier, monospace; }
+      body.printing-bip85 .bip85-pd-row { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+      body.printing-bip85 .bip85-pd-kv { display: flex; flex-direction: column; }
+      body.printing-bip85 .bip85-pd-k { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.04em; color: #888 !important; }
+      body.printing-bip85 .bip85-pd-v { font-family: "Courier New", Courier, monospace; font-size: 11pt; font-weight: 700; letter-spacing: 0.03em; }
+      body.printing-bip85 .bip85-pd-childfp { font-size: 12pt; }
+
+      /* Full child seed phrase — strict monospace numbered grid */
+      body.printing-bip85 .bip85-pd-words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.22rem 0.9rem; }
+      body.printing-bip85 .bip85-pd-word { font-family: "Courier New", Courier, monospace; font-size: 10pt; white-space: nowrap; }
+      body.printing-bip85 .bip85-pd-word-num { display: inline-block; width: 1.7em; text-align: right; margin-right: 0.4em; font-size: 8.5pt; color: #888 !important; }
+
+      /* QR framing — identical to the Armory (1.8in, 2px border, quiet zone, caption) */
+      body.printing-bip85 .bip85-pd-qr-frame {
+        text-align: center; margin: 0.35rem auto 0.45rem; padding: 0.16in;
+        border: 2px solid #000; border-radius: 4px; background: #fff; width: fit-content;
+        page-break-inside: avoid; break-inside: avoid;
+      }
+      body.printing-bip85 .bip85-pd-qr-frame canvas {
+        width: 1.8in !important; height: 1.8in !important; max-width: 1.8in !important;
+        display: block; margin: 0 auto; object-fit: contain;
+      }
+      body.printing-bip85 .bip85-pd-qr-caption {
+        font-size: 10pt; font-weight: 700; margin-top: 0.25rem;
+        text-transform: uppercase; letter-spacing: 0.05em;
+      }
+
+      /* Print footer (title + word count + generation date) */
+      body.printing-bip85 .bip85-pd-footer {
+        margin-top: 0.5rem; padding-top: 0.3rem; border-top: 1px solid #ccc;
+        display: flex; justify-content: space-between; font-size: 7.5pt; color: #555 !important;
+      }
+      body.printing-bip85 .bip85-pd-footer span { font-family: "Courier New", Courier, monospace; }
+
+      /* =============================================================
+         Wallet Record (state-designer / printing-wrec)
+         Same BIP-85/Passphrase blackout pattern: hide every UI sibling
+         inside #state-designer, whitelist #wrec-print-area, force
+         single-page sizing.
+         ============================================================= */
+      body.printing-wrec #state-designer {
+        display: block !important; position: static !important;
+        height: auto !important; overflow: visible !important;
+        margin: 0 !important; padding: 0 !important;
+        visibility: visible !important;
+      }
+      /* Hide every Wallet Record UI sibling (hero, builder, preview card,
+         action buttons) — only #wrec-print-area should reach the spooler. */
+      body.printing-wrec #state-designer > .tool-hero,
+      body.printing-wrec #wrec-builder,
+      body.printing-wrec #wrec-preview-card { display: none !important; }
+
+      /* Show + normalize the print area itself.
+         Hard single-page guard:
+           • max-height: 9.8in caps the document slightly under the
+             Letter usable area (11in − 0.5in × 2 margins = 10in),
+             leaving a 0.2in safety strip so flow rounding never pushes
+             content to a second page.
+           • overflow: hidden clips any content that exceeds the cap
+             rather than letting the print compositor paginate it.
+           • page-break-after: avoid + page-break-inside: avoid on the
+             container itself instructs the spooler to keep everything
+             on the same page even under aggressive font-substitution.
+      */
+      body.printing-wrec #wrec-print-area {
+        display: block !important;
+        position: static !important;
+        height: auto !important;
+        /* New geometry after switching to @page { margin: 0 }:
+             • Letter is 11in tall, no @page margin claimed.
+             • Container padding 0.65in × 2 = 1.3in chrome inside the box.
+             • max-height 10.6in leaves a 0.4in safety strip at the bottom
+               edge so flow rounding can't push content past the paper.
+           This nets MORE vertical space for content than the previous
+           (0.5in @page + 0.45in padding) layout did, even with a larger
+           QR code, because the @page margin was pure browser chrome. */
+        max-height: 10.6in !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        word-wrap: break-word !important;
+        word-break: break-word !important;
+        white-space: normal !important;
+        /* Compensatory padding for the @page { margin: 0 } trick below.
+           0.65in re-creates the visual safe zone WITHOUT creating browser
+           chrome regions, which is what the @page margin would have done.
+           The value is enough to clear every reasonable printer's
+           non-printable physical edge (~0.25in on most consumer printers,
+           up to 0.5in on some commercial laser/inkjet drivers). */
+        padding: 0.65in !important;
+        background: #fff !important;
+        color: #000 !important;
+        box-sizing: border-box !important;
+        page-break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-inside: avoid !important;
+        font-size: 9.8pt !important;
+        line-height: 1.42 !important;
+      }
+      /* Force every text node inside the print area to pure black so
+         the dark-theme on-screen colors don't bleed into the PDF. */
+      body.printing-wrec #wrec-print-area,
+      body.printing-wrec #wrec-print-area * { color: #000 !important; }
+      body.printing-wrec #wrec-print-area strong { font-weight: 700 !important; }
+      body.printing-wrec #wrec-print-area em { font-style: italic !important; }
+
+      /* Top-section grid override — widen the right column to fit the
+         enlarged QR. The on-screen renderer ships with `1fr 220px`; in
+         print we widen the right column to 300px (matching the larger
+         canvas below) so the QR doesn't overflow or compress. */
+      body.printing-wrec #wrec-print-area > div:first-child {
+        grid-template-columns: 1fr 300px !important;
+        gap: 1.25rem !important;
+      }
+
+      /* QR canvas: bumped 200→300 px (~50% larger than the previous
+         print pin, 36% larger than the on-screen 220px) so a webcam
+         can read the encoded descriptor reliably from arm's length.
+         3in is also a comfortable on-page size for a reading pose. */
+      body.printing-wrec #wrec-print-qr-canvas {
+        width: 300px !important;
+        height: 300px !important;
+        max-width: 3.2in !important;
+        object-fit: contain !important;
+      }
+
+      /* Dotted dividers — slightly tighter vertical rhythm than on-screen
+         so the multi-passphrase / additional-notes path can't push past
+         the single-page envelope. */
+      body.printing-wrec #wrec-print-area hr {
+        border: none !important;
+        border-top: 1.5px dotted #888 !important;
+        /* Tightened to reclaim vertical space for the new
+           "First Receiving Address" line — keeps the document inside
+           the single-page envelope even with a long bech32 address. */
+        margin: 0.7rem 0 0.55rem !important;
+      }
+
+      /* ── Suppress browser-injected page chrome ──
+         Browsers inject Date, Document Title, Source URL, and Page
+         Number into the @page margin areas by default — only when
+         the @page margin is non-zero. Setting margin: 0 forces the
+         browser to drop those headers/footers entirely.
+
+         The trade-off is that content now pushes to the literal
+         physical edge of the paper, which physical printers will
+         clip at their non-printable boundary (~0.25in for consumer
+         models). The compensatory padding on #wrec-print-area above
+         re-creates the safe inner margin WITHOUT triggering the
+         browser's chrome stamps. Result: clean, header/footer-free
+         page that still respects every printer's safe zone. */
+      @page {
+        size: Letter;
+        margin: 0;
+      }
+      body.printing-wrec #wrec-print-area > div {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+
+      /* Tighten the descriptor + notes typography so a heavier record
+         (3+ keys, 2+ passphrases, full 200-char additional notes) still
+         fits the same single page. */
+      body.printing-wrec #wrec-print-area > div > div { line-height: 1.45 !important; }
+    }
+

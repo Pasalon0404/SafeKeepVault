@@ -1,0 +1,214 @@
+        <!-- ============================================
+             STATE: SEEDQR GENERATOR (Tool 5)
+             ============================================ -->
+        <div id="state-seedqr">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Seed QR<span>Code</span></h2>
+                <p class="tool-hero-subtitle">Seed QR Backup</p>
+                <p class="tool-hero-desc">Encode your seed phrase as a SeedQR code for printing on paper. Verify hand-drawn or engraved copies by scanning them for accuracy.</p>
+            </div>
+
+            <div class="tool-tabs">
+                <button type="button" class="tool-tab-btn active" onclick="sqr_switchTab('create')">Create</button>
+                <button type="button" class="tool-tab-btn" onclick="sqr_switchTab('verify')">Verify</button>
+            </div>
+
+            <!-- ======== CREATE TAB ======== -->
+            <div id="sqr-tab-create" class="tool-tab-content active">
+
+                <!-- Seed Input Card -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+
+                    <!-- Read-only session seed (auto-filled from SeedSession).
+                         The "Seed Words" label + accordion live inside this
+                         container so they disappear cleanly alongside the
+                         session grid when the user switches to manual mode
+                         via sqr_clearAndEdit(). -->
+                    <div id="sqr-session-section">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Seed Words</label>
+                        <!-- Seed Accordion (replaces .privacy-mask blur). Wrapper id is
+                             sqr-session-accordion; inner grid keeps id="sqr-session-grid".
+                             The session grid is read-only (display only), so the accordion
+                             pattern is identical to the other display tools. -->
+                        <div class="skb-seed-accordion" id="sqr-session-accordion" data-collapsed="1" style="margin-bottom: 0.75rem;">
+                            <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                    onclick="seedAccordionToggle('sqr-session-accordion')">
+                                <span class="skb-seed-accordion__summary">
+                                    <span class="skb-seed-accordion__label">Last word</span>
+                                    <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                    <span class="skb-seed-accordion__sep">·</span>
+                                    <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                    <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                                </span>
+                                <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                            </button>
+                            <div class="skb-seed-accordion__panel">
+                                <div class="skb-seed-accordion__panel-inner">
+                                    <div id="sqr-session-grid" class="bip85-out-grid"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="skb-btn" style="width: 100%; border-color: var(--skb-text-muted); color: var(--skb-text-muted); font-size: 0.8125rem;" onclick="sqr_clearAndEdit()">Clear &amp; Enter Different Seed</button>
+                    </div>
+
+                    <!-- Manual input section (hidden when session seed loaded).
+                         The .privacy-mask blur was REMOVED from the editable word
+                         grid here (no accordion replacement either): an input grid
+                         is where the user actively types seed words via individual
+                         <input> cells, and hiding it behind a collapse defeats the
+                         purpose of the form. The visible-by-default grid lets the
+                         user start typing immediately on entry. The other 5 tools
+                         (which display a loaded seed) keep the accordion treatment
+                         since their concern is privacy of an already-known seed,
+                         not in-flight typing. -->
+                    <div id="sqr-manual-section" style="display: none;">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Seed Words</label>
+                        <!-- Length toggle -->
+                        <div style="display: flex; gap: 0; margin-bottom: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); overflow: hidden;">
+                            <button type="button" id="sqr-len-12" class="tool-tab-btn active" style="flex: 1;" onclick="sqr_setLength(12)">12 Words</button>
+                            <button type="button" id="sqr-len-24" class="tool-tab-btn" style="flex: 1;" onclick="sqr_setLength(24)">24 Words</button>
+                        </div>
+
+                        <!-- Editable word grid (no privacy-mask, no accordion — see
+                             rationale comment above). -->
+                        <div id="sqr-input-grid" style="margin-bottom: 0.75rem;"></div>
+
+                        <!-- Camera import for manual section -->
+                        <button type="button" class="skb-btn" style="width: 100%; margin-bottom: 0.5rem; font-size: 0.8125rem;" onclick="sqr_startImportScan()">Import from QR Scan</button>
+                        <div id="sqr-import-camera" style="display: none; margin-bottom: 0.75rem;">
+                            <div id="sqr-import-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden; margin-bottom: 0.5rem;"></div>
+                            <button type="button" class="skb-btn" style="width: 100%; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="sqr_stopImportScan()">Cancel Scan</button>
+                        </div>
+
+                        <button type="button" class="skb-btn" style="width: 100%; font-size: 0.8125rem; border-color: var(--skb-text-muted); color: var(--skb-text-muted);" onclick="sqr_reloadSession()">Reload Session Seed</button>
+                    </div>
+                </div>
+
+                <!-- Optional BIP-39 Passphrase card removed (Task #45):
+                     a passphrase MUST NOT be encoded into a SeedQR, and
+                     having a passphrase field on this tool's Create tab
+                     invited misconfiguration. The QR encodes only the raw
+                     12/24-word mnemonic entropy; passphrase storage lives
+                     in the dedicated Passphrase Library tool. -->
+
+                <!-- QR Format: Compact (default, smallest, camera wallets only)
+                     or Standard (digits; also readable by phone wallets and
+                     ANY phone QR app). Both follow the SeedSigner SeedQR spec. -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">QR Format</label>
+                    <div style="display: flex; gap: 0; margin-bottom: 0.75rem; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); overflow: hidden;">
+                        <button type="button" id="sqr-fmt-compact" class="tool-tab-btn active" style="flex: 1;" onclick="sqr_setFormat('compact')">Compact (recommended)</button>
+                        <button type="button" id="sqr-fmt-standard" class="tool-tab-btn" style="flex: 1;" onclick="sqr_setFormat('standard')">Standard</button>
+                    </div>
+                    <p id="sqr-fmt-hint-compact" style="font-size: 0.8rem; color: var(--skb-text-muted); margin: 0;">Smallest grid to draw (21&times;21 for 12 words, 25&times;25 for 24). Ordinary phone QR apps can&rsquo;t read it, which keeps a casual scan from revealing your seed.</p>
+                    <p id="sqr-fmt-hint-standard" style="font-size: 0.8rem; color: var(--skb-text-muted); margin: 0; display: none;">Opens in more wallets, including phone wallets like BlueWallet, but needs a bigger grid (25&times;25 for 12 words, 29&times;29 for 24). <strong>Any phone camera app shows its digits, and those digits are your seed.</strong></p>
+                </div>
+
+                <!-- Generate Button -->
+                <button type="button" class="skb-btn" style="width: 100%; margin-bottom: 1rem; background: var(--skb-primary); color: black; font-weight: 600; font-size: 0.9375rem;" onclick="sqr_generate()">Generate SeedQR</button>
+
+                <!-- QR Output -->
+                <div id="sqr-output" style="display: none;">
+                    <div class="skb-card" style="margin-bottom: 1rem;">
+                        <!-- The generated QR is intentionally NOT privacy-masked.
+                             The whole point of this tool is to produce a QR the
+                             user can scan immediately with SeedSigner/Krux —
+                             blurring it would break the primary workflow. The
+                             human-readable seed words above are the only thing
+                             that gets the shoulder-surfing blur. -->
+                        <div style="background: #ffffff; border-radius: var(--skb-radius-sm); padding: 1rem; text-align: center;">
+                            <canvas id="sqr-canvas" style="max-width: 100%; height: auto; image-rendering: pixelated;"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Draw my SeedQR: copy it onto a blank template without a printer (sqrd_*) -->
+                    <div class="skb-card sqrd-card-intro" style="margin-bottom: 0.75rem;">
+                        <h4 style="margin: 0 0 0.35rem; font-size: 0.95rem;">Draw or Print my SeedQR</h4>
+                        <p style="margin: 0 0 0.75rem; font-size: 0.8125rem; color: var(--skb-text-muted); line-height: 1.5;">Copy this code onto a blank template by hand, or print it on a laser printer connected by USB. Get the blank 21&times;21 or 25&times;25 template from Print QR at safekeepbitcoin.com (it&rsquo;s empty, so any printer is fine), or print it here with Print Blank Grid. When you&rsquo;re done, Scan to Verify checks your copy.</p>
+                        <div class="sqrd-choices">
+                            <button type="button" class="skb-btn skb-btn--primary" onclick="sqrd_open('lightbox')">Trace It on the Screen</button>
+                            <button type="button" class="skb-btn" onclick="sqrd_open('blocks')">Copy It Square by Square</button>
+                            <button type="button" class="skb-btn" onclick="sqrd_open('print')">Print It on a USB Printer</button>
+                        </div>
+                        <p style="margin: 0.6rem 0 0; font-size: 0.75rem; color: var(--skb-text-muted); line-height: 1.5;"><strong>Trace</strong> shows the code at the template&rsquo;s real size: lay the template on the screen and fill in what shows through. <strong>Square by square</strong> goes one block at a time and lists the dark squares in each row, which also suits punching steel or placing tiles. <strong>Print</strong> sends it to a laser printer connected by USB, at the size you choose.</p>
+                    </div>
+
+                    <div style="margin-bottom: 0.75rem;">
+                        <button type="button" class="skb-btn" style="width: 100%;" onclick="sqr_printBlankGrid()">Print Blank Grid</button>
+                    </div>
+
+                    <!-- Which wallets can scan which format. Kept short; the
+                         Sparrow path is spelled out because scanning anywhere
+                         else in Sparrow reports the code as invalid. -->
+                    <details class="skb-card" style="margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--skb-text-muted);">
+                        <summary style="cursor: pointer; color: var(--skb-text);">Which wallets can scan this?</summary>
+                        <ul style="margin: 0.75rem 0 0 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.5;">
+                            <li><strong>Both formats:</strong> SafeKeepVault, SeedSigner, Blockstream Jade, Krux, Foundation Passport, Sparrow.</li>
+                            <li><strong>Standard only:</strong> BlueWallet and most phone wallets. They report a Compact SeedQR as invalid.</li>
+                            <li><strong>Sparrow:</strong> scan it from <em>File &rsaquo; New Wallet &rsaquo; Keystore tab &rsaquo; Scan&hellip;</em> (next to the xpub field). Sparrow makes a watch-only keystore from it. Scanning from anywhere else in Sparrow shows an error.</li>
+                        </ul>
+                    </details>
+                </div>
+
+                <!-- Print-only container for the blank-grid output.
+                     #sqr-print-blank holds the rendered SVG (4in × 4in
+                     via the @media print rule).
+                     #sqr-print-footer holds two manual fill-in lines that
+                     ride along on the same printed page.
+
+                     Footer markup (Task #58 refactor): each row is a
+                     flexbox of [label][fill]. The label is fixed-width
+                     plain text; the .sqr-print-fill div has flex-grow:1
+                     and a 1px bottom border that becomes the visible
+                     write-line. Using a structural border instead of
+                     typed underscore characters guarantees both rows'
+                     write-lines end at the EXACT same right-edge pixel
+                     (the right edge of the footer container) — typed
+                     underscores produced uneven right margins because
+                     each label is a different length and we were
+                     padding by character-count, not pixels.
+
+                     Visibility is driven entirely by CSS media queries:
+                       • @media screen: display:none
+                       • @media print:  display:block
+                     There is no inline `style="display:none"` here —
+                     including one would force JS to toggle it before
+                     window.print(), producing a "ghost grid" flash on
+                     the live page behind the print dialog. See the
+                     @media screen rule on #sqr-print-area below. -->
+                <div id="sqr-print-area">
+                    <div id="sqr-print-blank"></div>
+                    <div id="sqr-print-footer">
+                        <div class="sqr-print-row">
+                            <div class="sqr-print-label">Fingerprint</div>
+                            <div class="sqr-print-fill"></div>
+                        </div>
+                        <div class="sqr-print-row">
+                            <div class="sqr-print-label">Seed Phrase<br>final word</div>
+                            <div class="sqr-print-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== VERIFY TAB ======== -->
+            <div id="sqr-tab-verify" class="tool-tab-content" style="display: none;">
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <p style="font-size: 0.85rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">Scan a hand-drawn or printed SeedQR with your camera to verify it matches the code you just generated.</p>
+
+                    <div id="sqr-verify-no-qr" style="padding: 1rem; text-align: center; color: var(--skb-text-muted); font-size: 0.85rem; border: 1px dashed var(--skb-border); border-radius: var(--skb-radius-sm); margin-bottom: 0.75rem; display: none;">
+                        Generate a SeedQR in the Create tab first, then come back to verify.
+                    </div>
+
+                    <button type="button" id="sqr-verify-start-btn" class="skb-btn" style="width: 100%; margin-bottom: 0.75rem;" onclick="sqr_startVerify()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Scan to Verify</button>
+
+                    <div id="sqr-verify-camera" style="display: none;">
+                        <div id="sqr-verify-reader" style="max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden; margin-bottom: 0.75rem;"></div>
+                        <button type="button" class="skb-btn" style="width: 100%; border-color: var(--skb-danger); color: var(--skb-danger);" onclick="sqr_stopVerify()">Stop Scan</button>
+                    </div>
+
+                    <div id="sqr-verify-result" style="display: none; margin-top: 0.75rem; padding: 1rem; border-radius: var(--skb-radius-sm); text-align: center; font-weight: 600; font-size: 0.95rem;"></div>
+                </div>
+            </div>
+        </div>
+

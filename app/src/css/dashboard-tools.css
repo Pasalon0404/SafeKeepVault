@@ -1,0 +1,456 @@
+    /* ---- Dashboard Inner (fluid, no max-width) ---- */
+    .dash-inner {
+      padding: 2rem 0;
+    }
+
+    /* ---- Advanced Tools Drawer ----
+       Accordion that hides specialist tools behind a single toggle so the
+       main dashboard stays uncluttered for retail users. The wrap carries
+       the open/closed state via `.is-open` — the CSS animates `max-height`
+       on the content panel so the drawer expands smoothly without JS-driven
+       height measurement.
+
+       Sidebar mode (body.tool-active when html.skb-sidebar-fits is set —
+       see the PHASE 3 block below for how that class is computed from the
+       viewport width and the active UI scale) auto-expands the drawer via
+       a CSS override further down, so a power user navigating inside an
+       active tool can still reach every specialist without re-opening the
+       drawer on every tool switch. */
+    .dash-advanced {
+      margin: 0.25rem 0 1.5rem;
+      border: 2px solid var(--skb-border);
+      background: var(--skb-bg-secondary);
+      border-radius: 0;
+    }
+
+    .dash-advanced-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: 100%;
+      padding: 0.9rem 1.25rem;
+      border: none;
+      background: transparent;
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      cursor: pointer;
+      text-align: left;
+      border-radius: 0;
+      /* Focus ring: use the standard inner-shadow pattern so keyboard users
+         can see the target even when the drawer is closed and there's no
+         other visible indicator. */
+      transition: background 0.12s ease;
+    }
+    .dash-advanced-toggle:hover {
+      background: var(--skb-bg-tertiary);
+    }
+    .dash-advanced-toggle:focus-visible {
+      outline: 2px solid var(--skb-primary);
+      outline-offset: -2px;
+    }
+
+    .dash-advanced-label-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      flex: 1;
+      min-width: 0;
+    }
+    .dash-advanced-label {
+      font-size: 0.8125rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: var(--skb-primary);
+      text-transform: uppercase;
+    }
+    .dash-advanced-sublabel {
+      font-size: 0.6875rem;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .dash-advanced-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.8rem;
+      height: 1.8rem;
+      font-size: 1.125rem;
+      color: var(--skb-text-muted);
+      transition: transform 0.3s ease, color 0.12s ease;
+      transform: rotate(0deg);
+    }
+    .dash-advanced.is-open .dash-advanced-chevron {
+      transform: rotate(180deg);
+      color: var(--skb-primary);
+    }
+    .dash-advanced-toggle:hover .dash-advanced-chevron {
+      color: var(--skb-text);
+    }
+
+    /* Content panel — collapsed to zero height by default. The large
+       open max-height is a classic CSS-transition trick: the browser
+       animates from 0 toward the target, stopping when real content height
+       is reached. Any value larger than the actual content works; 2400px
+       comfortably fits the 10 advanced tiles even on narrow viewports. */
+    .dash-advanced-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease;
+    }
+    .dash-advanced.is-open .dash-advanced-content {
+      max-height: 2400px;
+    }
+
+    /* Reset grid margins/padding when nested inside the drawer so the
+       tiles don't get a second layer of whitespace. */
+    .dash-advanced-content .dash-tool-grid {
+      padding: 0.25rem 1.25rem 1.1rem;
+      margin: 0;
+    }
+
+
+    /* ---- Tool Grid (Brutalist) ---- */
+    .dash-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .dash-tool-grid.cols-3 {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+
+    .dash-tool-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+      padding: 1rem;
+      border: 2px solid var(--skb-border);
+      background: var(--skb-surface-tool);
+      color: var(--skb-text);
+      text-decoration: none;
+      border-radius: 0;
+      transition: border-color 0.15s ease, background 0.15s ease,
+                  transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dash-tool-card:hover {
+      border-color: rgba(247, 147, 26, 0.5);
+      background: var(--skb-surface-tool-hover);
+      transform: translateY(-1px);
+      box-shadow: var(--skb-surface-tool-shadow);
+    }
+    .dash-tool-card:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+
+    .dash-tool-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      border: 2px solid var(--skb-border);
+      font-size: 1.125rem;
+      flex-shrink: 0;
+      color: var(--skb-text-muted);
+      transition: border-color 0.1s, color 0.1s;
+    }
+    /* Inline SVG icons inherit color via stroke="currentColor" */
+    .dash-tool-icon svg {
+      width: 1.45rem;
+      height: 1.45rem;
+      display: block;
+    }
+    body.tool-active .dash-tool-icon svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    .dash-tool-card:hover .dash-tool-icon {
+      border-color: rgba(247, 147, 26, 0.5);
+      color: var(--skb-text);
+    }
+
+    .dash-tool-label {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+      gap: 0.1rem;
+    }
+    .dash-tool-name {
+      font-family: var(--skb-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--skb-text);
+    }
+    .dash-tool-subtitle {
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .dash-tool-chevron {
+      font-size: 0.875rem;
+      color: var(--skb-text-dim);
+      opacity: 0;
+      transition: opacity 0.1s, transform 0.1s;
+    }
+    .dash-tool-card:hover .dash-tool-chevron {
+      opacity: 1;
+      transform: translateX(2px);
+    }
+
+
+    /* ---- Settings Panel (Brutalist) ----
+       Visually mirrors `.dash-advanced` (Advanced Tools drawer) so the two
+       dashboard accordions read as the same pattern. This is a pure-CSS
+       restyle — the underlying HTML is still a native <details>/<summary>
+       so the animation is driven by the browser, not by JS.
+
+       The previous version was a top-rule + inline row; this card-style
+       version adds the same border/background/padding cadence as
+       `.dash-advanced`, and moves the chevron from leading-::before to
+       trailing (via flex order + margin) so it sits on the right like
+       `.dash-advanced-chevron`. */
+    .dash-settings {
+      margin: 0.25rem 0 1.5rem;
+      padding: 0;
+      border: 2px solid var(--skb-border);
+      background: var(--skb-bg-secondary);
+      border-radius: 0;
+    }
+
+    .dash-settings summary {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+      padding: 0.9rem 1.25rem;
+      /* Reset native <summary> defaults */
+      list-style: none;
+      cursor: pointer;
+      /* Match `.dash-advanced-label` typography */
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: var(--skb-primary);
+      text-transform: uppercase;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .dash-settings summary:hover {
+      background: var(--skb-bg-tertiary);
+      color: var(--skb-primary);
+    }
+    .dash-settings summary:focus-visible {
+      outline: 2px solid var(--skb-primary);
+      outline-offset: -2px;
+    }
+    .dash-settings summary::-webkit-details-marker { display: none; }
+
+    /* Chevron — re-uses the legacy `::before` slot but repositioned to the
+       trailing edge (order: 2 + margin-left: auto) and rotated 180° when
+       open, matching `.dash-advanced-chevron` exactly. */
+    .dash-settings summary::before {
+      content: '\25BE';
+      order: 2;
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.8rem;
+      height: 1.8rem;
+      font-size: 1.125rem;
+      color: var(--skb-text-muted);
+      transform: rotate(0deg);
+      transition: transform 0.3s ease, color 0.12s ease;
+    }
+    .dash-settings[open] summary::before {
+      transform: rotate(180deg);
+      color: var(--skb-primary);
+    }
+    .dash-settings summary:hover::before {
+      color: var(--skb-text);
+    }
+
+    /* Inner panel — the outer container now provides the border and
+       background, so drop those here and keep only internal padding.
+       Matches `.dash-advanced-content .dash-tool-grid` padding cadence. */
+    .settings-panel {
+      margin-top: 0;
+      padding: 0.25rem 1.25rem 1.1rem;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+    }
+
+    .settings-danger-zone {
+      border: none;
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+    }
+
+    .settings-danger-zone h4 {
+      color: var(--skb-danger);
+      margin: 0 0 0.5rem;
+      font-family: var(--skb-mono);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .settings-danger-zone p {
+      color: var(--skb-text-muted);
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      margin: 0 0 1rem;
+      line-height: 1.6;
+    }
+
+    .btn-danger {
+      background: transparent;
+      border: 2px solid var(--skb-danger);
+      color: var(--skb-danger);
+      padding: 0.65rem 1.5rem;
+      font-family: var(--skb-mono);
+      font-weight: 700;
+      font-size: 0.8125rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background 0.1s, color 0.1s;
+    }
+    .btn-danger:hover {
+      background: var(--skb-danger);
+      color: #fff;
+    }
+    .btn-danger:active {
+      transform: translateY(1px);
+    }
+
+    /* ---- UI Scale Selector (cypherpunk segmented control) ---- */
+    .skb-scale-group {
+      display: grid;
+      /* 4 columns × 2 rows for the 8-step scale ladder.
+         Keeps each button visually substantial; on narrower viewports
+         the buttons compress horizontally rather than wrapping to 8 rows. */
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .skb-scale-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      padding: 0.75rem 0.35rem;
+      background: transparent;
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      color: var(--skb-text-muted);
+      font-family: var(--skb-mono);
+      cursor: pointer;
+      transition: border-color 0.1s, color 0.1s, background 0.1s, transform 0.05s;
+      min-width: 0;
+    }
+    .skb-scale-btn:hover {
+      border-color: var(--skb-primary);
+      color: var(--skb-text);
+    }
+    .skb-scale-btn:active {
+      transform: translateY(1px);
+    }
+    .skb-scale-btn .skb-scale-pct {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .skb-scale-btn .skb-scale-label {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      opacity: 0.85;
+    }
+    .skb-scale-btn[aria-checked="true"] {
+      border-color: var(--skb-primary);
+      background: rgba(247, 147, 26, 0.08);
+      color: var(--skb-primary);
+      box-shadow: inset 0 0 0 1px var(--skb-primary);
+    }
+    .skb-scale-btn[aria-checked="true"] .skb-scale-label {
+      opacity: 1;
+    }
+
+    /* ---- Dashboard Power Button ---- */
+    .dash-power-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--skb-border);
+      background: transparent;
+      color: var(--skb-text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+      transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .dash-power-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+    .dash-power-btn:hover {
+      color: var(--skb-danger);
+      border-color: var(--skb-danger);
+      background: rgba(239, 68, 68, 0.08);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
+    }
+    .dash-power-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.4);
+    }
+
+    /* ---- Dashboard Footer ---- */
+    .dash-footer-brutalist {
+      border-top: 2px solid var(--skb-border);
+      margin-top: 2rem;
+      padding: 1.25rem 1.5rem;
+    }
+    .dash-footer-inner {
+      max-width: none;
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-family: var(--skb-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--skb-text-dim);
+      text-transform: uppercase;
+    }
+    .dash-footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    .dash-footer-brand .version {
+      color: var(--skb-text);
+      text-transform: none;
+    }
+
+

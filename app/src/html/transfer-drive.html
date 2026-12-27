@@ -1,0 +1,66 @@
+    <!-- =============================================
+         STATE: THE ARCHIVE (Transfer Drive Manager)
+         ============================================= -->
+    <div id="state-archive">
+        <div class="tool-hero">
+            <h2 class="tool-hero-title">Transfer<span>Hub</span></h2>
+            <p class="tool-hero-subtitle">Transfer Drive File Manager</p>
+            <p class="tool-hero-desc">Browse and manage files on the Transfer Drive. Mount the exFAT partition to view, rename, or delete backup archives, signed transactions, and export files. Transfer partition is mountable when USB drive is used with another computer.</p>
+        </div>
+
+        <!-- Mount / Status Bar -->
+        <div class="archive-status-bar" id="archive-status-bar">
+            <div class="archive-status-unmounted" id="archive-unmounted">
+                <p style="font-family: var(--skb-mono); font-size: 0.82rem; color: var(--skb-text-muted); margin-bottom: 1rem;">
+                    No Transfer Drive mounted. Return to the <strong>Dashboard</strong> and click
+                    <strong>Mount Transfer Drive</strong>, then come back here to browse files.
+                </p>
+                <button type="button" class="skb-btn skb-btn-primary archive-mount-btn" onclick="dashMountTransferDrive()">
+                    &#9638; MOUNT TRANSFER DRIVE
+                </button>
+            </div>
+            <div class="archive-status-mounted" id="archive-mounted" style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+                    <span class="archive-dir-label" id="archive-dir-label" style="font-family: var(--skb-mono); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; color: var(--skb-primary);">
+                        TRANSFER://
+                    </span>
+                    <span style="display: flex; gap: 0.5rem;">
+                        <!-- Demo file: bring files from this computer onto the in-memory Transfer Drive. -->
+                        <button type="button" class="skb-btn skv-demo-only" id="archive-add-btn" hidden onclick="document.getElementById('archive-add-input').click()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">Add files</button>
+                        <button type="button" class="skb-btn archive-refresh-btn" onclick="archive_refresh()" style="font-size: 0.72rem; padding: 0.35rem 0.8rem;">
+                            &#8635; REFRESH
+                        </button>
+                    </span>
+                </div>
+                <input type="file" id="archive-add-input" multiple hidden data-skfp-native data-skfp-title="Choose files to add to the Transfer Drive" onchange="archive_addFiles(this.files); this.value = '';">
+                <p class="skv-demo-only" id="archive-drop-hint" hidden style="font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">In the demo file the Transfer Drive lives in this browser tab. Add files with <b>Add files</b>, or drag them onto this page. Every file SafeKeep saves here is also downloaded.</p>
+            </div>
+        </div>
+
+        <!-- File Table -->
+        <div class="archive-table-wrap" id="archive-table-wrap" style="display: none;">
+            <table class="archive-table">
+                <thead>
+                    <tr>
+                        <th class="archive-th-name">FILENAME</th>
+                        <th class="archive-th-size">SIZE</th>
+                        <th class="archive-th-modified">MODIFIED</th>
+                        <th class="archive-th-actions">ACTIONS</th>
+                    </tr>
+                </thead>
+                <tbody id="archive-tbody">
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+            <div class="archive-empty" id="archive-empty" style="display: none;">
+                <p style="font-family: var(--skb-mono); font-size: 0.82rem; color: var(--skb-text-muted); text-align: center; padding: 2rem 0;">
+                    No files found on the Transfer Drive.
+                </p>
+            </div>
+        </div>
+
+        <!-- File count summary -->
+        <div class="archive-summary" id="archive-summary" style="display: none; margin-top: 0.75rem;">
+            <span style="font-family: var(--skb-mono); font-size: 0.72rem; color: var(--skb-text-muted); letter-spacing: 0.1em;" id="archive-file-count"></span>
+        </div>
+    </div>

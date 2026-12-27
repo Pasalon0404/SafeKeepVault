@@ -1,0 +1,143 @@
+        <!-- ============================================
+             STATE: VISUAL DESIGNER (Tool 9)
+             ============================================ -->
+        <div id="state-designer">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Wallet<span>Record</span></h2>
+                <p class="tool-hero-subtitle">Wallet Record Builder</p>
+                <p class="tool-hero-desc">Generate a clean one-page wallet record suitable for printing as a PDF. Add the wallet's output descriptor &mdash; from the Output Descriptor tool or any wallet app &mdash; and the wallet type, keys and first address are read from it. You add the plain-language parts: what the wallet is for, which seed word set is which, and any passphrases. The record includes a QR code of the descriptor for import into any descriptor-aware Bitcoin wallet software.</p>
+            </div>
+
+            <!-- ============================================================
+                 BUILDER FORM
+                 Hidden during print via @media print rules. Drives both the
+                 live preview below and the hidden #wrec-print-area that the
+                 print spooler picks up.
+                 ============================================================ -->
+            <div id="wrec-builder" class="skb-card" style="margin-bottom: 1rem;">
+
+                <!-- ── Step 1: the wallet (descriptor first — everything technical comes from it) ── -->
+                <h3 style="margin: 0 0 0.85rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">1 &middot; Add the wallet</h3>
+                <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: -0.35rem 0 0.75rem; line-height: 1.5;">Use the wallet you just built in the Output Descriptor tool, or paste or scan the output descriptor exported by any wallet app (Sparrow, Nunchuk, Coldcard&hellip;). The wallet type, script, keys and first address are read from it.</p>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem;">
+                    <button type="button" class="skb-btn" style="flex: 1; min-width: 180px; background: var(--skb-primary); color: black; font-weight: 600;"
+                            onclick="wrec_pullDescriptor()" title="Pull the active descriptor from the Output Descriptor tool">Use the wallet I just built</button>
+                    <button type="button" class="skb-btn" id="wrec-scan-btn" style="flex: 1; min-width: 140px;" onclick="wrec_scanQR()">Scan descriptor QR</button>
+                </div>
+                <div id="wrec-qr-area" style="display: none; margin-bottom: 0.6rem;">
+                    <div id="wrec-qr-reader" style="width: 100%; min-height: 240px; border-radius: var(--skb-radius-sm); overflow: hidden; background: #000;"></div>
+                    <div id="wrec-scan-status" style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.35rem;"></div>
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.4rem; font-size: 0.8125rem;" onclick="wrec_stopQR()">Stop Scanner</button>
+                </div>
+                <label for="wrec-descriptor" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Output Descriptor</label>
+                <textarea id="wrec-descriptor" rows="4" placeholder='wpkh([fingerprint/path]xpub.../&lt;0;1&gt;/*)#checksum' oninput="wrec_onDescriptorInput()"
+                          spellcheck="false" autocomplete="off" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem; font-family: var(--skb-mono); font-size: 0.8125rem;"></textarea>
+                <!-- What was read from the descriptor (or why it couldn't be) -->
+                <div id="wrec-detected" style="display: none; margin-top: 0.6rem; padding: 0.7rem 0.8rem; border-radius: var(--skb-radius-sm); font-size: 0.8125rem; line-height: 1.55;"></div>
+
+                <!-- Manual fallback: only for wallets without a readable descriptor -->
+                <details id="wrec-manual" style="margin-top: 0.6rem;">
+                    <summary style="cursor: pointer; font-size: 0.8125rem; color: var(--skb-text-muted); padding: 0.25rem 0;">No descriptor? Enter the wallet details by hand</summary>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.6rem;">
+                        <div>
+                            <label for="wrec-type" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Wallet Type</label>
+                            <select id="wrec-type" onchange="wrec_onManualShapeChange()" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;">
+                                <option value="single">Single-signature</option>
+                                <option value="multisig">Multisignature</option>
+                            </select>
+                        </div>
+                        <div id="wrec-ms-threshold-wrap" style="display: none;">
+                            <label style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Threshold</label>
+                            <div style="display: flex; gap: 0.4rem; align-items: center;">
+                                <select id="wrec-ms-m" onchange="wrec_onManualShapeChange()" style="flex: 1; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;">
+                                    <option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option>
+                                </select>
+                                <span style="font-size: 0.85rem; color: var(--skb-text-muted);">of</span>
+                                <select id="wrec-ms-n" onchange="wrec_onManualShapeChange()" style="flex: 1; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;">
+                                    <option>2</option><option selected>3</option><option>4</option><option>5</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 0.75rem;">
+                        <label for="wrec-script" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Script Type</label>
+                        <select id="wrec-script" onchange="wrec_buildPreview()" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;">
+                            <option value="Native Segwit (P2WPKH)">Native Segwit (P2WPKH) &mdash; single-sig</option>
+                            <option value="Native Segwit (P2WSH)">Native Segwit (P2WSH) &mdash; multisig</option>
+                            <option value="Nested Segwit (P2SH-P2WSH)">Nested Segwit (P2SH-P2WSH) &mdash; multisig</option>
+                            <option value="Legacy (P2SH)">Legacy (P2SH) &mdash; multisig</option>
+                            <option value="Taproot (P2TR)">Taproot (P2TR)</option>
+                            <option value="Nested Segwit (P2SH-P2WPKH)">Nested Segwit (P2SH-P2WPKH)</option>
+                            <option value="Legacy (P2PKH)">Legacy (P2PKH)</option>
+                            <option value="Silent Payment (sp1q)">Silent Payment (sp1q)</option>
+                        </select>
+                    </div>
+                </details>
+
+                <!-- First receiving address: worked out from the descriptor; typed by hand only as a fallback -->
+                <div style="margin-top: 0.75rem;">
+                    <label for="wrec-first-address" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">First Receiving Address <span style="opacity: 0.75;">(Index 0)</span></label>
+                    <input type="text" id="wrec-first-address" placeholder="Worked out from the descriptor &mdash; or type it if it can't be"
+                           autocomplete="off" spellcheck="false" oninput="wrec_buildPreview()"
+                           style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem; font-family: var(--skb-mono); font-size: 0.8125rem;">
+                    <div id="wrec-first-address-note" style="font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.25rem;"></div>
+                </div>
+
+                <!-- ── Step 2: describe it in plain words ── -->
+                <h3 style="margin: 0 0 0.85rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 1.4rem;">2 &middot; Describe it</h3>
+                <div style="margin-bottom: 0.75rem;">
+                    <label for="wrec-title" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Wallet Title</label>
+                    <input type="text" id="wrec-title" placeholder='e.g. Jane&apos;s wallet' oninput="wrec_buildPreview()" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label for="wrec-purpose" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Wallet Purpose</label>
+                    <textarea id="wrec-purpose" rows="2" placeholder="e.g. Main savings wallet" oninput="wrec_buildPreview()" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;"></textarea>
+                </div>
+                <label style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Keys &mdash; name each seed word set so an heir knows which is which. Only the name is printed; add the seed&rsquo;s own fingerprint to it if you want it on the record.</label>
+                <div id="wrec-keys-wrap"></div>
+
+                <!-- ── Step 3: notes and print ── -->
+                <h3 style="margin: 0 0 0.85rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 1.4rem;">3 &middot; Notes and print</h3>
+                <div style="margin-bottom: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                        <label for="wrec-notes" style="display: block; font-size: 0.78rem; color: var(--skb-text-muted); margin-bottom: 0.3rem;">Additional Notes <span style="opacity: 0.75;">(optional, 200 char max)</span></label>
+                        <span id="wrec-notes-count" style="font-size: 0.75rem; color: var(--skb-text-muted);">0 / 200</span>
+                    </div>
+                    <textarea id="wrec-notes" rows="3" maxlength="200"
+                              placeholder="e.g. Hardware: Coldcard Mk4 #A12 stored in safe deposit box."
+                              oninput="wrec_buildPreview()" style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.875rem;"></textarea>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" class="skb-btn skb-btn--primary" style="flex: 2; min-width: 160px;"
+                            onclick="wrec_print()">Print Wallet Record</button>
+                    <button type="button" class="skb-btn" style="flex: 1; min-width: 120px;"
+                            onclick="wrec_buildPreview(true)">Refresh Preview</button>
+                    <button type="button" class="skb-btn" style="flex: 1; min-width: 120px;"
+                            onclick="wrec_clearForm()">Reset Form</button>
+                </div>
+            </div>
+
+            <!-- ============================================================
+                 LIVE PREVIEW
+                 An on-screen render that mirrors the print layout (top-half
+                 metadata + QR, dotted dividers, monospace descriptor, notes).
+                 Same DOM structure as #wrec-print-area below — kept in sync
+                 by wrec_buildPreview() so what you see is what prints.
+                 ============================================================ -->
+            <div id="wrec-preview-card" class="skb-card" style="margin-bottom: 1rem;">
+                <h3 style="margin: 0 0 0.85rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Preview</h3>
+                <div id="wrec-preview" class="wrec-document" style="background: #ffffff; color: #000; padding: 1.5rem 2rem; border-radius: var(--skb-radius-sm);">
+                    <div style="text-align: center; color: #888; padding: 2rem 0; font-size: 0.85rem;">Add the wallet above and the record appears here.</div>
+                </div>
+            </div>
+
+            <!-- ============================================================
+                 HIDDEN PRINT AREA
+                 The print spooler-only render. Always display:none on screen
+                 (via inline style); shown by @media print rules when
+                 body.printing-wrec is active. Populated by wrec_print()
+                 immediately before window.print() fires.
+                 ============================================================ -->
+            <div id="wrec-print-area" class="wrec-document" style="display: none;"></div>
+        </div>
+

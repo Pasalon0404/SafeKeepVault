@@ -13,12 +13,14 @@
 
 ### On `main` since v1.76, not yet released
 
-- **Splitting `boot.html`, step 1** (`SPLIT_DESIGN.md`; no change for users).
-  `app/boot.html` is now a frame: a line `@@include js/tools/notes-documents.js@@`
+- **`boot.html` split into 137 files** (`SPLIT_DESIGN.md`; no change for users).
+  `app/boot.html` is now an outline of about 420 lines: a line `@@include js/tools/notes-documents.js@@`
   stands for that file in `app/src/`. `app/shared/assemble.mjs` joins them for
   the build, the dev server and the tests (`readApp()`), and stops on any
-  missing, repeated, unlisted or outside file. Private notes and documents
-  have moved; the rest is step 2. Old and new builds have the same SHA-256.
+  missing, repeated, unlisted or outside file. The app and demo file built
+  before and after have the same SHA-256.
+  - All pieces share one script, and the order in `boot.html` matters.
+  - Preview with `npm run dev`; a plain web server can't join the pieces.
   - A new file in `src/` that isn't added to git marks the build
     `+ local changes`, because nobody else could reproduce it.
 - **The camera stayed on after leaving a scan** (reported on Sign a

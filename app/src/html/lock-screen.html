@@ -1,0 +1,198 @@
+<!-- ---- Vault Lock Overlay ---- -->
+<div id="vault-lock-overlay">
+    <div class="lock-modal">
+        <!-- Choice screen (default) -->
+        <div id="vault-lock-choice">
+            <h2>Vault Locked</h2>
+            <p>Session cleared from memory. Choose how to proceed.</p>
+
+            <!-- Option 1: Unlock Master Vault -->
+            <button type="button" class="lock-option-btn" onclick="vaultShowMasterUnlock()">
+                Unlock Master Vault
+                <span class="lock-opt-sub">Decrypt and reload the master seed from the encrypted partition.</span>
+            </button>
+
+            <!-- Option 2: Enter Temporary Seed -->
+            <button type="button" class="lock-option-btn" onclick="vaultShowTempSeed()">
+                Enter Temporary Seed
+                <span class="lock-opt-sub">Load a temporary seed into RAM only. Never written to disk.</span>
+            </button>
+        </div>
+
+        <!-- Soft-lock teardown progress (boot drive: keys being evicted) -->
+        <div id="vault-lock-teardown" style="display: none;">
+            <h2>Locking Vault&hellip;</h2>
+            <p>Evicting the encryption keys from memory and tearing down the session. The native unlock prompt will appear in a moment &mdash; re-enter your vault passphrase there to start a fresh, secure session.</p>
+        </div>
+
+        <!-- Master vault password entry (hidden until activated) -->
+        <div id="vault-master-unlock-panel" style="display: none;">
+            <div class="restore-panel-inner">
+                <h3>Unlock Master Vault</h3>
+                <p style="font-size: 0.85rem; color: var(--skb-text-muted); margin: 0 0 1rem;">
+                    Enter the encrypted drive password to decrypt the master seed from disk.
+                </p>
+
+                <!-- Password input -->
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="font-size: 0.78rem; font-weight: 600; color: var(--skb-text); display: block; margin-bottom: 0.35rem;">Drive Password</label>
+                    <input type="password" id="vault-unlock-password"
+                           placeholder="Enter encrypted drive password"
+                           spellcheck="false" autocomplete="off"
+                           onkeydown="if(event.key==='Enter'){vaultDoMasterUnlock();}"
+                           style="width: 100%; box-sizing: border-box; padding: 0.7rem 0.75rem; background: var(--skb-bg-input); border: 2px solid var(--skb-border); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.95rem;">
+                </div>
+
+                <!-- Status message -->
+                <div id="vault-unlock-status" class="rst-status" style="margin-bottom: 0.75rem;"></div>
+
+                <!-- QR scan option -->
+                <div style="margin-bottom: 0.75rem;">
+                    <button type="button" class="skb-btn" style="width: 100%; border: 1px dashed var(--skb-border);" onclick="vaultUnlockScanQR()">Scan Password QR</button>
+                </div>
+
+                <!-- QR scanner area -->
+                <div id="vault-unlock-qr-area" style="display: none; margin-bottom: 0.75rem;">
+                    <div id="vault-unlock-qr-reader" style="width: 100%; min-height: 280px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem;" onclick="vaultUnlockStopQR()">Stop Scanner</button>
+                </div>
+
+                <!-- Ephemeral Session is now triggered at the OS level by the
+                     zenity passphrase dialog (unlock-vault.sh). When the user
+                     selects "Boot Ephemeral (RAM Only)", safekeep-boot.sh
+                     launches Chromium with ?ephemeral=true appended to this
+                     page's URL, and the inline handler near startEphemeralSession()
+                     fires immediately on load. No in-HTML button is required. -->
+
+                <!-- Actions -->
+                <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+                    <button type="button" class="skb-btn btn-secondary" style="flex: 1;" onclick="vaultHideMasterUnlock()">Back</button>
+                    <button type="button" class="skb-btn skb-btn--primary" style="flex: 1; padding: 0.75rem; font-size: 1rem; font-weight: 700;" id="vault-unlock-btn" onclick="vaultDoMasterUnlock()">Unlock Master</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Temp seed entry (hidden until activated) -->
+        <div id="vault-temp-seed-panel" style="display: none;">
+            <div class="restore-panel-inner">
+                <h3>Temporary Seed</h3>
+                <p style="font-size: 0.85rem; color: var(--skb-text-muted); margin: 0 0 1rem;">
+                    This seed lives in RAM only and is firewalled from the master vault. No data will be saved to disk.
+                </p>
+
+                <!-- Word count toggle -->
+                <div class="rst-word-toggle" style="margin-bottom: 1rem;">
+                    <button type="button" id="vtmp-btn-12" onclick="vtmp_setWordCount(12)">12 Words</button>
+                    <button type="button" id="vtmp-btn-24" class="active" onclick="vtmp_setWordCount(24)">24 Words</button>
+                </div>
+
+                <!-- Word grid -->
+                <div class="rst-grid" id="vtmp-grid"></div>
+
+                <!-- Validation status -->
+                <div class="rst-status" id="vtmp-status"></div>
+
+                <!-- QR scan + clear -->
+                <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
+                    <button type="button" class="skb-btn" style="flex: 1; border: 1px dashed var(--skb-border);" onclick="vtmp_scanQR()">Scan QR</button>
+                    <button type="button" class="skb-btn" style="flex: 1; border: 1px dashed var(--skb-border);" onclick="vtmp_clearAll()">Clear</button>
+                </div>
+
+                <!-- QR scanner area -->
+                <div id="vtmp-qr-area" style="display: none; margin-top: 0.75rem;">
+                    <div id="vtmp-qr-reader" style="width: 100%; min-height: 280px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem;" onclick="vtmp_stopQR()">Stop Scanner</button>
+                </div>
+
+                <!-- Optional passphrase -->
+                <div style="margin-top: 1rem;">
+                    <label style="font-size: 0.78rem; font-weight: 600; color: var(--skb-text); display: block; margin-bottom: 0.35rem;">Optional Passphrase</label>
+                    <input type="password" id="vtmp-passphrase" placeholder="BIP-39 passphrase (optional)"
+                           spellcheck="false" autocomplete="off"
+                           style="width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;">
+                </div>
+
+                <!-- Actions -->
+                <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+                    <button type="button" class="skb-btn btn-secondary" style="flex: 1;" onclick="vaultHideTempSeed()">Back</button>
+                    <button type="button" class="skb-btn skb-btn--primary" style="flex: 1; padding: 0.75rem; font-size: 1rem; font-weight: 700;" id="vtmp-load-btn" onclick="vtmp_loadTempSeed()" disabled>Load Temporary Seed</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ---- Power Options Modal ----
+     Shown when the user clicks the dashboard Power button. Offers
+     two choices: Power Off and Restart. Backed by
+     window.SafeKeepOS.powerOff() / .restart(), both of which drop a
+     POWER_ACTION.txt signal file, then call window.close() so
+     safekeep-boot.sh can read the signal and dispatch to `sudo poweroff`
+     or `sudo reboot`. -->
+<div id="power-options-overlay"
+     role="dialog" aria-modal="true" aria-labelledby="power-opts-title"
+     style="display: none; position: fixed; inset: 0; background: rgba(6, 9, 15, 0.85);
+            backdrop-filter: blur(6px); z-index: 9998; align-items: center;
+            justify-content: center;">
+    <div style="width: min(440px, 92vw); background: var(--skb-bg-panel, #0f1420);
+                border: 2px solid var(--skb-border, #28344b); border-radius: 10px;
+                padding: 1.75rem 1.5rem; text-align: center; color: var(--skb-text, #e6ecf7);
+                box-shadow: 0 24px 80px rgba(0,0,0,0.55);">
+        <div style="font-family: var(--skb-mono, monospace); font-size: 0.7rem; font-weight: 900;
+                    letter-spacing: 0.22em; text-transform: uppercase; color: #94a3b8;">
+            SafeKeepVault
+        </div>
+        <h2 id="power-opts-title" style="margin: 0.3rem 0 0.6rem; font-size: 1.35rem;
+                                         font-weight: 800; letter-spacing: 0.04em;">
+            Power Options
+        </h2>
+        <p style="margin: 0 0 1.35rem; color: #94a3b8; font-size: 0.88rem; line-height: 1.55;">
+            All session data in RAM will be destroyed. Choose how to end the session.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+            <button type="button" id="power-opts-poweroff"
+                    onclick="skui_confirmPowerOff()"
+                    style="padding: 0.95rem 1rem; font-family: var(--skb-mono, monospace);
+                           font-size: 0.85rem; font-weight: 800; letter-spacing: 0.1em;
+                           text-transform: uppercase; cursor: pointer;
+                           background: rgba(239, 68, 68, 0.12); color: #ef4444;
+                           border: 2px solid rgba(239, 68, 68, 0.55); border-radius: 8px;
+                           transition: background 0.15s ease;"
+                    onmouseover="this.style.background='rgba(239,68,68,0.22)'"
+                    onmouseout="this.style.background='rgba(239,68,68,0.12)'">
+                &#9211; Power Off
+                <div style="font-size: 0.68rem; font-weight: 500; letter-spacing: 0.04em;
+                            text-transform: none; color: #94a3b8; margin-top: 0.3rem;">
+                    Shut down the device completely.
+                </div>
+            </button>
+
+            <button type="button" id="power-opts-restart"
+                    onclick="skui_confirmRestart()"
+                    style="padding: 0.95rem 1rem; font-family: var(--skb-mono, monospace);
+                           font-size: 0.85rem; font-weight: 800; letter-spacing: 0.1em;
+                           text-transform: uppercase; cursor: pointer;
+                           background: rgba(59, 130, 246, 0.12); color: #60a5fa;
+                           border: 2px solid rgba(59, 130, 246, 0.55); border-radius: 8px;
+                           transition: background 0.15s ease;"
+                    onmouseover="this.style.background='rgba(59,130,246,0.22)'"
+                    onmouseout="this.style.background='rgba(59,130,246,0.12)'">
+                &#x21bb; Restart
+                <div style="font-size: 0.68rem; font-weight: 500; letter-spacing: 0.04em;
+                            text-transform: none; color: #94a3b8; margin-top: 0.3rem;">
+                    Reboot the device. Returns to the vault unlock screen.
+                </div>
+            </button>
+
+            <button type="button" onclick="skui_closePowerOptions()"
+                    style="padding: 0.7rem 1rem; margin-top: 0.25rem;
+                           font-family: var(--skb-mono, monospace); font-size: 0.78rem;
+                           font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+                           cursor: pointer; background: transparent; color: #94a3b8;
+                           border: 1px solid var(--skb-border, #28344b); border-radius: 8px;">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>

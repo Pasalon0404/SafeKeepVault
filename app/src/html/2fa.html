@@ -1,0 +1,82 @@
+    <!-- ============================================================
+         Tool 16 — 2FA / Authenticator Backup  (tfa_ family)
+         PHASE 1 SCAFFOLDING: scan QR → capture RAW payload only.
+         Decoding of otpauth:// and otpauth-migration:// is deferred
+         (see tfa_classify / the placeholder results table).
+         ============================================================ -->
+    <div id="state-2fa">
+        <div class="tool-hero">
+            <h2 class="tool-hero-title">2FA<span>Backup</span></h2>
+            <p class="tool-hero-subtitle">Authenticator Vault</p>
+            <p class="tool-hero-desc">Scan your authenticator QR codes to back up TOTP secrets inside the encrypted vault. Supports standard <code>otpauth://</code> URIs and Google Authenticator's <code>otpauth-migration://</code> batch export. Captured secrets are shown for visual verification before you save them.</p>
+            <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>This USB only</span></p>
+        </div>
+
+        <!-- ---- Scan controls ---- -->
+        <div class="skb-card" style="padding: 0.9rem; margin-bottom: 1rem;">
+            <h3 style="margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Scan</h3>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" class="skb-btn" onclick="tfa_startScan()">Start Camera Scan</button>
+                <button type="button" class="skb-btn" onclick="tfa_stopScan()" style="border-color: var(--skb-danger); color: var(--skb-danger);">Stop Scan</button>
+                <button type="button" class="skb-btn btn-secondary" onclick="tfa_clear()">Clear Unsaved</button>
+            </div>
+
+            <!-- Camera scanner (hidden until activated) -->
+            <div id="tfa-camera-wrap" style="display: none; margin-top: 0.9rem;">
+                <div id="tfa-camera-reader" style="max-width: 400px; margin: 0 auto; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+            </div>
+            <div id="tfa-scan-status" style="margin-top: 0.6rem; font-family: var(--skb-mono); font-size: 0.78rem; color: var(--skb-text-muted);">Idle — camera off.</div>
+        </div>
+
+        <!-- ---- Parsed results + vault persistence ---- -->
+        <div class="skb-card" style="padding: 0.9rem; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem;">
+                <h3 style="margin: 0; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Captured Accounts</h3>
+                <!-- Vault commit-state badge -->
+                <span id="tfa-vault-state" style="font-family: var(--skb-mono); font-size: 0.7rem; padding: 0.15rem 0.5rem; border: 1px solid var(--skb-border); color: var(--skb-text-dim); letter-spacing: 0.05em;">vault: empty</span>
+                <span style="flex: 1;"></span>
+                <button type="button" id="tfa-print-btn" class="skb-btn btn-secondary" onclick="tfa_print()">Print to Paper</button>
+                <button type="button" id="tfa-save-btn" class="skb-btn" onclick="tfa_save()" disabled style="opacity: 0.55;">Save to Vault</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table id="tfa-results-table" style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+                    <thead>
+                        <tr style="text-align: left; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.7rem;">
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Type</th>
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Issuer</th>
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Account</th>
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border);">Secret (base32)</th>
+                            <th style="padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--skb-border); text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tfa-results-body">
+                        <tr><td colspan="5" style="padding: 1rem 0.6rem; text-align: center; color: var(--skb-text-dim);">No accounts captured yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="margin: 0.6rem 0 0; font-size: 0.72rem; color: var(--skb-text-dim);">A solid dot marks accounts not yet committed to the encrypted vault; a check marks saved ones. Secrets are shown in RFC&nbsp;4648 base32. Use <strong>Show QR</strong> to re-import an account onto a new device.</p>
+        </div>
+
+        <!-- ---- Restoration QR modal ---- -->
+        <div id="tfa-qr-modal" style="display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.75); align-items: center; justify-content: center;">
+            <div class="skb-card" style="max-width: 360px; width: 90%; padding: 1.1rem; text-align: center;">
+                <h3 id="tfa-qr-title" style="margin: 0 0 0.25rem; font-size: 0.95rem; color: var(--skb-text);">Account</h3>
+                <p id="tfa-qr-sub" style="margin: 0 0 0.85rem; font-size: 0.75rem; color: var(--skb-text-muted); word-break: break-all;"></p>
+                <canvas id="tfa-qr-canvas" style="background: #fff; padding: 8px; border-radius: var(--skb-radius-sm);"></canvas>
+                <p style="margin: 0.85rem 0 0; font-size: 0.68rem; color: var(--skb-text-dim);">Scan with an authenticator app to restore this account. The secret leaves the vault as a QR only while this dialog is open.</p>
+                <button type="button" class="skb-btn" onclick="tfa_closeQR()" style="margin-top: 0.85rem;">Close</button>
+            </div>
+        </div>
+
+        <!-- ---- Raw scan log ---- -->
+        <div class="skb-card" style="padding: 0.9rem;">
+            <h3 style="margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Raw Scanned Payloads</h3>
+            <textarea id="tfa-raw-output" readonly spellcheck="false" placeholder="Raw QR payloads will appear here, one per line…" style="width: 100%; max-width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical; padding: 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.78rem; line-height: 1.5; white-space: pre; overflow-wrap: normal; overflow-x: auto;"></textarea>
+        </div>
+
+        <!-- Print-to-paper render target (hidden on screen; shown only in
+             @media print under body.printing-twofa). Populated by tfa_print().
+             MUST stay a direct child of #state-2fa so the print whitelist
+             rules apply. -->
+        <div id="tfa-print-area" style="background: #fff;"></div>
+    </div>

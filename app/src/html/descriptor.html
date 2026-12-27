@@ -1,0 +1,535 @@
+        <!-- ============================================
+             STATE: OUTPUT DESCRIPTOR (Tool 4)
+             ============================================ -->
+        <div id="state-descriptor">
+            <!-- Printed encrypted backup (BIP-138), shown only while printing (dbk_print). -->
+            <div id="dbk-print-area" style="display: none;">
+                <h2 style="margin: 0 0 0.2rem;">Encrypted wallet backup</h2>
+                <div style="font-size: 11pt; margin-bottom: 0.6rem;">Wallet: <b id="dbk-print-name"></b></div>
+                <canvas id="dbk-print-qr"></canvas>
+                <p style="font-size: 9.5pt; margin: 0.5rem 0;">Opens with any of these keys (fingerprints): <b id="dbk-print-fps"></b>.
+                   Scan it in SafeKeep: Output Descriptor → Saved Wallets → Open an encrypted backup. Format: BIP-138 (draft).</p>
+                <p style="font-size: 9.5pt; margin: 0.5rem 0;"><b>Not a seed backup.</b> It holds no private key and can’t spend anything. Without one of the wallet’s seeds it reveals nothing.</p>
+                <div id="dbk-print-text" style="font-family: monospace; font-size: 7pt; word-break: break-all;"></div>
+            </div>
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Output<span>Descriptor</span></h2>
+                <p class="tool-hero-subtitle">Output Descriptor Builder</p>
+                <p class="tool-hero-desc">Build standardized output descriptors for importing watch-only wallets into any descriptor-aware Bitcoin wallet software. Supports single-sig and multisig configurations with derivation path control.</p>
+                <p class="tool-hero-desc">Need an xpub, or a hardware-wallet JSON file? Use <a href="#" onclick="showState('state-armory'); return false;" style="color: var(--skb-primary);">Seed Management</a>.</p>
+                <p class="tool-hero-recovery-badge"><strong>Recoverable with</strong><span>Any BSMS-compliant coordinator (Sparrow, Specter, Nunchuk)</span></p>
+            </div>
+
+            <!-- ======== MODE TOGGLE: Single vs Multi vs Verify ======== -->
+            <div id="desc-mode-tabs" class="tool-tabs" style="display: flex;">
+                <button type="button" id="desc-mode-single" class="tool-tab-btn active" style="flex: 1;" onclick="desc_setMode('single')">Build Single</button>
+                <button type="button" id="desc-mode-multi" class="tool-tab-btn" style="flex: 1;" onclick="desc_setMode('multi')">Build Multi</button>
+                <button type="button" id="desc-mode-verify" class="tool-tab-btn" style="flex: 1;" onclick="desc_setMode('verify')">Import</button>
+                <button type="button" id="desc-mode-saved" class="tool-tab-btn" style="flex: 1;" onclick="desc_setMode('saved')">Saved Wallets<span id="desc-saved-count"></span></button>
+            </div>
+
+            <!-- ======== SAVED WALLETS TAB ======== -->
+            <div class="skb-card" id="desc-saved-wallets" style="display: none; margin-bottom: 1rem;">
+                <div style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.25rem;">Saved Wallets</div>
+                <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.75rem; line-height: 1.5;">Watch-only wallets kept in the vault. The PSBT Signer checks every transaction against these: which wallet it spends from, and whether its change comes back to one of them. Show an Address can use them too.</p>
+                <div id="desc-saved-list"></div>
+                <div id="desc-bk-panel" class="dbk-panel" style="display: none;"></div>
+                <div class="dbk-open-row"><button type="button" class="skb-btn" onclick="dbk_toggleOpen()">Open an encrypted backup</button></div>
+                <div id="desc-bk-open-panel" class="dbk-panel" style="display: none;">
+                    <p class="dbk-note">An encrypted backup (BIP-138) of a wallet’s descriptor opens with one of that wallet’s seeds: the seed in use here, or one in the Seed Vault. Scan its QR code, choose its file on the Transfer Drive, or paste its text.</p>
+                    <div class="dbk-actions">
+                        <button type="button" class="skb-btn" onclick="dbk_scan()">Scan QR</button>
+                        <button type="button" class="skb-btn" onclick="document.getElementById('dbk-file-input').click()">Choose a file</button>
+                    </div>
+                    <input type="file" id="dbk-file-input" data-skfp-title="Choose an encrypted backup" accept=".bip138,.txt,application/octet-stream,text/plain" style="display: none;" onchange="dbk_loadFile(event)">
+                    <div id="dbk-qr-area" style="display: none; margin-top: 0.5rem;">
+                        <div id="dbk-qr-reader"></div>
+                        <button type="button" class="skb-btn" style="margin-top: 0.4rem;" onclick="dbk_stopScan()">Stop</button>
+                    </div>
+                    <textarea id="dbk-open-text" class="dbk-text" rows="3" spellcheck="false" placeholder="Or paste the backup’s text here (it starts with QklQMTM4)"></textarea>
+                    <button type="button" class="skb-btn" onclick="dbk_openPasted()">Open</button>
+                    <div id="dbk-open-result" class="desc-recv-result" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- ======== SINGLE-SIG SECTION ======== -->
+            <div id="desc-single-section">
+                <!-- Seed Input Card -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text);">Seed Phrase</label>
+                        <span style="font-size: 0.6875rem; color: var(--skb-text-muted);" id="desc-seed-source"></span>
+                    </div>
+
+                    <div id="desc-seed-display" style="display: none;">
+                        <!-- Seed Accordion (replaces .privacy-mask blur). Wrapper id is
+                             desc-seed-accordion; inner grid keeps id="desc-seed-grid". -->
+                        <div class="skb-seed-accordion" id="desc-seed-accordion" data-collapsed="1">
+                            <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                    onclick="seedAccordionToggle('desc-seed-accordion')">
+                                <span class="skb-seed-accordion__summary">
+                                    <span class="skb-seed-accordion__label">Last word</span>
+                                    <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                    <span class="skb-seed-accordion__sep">·</span>
+                                    <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                    <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                                </span>
+                                <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                            </button>
+                            <div class="skb-seed-accordion__panel">
+                                <div class="skb-seed-accordion__panel-inner">
+                                    <div class="bip85-out-grid" id="desc-seed-grid"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+                            <button type="button" class="skb-btn" style="flex: 1; font-size: 0.8125rem; border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted);" onclick="desc_clearSeed()">CLEAR</button>
+                            <button type="button" class="skb-btn" style="flex: 1; font-size: 0.8125rem; border: 1px dashed var(--skb-primary); background: transparent; color: var(--skb-primary);" onclick="desc_restoreSeed()">RESTORE</button>
+                        </div>
+                    </div>
+
+                    <div id="desc-seed-input-area" style="display: none;">
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                            <button type="button" class="skb-btn" id="desc-input-12" style="flex: 1; background: var(--skb-primary); color: black; font-weight: 600;" onclick="desc_setInputLength(12)">12 Words</button>
+                            <button type="button" class="skb-btn" id="desc-input-24" style="flex: 1; background: var(--skb-bg-input);" onclick="desc_setInputLength(24)">24 Words</button>
+                        </div>
+                        <div class="rst-grid" id="desc-input-grid"></div>
+                        <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
+                            <button type="button" class="skb-btn" style="flex: 1; border: 1px dashed var(--skb-border);" onclick="desc_scanSeedQR()">Scan QR</button>
+                            <button type="button" class="skb-btn skb-btn--primary" style="flex: 1;" onclick="desc_confirmManualSeed()">Load Seed</button>
+                        </div>
+                        <div id="desc-input-qr-area" style="display: none; margin-top: 1rem;">
+                            <div id="desc-input-qr-reader" style="width: 100%; min-height: 300px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                            <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem;" onclick="desc_stopSeedQR()">Stop Scanner</button>
+                        </div>
+                    </div>
+
+                    <div id="desc-seed-empty" style="text-align: center; padding: 1.5rem; color: var(--skb-text-muted); font-size: 0.875rem;">
+                        No master seed loaded. Generate or restore a seed first.
+                    </div>
+                </div>
+
+                <!-- Single-Sig Configuration Card -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Script Type</label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <button type="button" class="skb-btn" id="desc-st-84" style="background: var(--skb-primary); color: black; font-weight: 600;" onclick="desc_setScript('84')">Native SegWit (bc1q)</button>
+                            <button type="button" class="skb-btn" id="desc-st-86" style="background: var(--skb-bg-input);" onclick="desc_setScript('86')">Taproot (bc1p)</button>
+                            <button type="button" class="skb-btn" id="desc-st-49" style="background: var(--skb-bg-input);" onclick="desc_setScript('49')">Nested SegWit (3...)</button>
+                            <button type="button" class="skb-btn" id="desc-st-44" style="background: var(--skb-bg-input);" onclick="desc_setScript('44')">Legacy (1...)</button>
+                            <button type="button" class="skb-btn" id="desc-st-352" style="background: var(--skb-bg-input);" onclick="desc_setScript('352')">Silent Payment (sp1q)</button>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <label style="font-size: 0.875rem; color: var(--skb-text-muted);">Optional Passphrase (BIP-39)</label>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" class="skb-btn" id="desc-pp-vis-btn" onclick="skui_toggleVis('desc-passphrase', 'desc-pp-vis-btn')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                                <button type="button" class="skb-btn" onclick="lib_openDropdown('desc-passphrase', 'desc-lib-dropdown')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                    &#9919; Library
+                                </button>
+                            </div>
+                        </div>
+                        <div id="desc-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
+                        <div style="display: flex; width: 100%; gap: 0.5rem; align-items: center;">
+                            <!-- max-width: none overrides the global tool-input 600px readability cap
+                                 so flex:1 fills the row and pushes CLEAR flush right, under the Library button. -->
+                            <input type="password" id="desc-passphrase" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-passphrase')"
+                                   style="flex: 1 1 auto; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
+                            <button type="button" class="skb-btn" onclick="document.getElementById('desc-passphrase').value=''; desc_onPassphraseInput('desc-passphrase')"
+                                    style="flex: 0 0 auto; padding: 0.4rem 0.75rem; font-size: 0.75rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); white-space: nowrap;">CLEAR</button>
+                        </div>
+                        <!-- Typed passphrases must be typed twice: a typo here would hand
+                             your watch-only wallet (or your cosigners) a different wallet. -->
+                        <div id="desc-passphrase-confirm-row" class="desc-pp-confirm" style="display: none;">
+                            <input type="password" id="desc-passphrase-confirm" class="desc-pp-confirm__input" style="max-width: none;" placeholder="Type the passphrase again to confirm it" autocomplete="off" spellcheck="false"
+                                   onpaste="return cipher_blockPaste(event)" ondrop="return false" oninput="desc_onPassphraseInput('desc-passphrase')">
+                            <div id="desc-passphrase-confirm-note" class="desc-pp-confirm__note"></div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.8125rem; color: var(--skb-text-muted);">Derivation Path</span>
+                        <span style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-primary); font-weight: 600;" id="desc-deriv-path">m/84'/0'/0'</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== MULTI-SIG SECTION (hidden by default) ======== -->
+            <div id="desc-multi-section" style="display: none;">
+
+                <!-- Quorum Configuration Card -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); display: block; margin-bottom: 0.75rem;">Quorum Configuration</label>
+                    <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Threshold (M)</label>
+                            <select id="desc-ms-m" onchange="desc_updateMultisigUI()"
+                                    style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
+                                <option value="1">1</option>
+                                <option value="2" selected>2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div style="font-size: 1.4rem; color: var(--skb-text-muted); padding-top: 1.2rem;">of</div>
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Total Keys (N)</label>
+                            <select id="desc-ms-n" onchange="desc_updateMultisigUI()"
+                                    style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
+                                <option value="2">2</option>
+                                <option value="3" selected>3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Address Type</label>
+                        <select id="desc-ms-addr-type" onchange="desc_updateMsAddrType()"
+                                style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
+                            <option value="84" selected>Native SegWit (P2WSH) — bc1q...</option>
+                            <option value="49">Nested SegWit (P2SH-P2WSH) — 3...</option>
+                            <option value="44">Legacy (P2SH) — 3...</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.8125rem; color: var(--skb-text-muted);">Derivation Path (BIP-48)</span>
+                        <span style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-primary); font-weight: 600;" id="desc-ms-deriv-path">m/48'/0'/0'/2'</span>
+                    </div>
+                </div>
+
+                <!-- Key 1: This Device (auto-derived from session) -->
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.875rem; font-weight: 600; color: var(--skb-primary);">Key 1 — This Device</label>
+                        <span style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted);" id="desc-ms-local-fp"></span>
+                    </div>
+                    <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Extended Public Key</label>
+                    <div style="display: flex; gap: 0.5rem; align-items: stretch;">
+                        <div id="desc-ms-local-status" style="flex: 1; min-width: 0; font-size: 0.8125rem; color: var(--skb-text-muted); padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border-radius: var(--skb-radius-sm); border: 1px solid var(--skb-border); font-family: var(--skb-mono); word-break: break-all;">
+                            No master seed loaded. Key 1 will be auto-derived from your session seed.
+                        </div>
+                        <button type="button" class="skb-btn" id="desc-ms-local-copy" onclick="desc_copyLocalKey()" disabled
+                                style="font-size: 0.75rem; padding: 0.3rem 0.75rem;">Copy</button>
+                    </div>
+                    <div style="margin-top: 0.35rem; font-size: 0.75rem; color: var(--skb-text-muted);">Worked out from your seed (and passphrase, if any). Give this to the other cosigners' wallets.</div>
+                    <div style="margin-top: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted);">Optional Passphrase (BIP-39)</label>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" class="skb-btn" id="desc-ms-pp-vis-btn" onclick="skui_toggleVis('desc-ms-passphrase', 'desc-ms-pp-vis-btn')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                                <button type="button" class="skb-btn" onclick="lib_openDropdown('desc-ms-passphrase', 'desc-ms-lib-dropdown')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                    &#9919; Library
+                                </button>
+                            </div>
+                        </div>
+                        <div id="desc-ms-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <input type="password" id="desc-ms-passphrase" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-ms-passphrase')"
+                                   style="flex: 1; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
+                            <button type="button" class="skb-btn" onclick="document.getElementById('desc-ms-passphrase').value=''; desc_onPassphraseInput('desc-ms-passphrase')"
+                                    style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); white-space: nowrap;">CLEAR</button>
+                        </div>
+                        <!-- Typed passphrases must be typed twice: a typo here would hand
+                             your watch-only wallet (or your cosigners) a different wallet. -->
+                        <div id="desc-ms-passphrase-confirm-row" class="desc-pp-confirm" style="display: none;">
+                            <input type="password" id="desc-ms-passphrase-confirm" class="desc-pp-confirm__input" style="max-width: none;" placeholder="Type the passphrase again to confirm it" autocomplete="off" spellcheck="false"
+                                   onpaste="return cipher_blockPaste(event)" ondrop="return false" oninput="desc_onPassphraseInput('desc-ms-passphrase')">
+                            <div id="desc-ms-passphrase-confirm-note" class="desc-pp-confirm__note"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Co-Signer Inputs Container -->
+                <div id="desc-ms-cosigners"></div>
+
+                <!-- Clear All Co-Signer Keys -->
+                <button type="button" class="skb-btn" onclick="desc_clearCosignerXpubs()"
+                        style="width: 100%; font-size: 0.8125rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); margin-bottom: 1rem;">CLEAR ALL CO-SIGNER KEYS</button>
+            </div>
+
+            <!-- ======== VERIFY SECTION (The Validator) ======== -->
+            <div id="desc-verify-section" style="display: none;">
+                <div class="skb-card" style="margin-bottom: 1rem;">
+                    <div style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.75rem;">Import a Wallet from Another App</div>
+                    <p style="font-size: 0.8125rem; color: var(--skb-text); margin: 0 0 0.5rem;">
+                        Built a multisig in Sparrow, Specter, Nunchuk or another coordinator? Scan its descriptor or setup QR here instead of entering each key. SafeKeep checks it against your seed, then you can save it in one step.
+                    </p>
+                    <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">
+                        An output descriptor, a multisig setup file (BlueWallet, Coldcard, Sparrow&hellip;), a BSMS record or an extended public key (xpub / ypub / zpub). Exports are converted to a descriptor here, on the vault, and shown before the result. SafeKeep then checks it, shows its addresses and, if a seed is loaded, whether that seed can sign for it. Then use it here as a watch-only wallet.
+                    </p>
+                    <textarea id="desc-verify-input" rows="4" onpaste="setTimeout(desc_verify, 0)" placeholder="wsh(sortedmulti(2,[fp/48'/0'/0'/2']xpub.../&lt;0;1&gt;/*,...))#checksum&#10;or a multisig setup file:  Policy: 2 of 3 / Format: P2WSH / 8C466A54: xpub...&#10;or one key:  [fingerprint/84'/0'/0']zpub..."
+                              spellcheck="false" autocomplete="off"
+                              style="width: 100%; box-sizing: border-box; padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8125rem; resize: vertical; line-height: 1.5;"></textarea>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                        <button type="button" class="skb-btn" style="flex: 1; border: 1px dashed var(--skb-border); font-size: 0.875rem;" onclick="descv_scanQR()">
+                            Scan QR / UR / Courier
+                        </button>
+                        <button type="button" class="skb-btn" style="flex: 1; border: 1px dashed var(--skb-border); font-size: 0.875rem;" onclick="document.getElementById('desc-verify-file-input').click()">
+                            Load File (Transfer Drive)
+                        </button>
+                    </div>
+                    <input type="file" id="desc-verify-file-input" data-skfp-title="Choose a wallet file to import" accept=".txt,.json,.bsms,.descriptor,.desc,text/plain,application/json" style="display: none;" onchange="desc_verifyLoadFile(event)">
+                    <div id="descv-qr-area" style="display: none; margin-top: 0.75rem;">
+                        <div id="descv-qr-reader" style="width: 100%; min-height: 280px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                        <div id="descv-scan-status" style="text-align: center; font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Awaiting QR code...</div>
+                        <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem;" onclick="descv_stopQR()">Stop Scanner</button>
+                    </div>
+
+                    <div style="margin-top: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted);">BIP-39 Passphrase (if applicable)</label>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" class="skb-btn" id="desc-verify-pp-vis-btn" onclick="skui_toggleVis('desc-verify-passphrase', 'desc-verify-pp-vis-btn')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                                <button type="button" class="skb-btn" onclick="lib_openDropdown('desc-verify-passphrase', 'desc-verify-lib-dropdown')"
+                                        style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                    &#9919; Library
+                                </button>
+                            </div>
+                        </div>
+                        <div id="desc-verify-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
+                        <input type="password" id="desc-verify-passphrase" placeholder="Leave blank if none" autocomplete="off" spellcheck="false"
+                               style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
+                    </div>
+                </div>
+
+                <button type="button" class="skb-btn skb-btn--primary" style="width: 100%; margin-bottom: 1rem;" id="desc-verify-btn" onclick="desc_verify()">Check Descriptor</button>
+
+                <!-- Converted from a wallet export (shown before the result) -->
+                <div class="skb-card" id="desc-verify-converted" style="display: none; margin-bottom: 1rem; border-color: var(--skb-primary);">
+                    <div id="desc-verify-converted-label" style="font-size: 0.875rem; font-weight: 600; color: var(--skb-primary); margin-bottom: 0.5rem;"></div>
+                    <div id="desc-verify-converted-text" style="background: var(--skb-bg-input); font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); padding: 0.6rem; border-radius: var(--skb-radius-sm); word-break: break-all; line-height: 1.5;"></div>
+                    <div id="desc-verify-converted-notes" style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.5rem; line-height: 1.5;"></div>
+                    <div style="font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Compare it with the descriptor your wallet app shows, and the first address below with the wallet&rsquo;s first receive address.</div>
+                </div>
+
+                <!-- Verification Result -->
+                <div id="desc-verify-result" style="display: none;">
+                    <!-- Match / Mismatch Banner -->
+                    <div id="desc-verify-banner" style="text-align: center; padding: 1.5rem; border-radius: var(--skb-radius-md); margin-bottom: 1rem;"></div>
+
+                    <!-- Detail Card -->
+                    <div class="skb-card" id="desc-verify-details" style="display: none;">
+                        <div style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-bottom: 0.75rem;">Descriptor Details</div>
+                        <div style="font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text-muted); margin-bottom: 0.75rem;">
+                            <div style="margin-bottom: 0.4rem;"><span style="color: var(--skb-text);">Type:</span> <span id="desc-verify-type"></span></div>
+                            <div style="margin-bottom: 0.4rem;"><span style="color: var(--skb-text);">Descriptor Fingerprint:</span> <span id="desc-verify-fp"></span></div>
+                            <div style="margin-bottom: 0.4rem;"><span style="color: var(--skb-text);">Your Fingerprint:</span> <span id="desc-verify-my-fp"></span></div>
+                        </div>
+
+                        <div style="margin-bottom: 0.75rem;">
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Receive Addresses (first 3)</label>
+                            <div id="desc-verify-recv-addrs" style="background: var(--skb-bg-input); border-radius: var(--skb-radius-sm); padding: 0.6rem; font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); overflow-x: auto;"></div>
+                        </div>
+                        <div>
+                            <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Change Addresses (first 3)</label>
+                            <div id="desc-verify-change-addrs" style="background: var(--skb-bg-input); border-radius: var(--skb-radius-sm); padding: 0.6rem; font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); overflow-x: auto;"></div>
+                        </div>
+                        <div class="desc-import-save" id="desc-import-save">
+                            <label for="desc-import-save-name">Save this wallet</label>
+                            <div class="desc-import-save-row">
+                                <input type="text" id="desc-import-save-name" class="skb-input" maxlength="64" placeholder="Name, e.g. Family 2-of-3" spellcheck="false" autocomplete="off"
+                                       onkeydown="if(event.key==='Enter'){event.preventDefault();desc_saveImported();}">
+                                <button type="button" class="skb-btn skb-btn--primary" id="desc-import-save-btn" onclick="desc_saveImported()">Save Wallet</button>
+                            </div>
+                            <div id="desc-import-save-result" class="desc-recv-result" style="display: none;" aria-live="polite"></div>
+                            <div class="desc-import-save-note">Saved wallets live in the vault. The PSBT Signer checks transactions against them, and Show an address can use them.</div>
+                        </div>
+                        <button type="button" class="skb-btn" id="desc-verify-use-btn" style="width: 100%; margin-top: 1rem;" onclick="desc_useVerified()">Use This Descriptor (watch-only)</button>
+                        <div style="font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Opens it below with Receive (show and check addresses), address export, Bitcoin Core export, QR and Print PDF.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== GENERATE BUTTON (shared — single/multi only) ======== -->
+            <button type="button" class="skb-btn skb-btn--primary" id="desc-generate-btn" style="width: 100%; margin-bottom: 1rem;" onclick="desc_generate()">Generate Descriptor</button>
+
+            <!-- ======== OUTPUT CARD (shared) ======== -->
+            <div id="desc-output" style="display: none;">
+                <div id="desc-ms-custody" class="psbt-alert warning" role="alert" hidden style="margin-bottom: 1rem; line-height: 1.55;"></div>
+                <div class="skb-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <span style="font-size: 0.875rem; font-weight: 600; color: var(--skb-text);">Output Descriptor</span>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="skb-btn" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;" onclick="desc_copyDescriptor()">Copy</button>
+                            <button type="button" class="skb-btn" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;" id="desc-qr-toggle-btn" onclick="desc_toggleQR()">Show QR</button>
+                            <button type="button" class="skb-btn" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;" id="desc-close-btn" onclick="desc_closeOutput()" title="Put this wallet away">Close</button>
+                        </div>
+                    </div>
+                    <div id="desc-descriptor-text" style="background: var(--skb-bg-input); font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-primary); padding: 0.75rem; border-radius: var(--skb-radius-sm); border: 1px solid var(--skb-primary); word-break: break-all; line-height: 1.6; margin-bottom: 1rem; font-weight: 600;"></div>
+
+                    <div id="desc-qr-wrap" style="display: none; margin-bottom: 1rem; text-align: center;">
+                        <!-- QR format: the descriptor itself, or Specter Desktop's wallet
+                             import (Add Wallet → Import from wallet software → Scan QR
+                             code reads one QR code of {"label","descriptor"} JSON). -->
+                        <div class="desc-qr-fmt" role="radiogroup" aria-label="QR code format">
+                            <button type="button" class="skb-btn" id="desc-qr-fmt-plain" role="radio" aria-checked="true" onclick="desc_setQRFormat('plain')">Descriptor</button>
+                            <button type="button" class="skb-btn" id="desc-qr-fmt-specter" role="radio" aria-checked="false" onclick="desc_setQRFormat('specter')">For Specter</button>
+                        </div>
+                        <div id="desc-specter-opts" class="desc-specter-opts" hidden>
+                            <label for="desc-specter-name">Wallet name in Specter</label>
+                            <input type="text" id="desc-specter-name" class="skb-input" maxlength="64" spellcheck="false" autocomplete="off" oninput="desc_renderQR()">
+                            <p>In Specter Desktop: <b>Add Wallet &rarr; Import from wallet software &rarr; Scan QR code</b>, then <b>Continue</b>. Specter adds any key it doesn&rsquo;t know yet as a new device.</p>
+                            <p id="desc-specter-msg" class="desc-specter-msg" hidden></p>
+                        </div>
+                        <canvas id="desc-qr-canvas" style="max-width: 400px; width: 100%; height: auto; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);"></canvas>
+                    </div>
+
+                    <!-- How this wallet is built: read from the descriptor itself -->
+                    <div id="desc-composition" class="desc-composition" hidden></div>
+
+                    <div>
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Address Verification (first 5 receive)</label>
+                        <div id="desc-address-list" style="background: var(--skb-bg-input); border-radius: var(--skb-radius-sm); padding: 0.75rem; font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text); overflow-x: auto;"></div>
+                    </div>
+
+                    <!-- Receive: show one address (with QR) from this offline device, and check an address another wallet gives you -->
+                    <div id="desc-receive" class="desc-recv">
+                        <div class="desc-recv-head">Receive</div>
+                        <p class="desc-recv-note">Worked out here, offline, from the descriptor &mdash; so malware on an online computer can&rsquo;t swap it. This device can&rsquo;t see which addresses have been used: let your watch-only wallet pick the next unused one, then check it below.</p>
+
+                        <div class="desc-recv-block">
+                            <div class="desc-recv-sub">Show a receive address</div>
+                            <div class="desc-recv-index" id="desc-recv-index-row">
+                                <button type="button" class="skb-btn" onclick="desc_recvStep(-1)" aria-label="Previous address">&#8592;</button>
+                                <label for="desc-recv-index">Address #</label>
+                                <input type="number" id="desc-recv-index" class="skb-input" min="0" max="2147483647" step="1" value="0" inputmode="numeric" onchange="desc_recvShow()">
+                                <button type="button" class="skb-btn" onclick="desc_recvStep(1)" aria-label="Next address">&#8594;</button>
+                            </div>
+                            <div class="desc-recv-show">
+                                <canvas id="desc-recv-qr" width="220" height="220"></canvas>
+                                <div class="desc-recv-text">
+                                    <div class="desc-recv-label" id="desc-recv-label"></div>
+                                    <div class="desc-recv-addr" id="desc-recv-addr"></div>
+                                    <div class="desc-recv-hint">Compare every group with the sender&rsquo;s screen, not just the first and last few characters.</div>
+                                    <button type="button" class="skb-btn" id="desc-recv-copy" onclick="desc_recvCopy()" style="font-size: 0.75rem; padding: 0.3rem 0.75rem; margin-top: 0.5rem;">Copy address</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="desc-recv-block">
+                            <div class="desc-recv-sub">Check an address</div>
+                            <div class="desc-recv-check">
+                                <input type="text" id="desc-recv-check-input" class="skb-input" placeholder="Paste or scan the address your wallet wants to use" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') desc_recvCheck()">
+                                <button type="button" class="skb-btn" onclick="desc_recvScan()">Scan QR</button>
+                                <button type="button" class="skb-btn skb-btn--primary" id="desc-recv-check-btn" onclick="desc_recvCheck()">Check</button>
+                            </div>
+                            <div id="desc-recv-qr-area" style="display: none; margin-top: 0.75rem;">
+                                <div id="desc-recv-qr-reader" style="width: 100%; max-width: 480px; min-height: 240px; border-radius: var(--skb-radius-sm); overflow: hidden;"></div>
+                                <button type="button" class="skb-btn" style="margin-top: 0.5rem; font-size: 0.8125rem;" onclick="desc_recvStopScan()">Stop Scanner</button>
+                            </div>
+                            <div id="desc-recv-result" class="desc-recv-result" role="status" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Save this descriptor to the vault for the PSBT Signer -->
+                    <div id="desc-save-wallet" class="desc-recv">
+                        <div class="desc-recv-head">Save to Vault</div>
+                        <p class="desc-recv-note">Save this wallet so the PSBT Signer can show which of your wallets a transaction spends from, and confirm that its change comes back to you. The vault keeps the descriptor (public keys only), never a seed or passphrase.</p>
+                        <div class="desc-recv-check" style="margin-top: 0.75rem;">
+                            <input type="text" id="desc-save-name" class="skb-input" maxlength="64" placeholder="Wallet name, e.g. Family Vault 2-of-3" autocomplete="off" spellcheck="false" style="font-family: inherit;" onkeydown="if (event.key === 'Enter') desc_saveWallet()">
+                            <button type="button" class="skb-btn skb-btn--primary" id="desc-save-btn" onclick="desc_saveWallet()">Save Wallet</button>
+                        </div>
+                        <div id="desc-save-result" class="desc-recv-result" role="status" style="display: none;"></div>
+                    </div>
+
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 1rem; font-size: 0.8125rem; border: 1px dashed var(--skb-border);" onclick="desc_printPDF()">Print PDF</button>
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; font-size: 0.8125rem;" onclick="desc_exportTxt()">Export Descriptor (.txt)</button>
+                    <!-- Address list export (CSV). Hidden for Silent Payments, which have one static address. -->
+                    <div id="desc-addr-export">
+                        <div class="desc-addr-export-row">
+                            <button type="button" class="skb-btn" id="desc-addr-export-btn" onclick="desc_exportAddresses()">Export Addresses (.csv)</button>
+                            <label class="desc-addr-count-label" for="desc-addr-count">How many
+                                <input type="number" id="desc-addr-count" class="skb-input" min="1" max="10000" step="1" value="100" inputmode="numeric" aria-describedby="desc-addr-export-hint">
+                            </label>
+                        </div>
+                        <label style="display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="desc-addr-change" style="margin-top: 0.15rem;">
+                            <span>Also export the same number of change addresses</span>
+                        </label>
+                        <div id="desc-addr-export-hint" style="font-size: 0.75rem; color: var(--skb-text-dim); margin-top: 0.25rem;">Always starts at the wallet's first address (index 0). Up to 10,000. Saved as a .csv list (index, chain, path, address) for spreadsheets and watch-only tools. Holds addresses only, no keys.</div>
+                    </div>
+                    <!-- Bitcoin Core watch-only export (importdescriptors JSON) -->
+                    <button type="button" class="skb-btn" style="width: 100%; margin-top: 0.5rem; font-size: 0.8125rem;" onclick="desc_exportCore()">Export for Bitcoin Core (.json)</button>
+                    <label style="display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" id="desc-core-new-wallet" style="margin-top: 0.15rem;">
+                        <span>Brand-new wallet that has never received funds: skip Bitcoin Core's blockchain rescan. Leave unchecked if it may have been used; Core will then rescan from the start of the chain so no past transactions are missed.</span>
+                    </label>
+                    <details id="desc-core-help" style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--skb-text-muted);">
+                        <summary style="cursor: pointer;">How to import into Bitcoin Core</summary>
+                        <p style="margin: 0.5rem 0 0.25rem;">Copy the .json file to the computer running Bitcoin Core (v0.21 or later), then run these two commands in the folder holding the file. The first creates an empty watch-only wallet; the second imports the receive and change descriptors (1,000 addresses each).</p>
+                        <pre id="desc-core-cmds" style="background: var(--skb-bg-input); padding: 0.5rem; white-space: pre-wrap; word-break: break-all; font-family: var(--skb-mono); font-size: 0.7rem; color: var(--skb-text);">bitcoin-cli -named createwallet wallet_name=safekeep-watch disable_private_keys=true blank=true
+bitcoin-cli -rpcwallet=safekeep-watch importdescriptors "$(cat SAFEKEEP-CORE-IMPORT-….json)"</pre>
+                        <p style="margin: 0.25rem 0 0;">In the Bitcoin Core app, use Window → Console and drop the <code>bitcoin-cli</code> prefix; paste the file's contents in place of <code>"$(cat …)"</code>. Afterwards, check that <code>getnewaddress</code> returns the first receive address shown above.</p>
+                    </details>
+                    <div id="desc-export-status" style="display: none; text-align: center; font-size: 0.8125rem; margin-top: 0.5rem;"></div>
+                </div>
+            </div>
+
+            <!-- ======== PRINT-ONLY AREA (hidden on screen) ========
+                 Cypherpunk cold-storage layout matching the Armory/Seed Management
+                 print document (.desc-pd-* classes mirror .arm-pd-*). desc_printPDF()
+                 writes to the same ids by textContent/innerHTML — only the structure
+                 and styling changed here, not the JS. -->
+            <div id="desc-print-area" class="desc-print-only" style="display: none;">
+                <div class="desc-pd-head">
+                    <h2>SafeKeep Cold Storage Backup</h2>
+                    <div class="desc-pd-sub">Output Descriptor</div>
+                </div>
+
+                <!-- Checksum Word + Fingerprint (row hidden for multi-sig via JS) -->
+                <div id="desc-print-seed-row" class="desc-pd-row" style="display: flex;">
+                    <div class="desc-pd-box desc-pd-half">
+                        <div class="desc-pd-box-label">Final Seed Word (Checksum)</div>
+                        <span class="desc-pd-token" id="desc-print-checksum">---</span>
+                    </div>
+                    <div class="desc-pd-box desc-pd-half">
+                        <div class="desc-pd-box-label">Master Fingerprint</div>
+                        <span class="desc-pd-token" id="desc-print-fingerprint">--------</span>
+                    </div>
+                </div>
+
+                <!-- Passphrase (if any) -->
+                <div id="desc-print-passphrase-block" class="desc-pd-box" style="display: none;">
+                    <div class="desc-pd-box-label">Passphrase Applied</div>
+                    <div class="desc-pd-pp-val desc-print-passphrase" id="desc-print-passphrase"></div>
+                    <div class="desc-pd-note">Passphrase Fingerprint: <span id="desc-print-pp-fingerprint"></span></div>
+                </div>
+
+                <!-- Output Descriptor (continuous monospace, wraps inside the box) -->
+                <div class="desc-pd-box">
+                    <div class="desc-pd-box-label">Output Descriptor</div>
+                    <div class="desc-pd-descriptor" id="desc-print-descriptor"></div>
+                </div>
+
+                <!-- Descriptor QR — framed with quiet zone + bold caption -->
+                <div class="desc-pd-qr-frame" id="desc-print-qr-frame">
+                    <canvas id="desc-print-qr-canvas"></canvas>
+                    <div class="desc-pd-qr-caption">Output Descriptor Payload</div>
+                </div>
+
+                <!-- Receive Addresses -->
+                <div class="desc-pd-box">
+                    <div class="desc-pd-box-label">First Receive Addresses</div>
+                    <div class="desc-pd-addrs" id="desc-print-addresses"></div>
+                </div>
+
+                <!-- Footer -->
+                <div class="desc-pd-footer">
+                    <span>SafeKeep Cold Storage Backup</span>
+                    <span id="desc-print-date"></span>
+                </div>
+            </div>
+        </div>
+

@@ -1,0 +1,341 @@
+    /* (Privacy-mask CSS removed — replaced by .skb-seed-accordion
+       below. The blur-toggle pattern has been retired across the
+       entire suite; every seed-phrase display now uses the accordion
+       component for both shoulder-surfing protection and screen-real-
+       estate efficiency.) */
+
+    /* ============================================================
+       Seed Accordion — reusable expand/collapse seed display
+       ============================================================
+       Replaces the .privacy-mask blur pattern across the suite.
+       Shared markup shape (any tool that uses this just emits the
+       same shell — id and inner grid id are tool-specific):
+
+         <div class="skb-seed-accordion" id="<TOOL>-seed-accordion"
+              data-collapsed="1">
+           <button class="skb-seed-accordion__toggle" type="button"
+                   aria-expanded="false"
+                   onclick="seedAccordionToggle('<TOOL>-seed-accordion')">
+             <span class="skb-seed-accordion__summary">
+               <span class="skb-seed-accordion__label">Last word</span>
+               <span class="skb-seed-accordion__last-word"
+                     data-role="last-word">—</span>
+               <span class="skb-seed-accordion__sep">·</span>
+               <span class="skb-seed-accordion__fp-label">fingerprint</span>
+               <span class="skb-seed-accordion__fp"
+                     data-role="fingerprint">--------</span>
+             </span>
+             <span class="skb-seed-accordion__chevron"><span
+                   class="skb-seed-accordion__show">Show words</span><span
+                   class="skb-seed-accordion__hide">Hide words</span></span>
+           </button>
+           <div class="skb-seed-accordion__panel">
+             <div class="skb-seed-accordion__panel-inner">
+               <div class="bip85-out-grid"
+                    id="<TOOL>-seed-grid"><!-- cells --></div>
+             </div>
+           </div>
+         </div>
+
+       Behavior is driven entirely by the data-collapsed attribute on
+       the wrapper. data-collapsed="1" → panel max-height 0 (hidden);
+       data-collapsed="0" → max-height up to a generous bound that
+       accommodates a 24-word grid. The chevron rotates 180° on the
+       open state.
+
+       Print-time the accordion always renders fully expanded (the
+       printed page should never have a clickable toggle). */
+    .skb-seed-accordion {
+      border: 2px solid var(--skb-border);
+      border-radius: var(--skb-radius-sm);
+      background: var(--skb-bg-input);
+      overflow: hidden;
+      margin-bottom: 0.6rem;
+    }
+    .skb-seed-accordion__toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.55rem 0.85rem;
+      background: transparent;
+      border: 0;
+      color: var(--skb-text);
+      cursor: pointer;
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      text-align: left;
+      transition: background 120ms ease;
+    }
+    .skb-seed-accordion__toggle:hover {
+      background: var(--skb-bg-secondary, rgba(0,0,0,0.06));
+    }
+    .skb-seed-accordion__toggle:focus-visible {
+      outline: 2px solid var(--skb-primary);
+      outline-offset: -2px;
+    }
+    .skb-seed-accordion__summary {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .skb-seed-accordion__label,
+    .skb-seed-accordion__fp-label {
+      font-size: 0.6875rem;
+      color: var(--skb-text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .skb-seed-accordion__last-word {
+      font-weight: 700;
+      color: var(--skb-text);
+    }
+    .skb-seed-accordion__sep {
+      color: var(--skb-text-dim);
+      flex-shrink: 0;
+    }
+    .skb-seed-accordion__fp {
+      font-weight: 800;
+      color: var(--skb-secondary, var(--skb-primary));
+      letter-spacing: 0.1em;
+      font-family: var(--skb-mono);
+    }
+    /* "Show words" / "Hide words": a labelled button instead of a bare
+       caret, so it's clear the row reveals the seed. The label follows
+       data-collapsed, so code that collapses an accordion needs no change. */
+    .skb-seed-accordion__chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.3rem 0.8rem;
+      border: 1px solid var(--skb-border);
+      border-radius: var(--skb-radius-sm);
+      background: var(--skb-bg-card, transparent);
+      font-family: var(--skb-sans, inherit);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--skb-text);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 120ms ease, color 120ms ease;
+    }
+    .skb-seed-accordion__toggle:hover .skb-seed-accordion__chevron {
+      border-color: var(--skb-primary);
+      color: var(--skb-primary);
+    }
+    .skb-seed-accordion__hide { display: none; }
+    .skb-seed-accordion[data-collapsed="0"] .skb-seed-accordion__show { display: none; }
+    .skb-seed-accordion[data-collapsed="0"] .skb-seed-accordion__hide { display: inline; }
+
+    /* Panel — height transition.
+       Uses the `grid-template-rows: 0fr → 1fr` pattern instead of
+       a max-height pinch. Why: the previous design transitioned
+       max-height from 0 → 1400px over 0.22s, but real seed grids
+       are ~200-300px tall, so the timeline spent its first ~85%
+       animating empty space before the content's true height was
+       crossed. Visually that read as "instant pop" on open and a
+       "smooth glide" on close — the asymmetry the user reported.
+       grid-template-rows interpolates the row's height from 0 to
+       the actual content height, so open and close mirror each
+       other to the millisecond.
+       Requires the inner panel to declare `min-height: 0` (so the
+       grid item can collapse below its min-content height) and
+       `overflow: hidden` (to clip its own content while the row
+       is shorter than its natural height). Chromium has supported
+       fr-unit interpolation since v122 (Feb 2024), well below the
+       portable ungoogled-chromium baseline. */
+    .skb-seed-accordion__panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      overflow: hidden;
+      transition: grid-template-rows 0.22s ease;
+    }
+    .skb-seed-accordion[data-collapsed="0"] .skb-seed-accordion__panel {
+      grid-template-rows: 1fr;
+    }
+    .skb-seed-accordion__panel-inner {
+      /* The grid-row trick relies on these two: min-height:0 lets
+         the row shrink below the content's min-content height
+         during the closed state; overflow:hidden clips the seed
+         grid while the row is mid-animation so cells don't poke
+         out below the wrapper's border. */
+      min-height: 0;
+      overflow: hidden;
+      /* Vertical padding is gated on the [data-collapsed="0"]
+         override below. The grid track collapses to 0px when the
+         wrapper is closed, but with box-sizing:border-box the
+         inner's padding still reserves space (padding can't be
+         negative, so even with min-height:0 the inner measures at
+         least padding-top + padding-bottom tall). That residual
+         ~24px is what was leaving the top row of seed words
+         peeking out through the collapsed wrapper. Stripping the
+         vertical padding when closed makes the wrapper measure
+         truly 0px. Horizontal padding stays put unconditionally —
+         it doesn't contribute to the height and keeps the seed
+         grid indented from the wrapper's left edge. */
+      padding: 0 0.85rem;
+      /* Transition the padding in lockstep with the grid-row
+         transition so the inner's natural height shrinks at the
+         same rate as the row track. Without this the padding
+         would snap to 0 the instant the data-collapsed flips,
+         producing a tiny visual hiccup at the start of the close
+         animation. */
+      transition: padding 0.22s ease;
+    }
+    .skb-seed-accordion[data-collapsed="0"] .skb-seed-accordion__panel-inner {
+      padding: 0.7rem 0.85rem 0.85rem;
+    }
+    @media print {
+      /* Print always shows the full grid — no toggle, no animation.
+         Bypass the grid layout entirely so the printer renders the
+         panel as a normal flow block at its natural height. */
+      .skb-seed-accordion__toggle,
+      .skb-seed-accordion__chevron { display: none !important; }
+      .skb-seed-accordion__panel {
+        display: block !important;
+        grid-template-rows: none !important;
+        overflow: visible !important;
+      }
+      .skb-seed-accordion {
+        border: 0 !important;
+        background: transparent !important;
+      }
+      .skb-seed-accordion__panel-inner {
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+    }
+
+    .bip85-out-cell {
+      position: relative;
+    }
+    .bip85-out-num {
+      position: absolute;
+      top: 4px;
+      left: 8px;
+      font-size: 0.6875rem;
+      color: var(--skb-text-muted);
+      font-family: var(--skb-mono);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .bip85-out-word {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 1.1rem 0.5rem 0.4rem;
+      background: var(--skb-bg-input);
+      border: 1px solid var(--skb-primary);
+      border-radius: var(--skb-radius-sm);
+      color: var(--skb-primary);
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .rst-autocomplete {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: var(--skb-bg-card);
+      border: 1px solid var(--skb-primary);
+      border-top: none;
+      border-radius: 0 0 var(--skb-radius-sm) var(--skb-radius-sm);
+      max-height: 120px;
+      overflow-y: auto;
+      z-index: 10;
+      display: none;
+    }
+    .rst-autocomplete-item {
+      padding: 0.35rem 0.5rem;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      color: var(--skb-text);
+      cursor: pointer;
+    }
+    .rst-autocomplete-item:hover,
+    .rst-autocomplete-item.selected,
+    .rst-autocomplete-item.active {
+      background: var(--skb-primary);
+      color: #000;
+    }
+    .rst-status {
+      font-size: 0.8125rem;
+      min-height: 1.2em;
+      text-align: center;
+      font-family: var(--skb-mono);
+    }
+    .rst-status.valid {
+      color: var(--skb-primary);
+    }
+    .rst-status.invalid {
+      color: var(--skb-danger);
+    }
+
+    /* Share tools' guided flow (shared/share-flow-ui.js, SHARE_TOOLS_DESIGN.md) */
+    .skb-wordboxes .rst-cell input.wrong { border-color: var(--skb-danger); color: var(--skb-danger); background: rgba(239, 68, 68, 0.12); }
+    /* The app's focus ring (section 5 below) uses !important; a wrong word
+       keeps its red border while it has focus. */
+    .skb-wordboxes .rst-cell input.wrong:focus { border-color: var(--skb-danger) !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+    .skb-wordboxes .rst-cell input.right { border-color: var(--skb-secondary); color: var(--skb-secondary); }
+    .sf-card { padding: 1.5rem; }
+    .sf-progress { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
+    .sf-chip {
+      font-family: var(--skb-mono); font-size: 0.75rem; letter-spacing: 0.04em;
+      padding: 0.25rem 0.6rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted);
+    }
+    .sf-chip.current { border-color: var(--skb-primary); color: var(--skb-primary); }
+    .sf-chip.done { border-color: var(--skb-secondary); color: var(--skb-secondary); }
+    .sf-head { margin-bottom: 0.75rem; }
+    .sf-title { font-size: 1.375rem; font-weight: 700; color: var(--skb-text); }
+    .sf-sub { font-size: 0.9375rem; color: var(--skb-text-muted); margin-top: 0.3rem; line-height: 1.5; }
+    .sf-meta { font-size: 0.875rem; color: var(--skb-text-muted); margin-bottom: 1rem; }
+    .sf-fp { font-family: var(--skb-mono); color: var(--skb-secondary); letter-spacing: 0.06em; }
+    .sf-words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+    .sf-words--wide { grid-template-columns: repeat(4, 1fr); }
+    .sf-word {
+      display: flex; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0.75rem;
+      background: var(--skb-bg-input); border: 1px solid var(--skb-border);
+    }
+    .sf-word-num { font-family: var(--skb-mono); font-size: 0.75rem; color: var(--skb-text-muted); min-width: 1.5rem; text-align: right; }
+    .sf-word-text { font-family: var(--skb-mono); font-size: 1.0625rem; font-weight: 600; color: var(--skb-text); }
+    .sf-boxes { margin-bottom: 0.5rem; }
+    .sf-tools { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .sf-tools .skb-btn { font-size: 0.8125rem; padding: 0.4rem 0.9rem; }
+    .sf-qr { text-align: center; margin-bottom: 1rem; }
+    .sf-qr canvas { width: 260px; height: auto; background: #fff; padding: 8px; }
+    .sf-reader { width: 100%; max-width: 420px; min-height: 260px; background: #000; margin-bottom: 1rem; overflow: hidden; }
+    .sf-status { font-size: 0.875rem; padding: 0.6rem 0.8rem; margin-bottom: 1rem; line-height: 1.5; border: 1px solid var(--skb-border); }
+    .sf-status.ok { color: var(--skb-secondary); border-color: var(--skb-secondary); background: rgba(34, 197, 94, 0.08); }
+    .sf-status.error { color: var(--skb-danger); border-color: var(--skb-danger); background: rgba(239, 68, 68, 0.08); }
+    .sf-status.info { color: var(--skb-text-muted); }
+    .sf-actions { display: flex; gap: 0.75rem; }
+    .sf-actions .skb-btn { flex: 1; width: auto; }
+    .sf-primary { width: 100%; padding: 0.75rem; font-size: 1rem; font-weight: 700; }
+    .sf-footer { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--skb-border); }
+    .sf-quiet { background: transparent; color: var(--skb-text-muted); border: 1px solid var(--skb-border); font-size: 0.8125rem; }
+    .sf-counts { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .sf-counts-label { font-size: 0.875rem; color: var(--skb-text-muted); margin-right: 0.25rem; }
+    .sf-count { min-width: 3rem; background: var(--skb-bg-input); color: var(--skb-text); }
+    .sf-count.active { background: var(--skb-primary); color: #000; font-weight: 600; }
+    .sf-share-block { margin-bottom: 1rem; }
+    .sf-share-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .sf-share-head .skb-btn { font-size: 0.8125rem; padding: 0.3rem 0.8rem; }
+    .sf-share-label { font-size: 0.875rem; font-weight: 600; color: var(--skb-text); }
+    .sf-field { margin-bottom: 1rem; max-width: 520px; }
+    .sf-field-label { display: block; font-size: 0.875rem; color: var(--skb-text-muted); margin-bottom: 0.35rem; }
+    .sf-field input { width: 100%; box-sizing: border-box; padding: 0.55rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem; }
+    .sf-reveal { margin-bottom: 1rem; }
+    .sf-reveal .skb-btn { font-size: 0.875rem; padding: 0.45rem 1rem; }
+    .sf-reveal .sf-words { margin-top: 0.75rem; }
+    .sf-reveal-label { font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-top: 0.25rem; }
+    .sf-done { margin: 0.5rem 0 1.25rem; padding-left: 1.25rem; color: var(--skb-text); font-size: 0.9375rem; line-height: 1.8; }
+

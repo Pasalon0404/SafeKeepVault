@@ -1,0 +1,60 @@
+
+
+<!-- ======== FACTORY RESET MODAL (3-phase: quiz / cooldown / destroy) ======== -->
+<div class="reset-modal-overlay" id="reset-modal">
+    <div class="reset-modal">
+        <h3>&#9888; Factory Reset</h3>
+
+        <!-- ---- Phase 1: Proof-of-Backup Quiz ---- -->
+        <div class="reset-phase active" id="reset-phase-quiz">
+            <p><strong style="color: var(--skb-text);">Factory reset will permanently destroy this vault.</strong> Before continuing, you must prove you have your backup.</p>
+            <p class="reset-quiz-help">Type the exact word at each position from your written-down recovery seed. Indices are randomized every time this dialog opens.</p>
+            <div class="reset-quiz-grid" id="reset-quiz-grid">
+                <!-- Three rows injected by _resetBuildQuiz() -->
+            </div>
+            <div id="reset-quiz-error" style="display:none; color: var(--skb-danger); font-size: 0.85rem; margin: 0 0 1rem; font-weight: 600;"></div>
+            <div class="reset-modal-actions">
+                <button type="button" class="skb-btn btn-secondary" onclick="hideResetModal()">Cancel</button>
+                <button type="button" class="btn-danger" id="reset-quiz-submit" onclick="_resetSubmitQuiz()">Verify Backup</button>
+            </div>
+        </div>
+
+        <!-- ---- Phase 2: Cooldown + DESTROY ---- -->
+        <div class="reset-phase" id="reset-phase-cooldown">
+            <p>Backup verified. The vault will not be erased until the cooldown completes <em>and</em> you type the destruction word.</p>
+            <div class="reset-cooldown-banner">
+                <div class="reset-cooldown-label">Cooldown</div>
+                <div class="reset-cooldown-timer" id="reset-cooldown-timer">30</div>
+                <div class="reset-cooldown-label" id="reset-cooldown-sub">seconds remaining &mdash; you can still cancel</div>
+            </div>
+            <button type="button" class="reset-cancel-giant" id="reset-cancel-giant" onclick="hideResetModal()">&#10006; Cancel Reset</button>
+            <div class="reset-destroy-row" id="reset-destroy-row">
+                <p class="reset-destroy-prompt">Cooldown complete. Type <strong>DESTROY</strong> (case-sensitive) to permanently shred the vault:</p>
+                <input type="text" class="reset-confirm-input" id="reset-destroy-input"
+                       placeholder="Type DESTROY" autocomplete="off" spellcheck="false"
+                       oninput="_resetCheckDestroy()">
+                <button type="button" class="btn-danger" id="reset-execute-btn" disabled onclick="doFactoryReset()" style="width:100%; padding:0.85rem; font-weight:800;">Erase Everything</button>
+            </div>
+        </div>
+
+        <!-- Legacy hidden input retained so any stray external code that
+             references it (boot scripts, e2e harness) doesn't crash. -->
+        <input type="hidden" id="reset-confirm-input">
+    </div>
+</div>
+
+
+<!-- ======== SHARD LEAVE-WITHOUT-VERIFYING WARNING MODAL ========
+     When the user has made XOR shares but not yet checked every one,
+     leaving the tool, Cancel or a reset shows this warning first.
+     "Leave Anyway" discards the shares. See _shardSoftIntercept(). -->
+<div class="reset-modal-overlay shard-warn-overlay" id="shard-leave-warning-modal">
+    <div class="reset-modal shard-warn-modal">
+        <h3>&#9888; Leave without checking your shares?</h3>
+        <p><strong style="color: var(--skb-text);">You haven&rsquo;t checked every share against your paper yet.</strong> One wrong word in one share can make your seed impossible to recover. If you leave now, these shares are gone and you&rsquo;ll need to make new ones to check them.</p>
+        <div class="reset-modal-actions" style="flex-direction: column; gap: 0.6rem;">
+            <button type="button" class="btn-danger" id="shard-warn-cancel-btn" onclick="_shardWarnCancel()" style="width: 100%; padding: 0.85rem; font-weight: 700;">Go Back and Check</button>
+            <button type="button" class="skb-btn btn-secondary" id="shard-warn-leave-btn" onclick="_shardWarnLeaveAnyway()" style="width: 100%; padding: 0.7rem; border: 1px solid var(--skb-border); background: transparent; color: var(--skb-text-muted);">Leave Anyway</button>
+        </div>
+    </div>
+</div>

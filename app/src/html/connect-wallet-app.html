@@ -1,0 +1,38 @@
+        <!-- ======== CONNECT A WALLET APP (redesign 2026-11) ======== -->
+        <div id="state-connect">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">Connect a<span>Wallet App</span></h2>
+                <p class="tool-hero-subtitle">Watch-only setup</p>
+                <p class="tool-hero-desc">Pick the app on your phone or computer. SafeKeep shows exactly the QR code that app reads, and the app becomes a watch-only wallet: it sees your balance and makes transactions for SafeKeep to sign, but never holds your keys.</p>
+            </div>
+            <div class="cn-apps" role="radiogroup" aria-label="Wallet app">
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="bluewallet" onclick="connect_pick('bluewallet')"><b>Blue Wallet</b><span>Phone</span></button>
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="electrum" onclick="connect_pick('electrum')"><b>Electrum</b><span>Desktop</span></button>
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="nunchuk" onclick="connect_pick('nunchuk')"><b>Nunchuk</b><span>Phone or desktop</span></button>
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="sparrow" onclick="connect_pick('sparrow')"><b>Sparrow</b><span>Desktop</span></button>
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="specter" onclick="connect_pick('specter')"><b>Specter</b><span>Desktop, with a file</span></button>
+                <button type="button" class="cn-app" role="radio" aria-checked="false" data-app="other" onclick="connect_pick('other')"><b>Another wallet</b><span>Choose the format yourself</span></button>
+            </div>
+            <div class="skb-card cn-detail" id="cn-detail" hidden>
+                <div class="cn-opts" id="cn-opts">
+                    <div>
+                        <label for="cn-type">Address type</label>
+                        <select id="cn-type" onchange="connect_renderSteps()">
+                            <option value="84" selected>Native SegWit (bc1q…), the usual choice</option>
+                            <option value="86">Taproot (bc1p…)</option>
+                            <option value="49">Nested SegWit (3…)</option>
+                            <option value="44">Legacy (1…)</option>
+                        </select>
+                    </div>
+                    <div id="cn-kind-wrap">
+                        <label for="cn-kind">Wallet</label>
+                        <select id="cn-kind" onchange="connect_renderSteps()">
+                            <option value="single" selected>Single-sig: this seed alone</option>
+                            <option value="multi">Multisig: SafeKeep as one cosigner</option>
+                        </select>
+                    </div>
+                </div>
+                <ol class="cn-steps" id="cn-steps"></ol>
+                <button type="button" class="skb-btn skb-btn--primary cn-go" onclick="connect_go()">Show the QR code</button>
+            </div>
+        </div>

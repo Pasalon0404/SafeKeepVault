@@ -1,0 +1,323 @@
+/* =====================================================================
+   SKB POLISH LAYER — visual refinement only (screen, never print)
+   ---------------------------------------------------------------------
+   Loaded LAST so it wins the cascade over the older "brutalist" rules
+   (zero radius, 2px borders, all-caps mono labels). Everything here is
+   presentation: no layout-critical widths, no display changes on tool
+   panels, no ids. Wrapped in @media screen so no printout can change.
+   Sidebar-mode rules (html.skb-sidebar-fits body.tool-active …) are more
+   specific than anything here and keep control of the compact sidebar.
+   ===================================================================== */
+@media screen {
+
+  /* ---------- 1. Tokens: refined palette, type scale, radii, motion ---------- */
+  :root {
+    --skb-sans: 'SKB Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --skb-mono: 'SKB JetBrains Mono', 'SF Mono', ui-monospace, 'Fira Code', 'DejaVu Sans Mono', monospace;
+
+    --skb-bg-primary:   #0a0a0c;
+    --skb-bg-secondary: #111114;
+    --skb-bg-tertiary:  #17171b;
+    --skb-bg-input:     #0e0e11;
+    --skb-border:       #25252c;
+    --skb-border-hover: #3a3a44;
+
+    --skb-text:       #ececf1;
+    --skb-text-muted: #a1a1aa;
+    --skb-text-dim:   #71717a;
+
+    /* Bitcoin orange stays the single accent. Material-era teal / purple /
+       pink retired for calmer semantic colors. */
+    --skb-secondary:       #34d399;
+    --skb-secondary-hover: #6ee7b7;
+    --skb-secondary-muted: rgba(52, 211, 153, 0.10);
+    --skb-danger:          #f87171;
+    --skb-danger-muted:    rgba(248, 113, 113, 0.10);
+    --skb-info:            #60a5fa;
+    --skb-info-muted:      rgba(96, 165, 250, 0.10);
+    --skb-passphrase-active:       #a78bfa;
+    --skb-passphrase-active-muted: rgba(167, 139, 250, 0.12);
+    --skb-passphrase-active-glow:  rgba(167, 139, 250, 0.28);
+
+    --skb-surface-tool:       #121216;
+    --skb-surface-tool-hover: #17171c;
+
+    --skb-radius-sm: 8px;
+    --skb-radius-md: 12px;
+    --skb-radius-lg: 14px;
+
+    --skb-shadow:    0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 40px -20px rgba(0, 0, 0, 0.75);
+    --skb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --skb-transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --skb-ring: 0 0 0 2px var(--skb-bg-primary), 0 0 0 4px rgba(247, 147, 26, 0.55);
+
+    /* 7-step type scale (inline sizes were snapped onto these) */
+    --fs-2xs: 0.6875rem;  /* 11px */
+    --fs-xs:  0.75rem;    /* 12px */
+    --fs-sm:  0.8125rem;  /* 13px */
+    --fs-md:  0.9375rem;  /* 15px */
+    --fs-lg:  1.125rem;   /* 18px */
+    --fs-xl:  1.5rem;     /* 24px */
+    --fs-2xl: 1.875rem;   /* 30px */
+  }
+  :root { --skb-bg-card: var(--skb-bg-secondary); }   /* both themes */
+  [data-theme="light"] {
+    --skb-bg-primary:   #f6f6f8;
+    --skb-bg-secondary: #ffffff;
+    --skb-bg-tertiary:  #f2f2f5;
+    --skb-bg-input:     #ffffff;
+    --skb-border:       #e2e2e8;
+    --skb-border-hover: #c8c8d0;
+    --skb-text:         #16161a;
+    --skb-text-muted:   #52525b;
+    --skb-text-dim:     #71717a;
+    --skb-secondary:       #059669;
+    --skb-secondary-hover: #047857;
+    --skb-secondary-muted: rgba(5, 150, 105, 0.08);
+    --skb-danger:          #dc2626;
+    --skb-danger-muted:    rgba(220, 38, 38, 0.07);
+    --skb-info:            #2563eb;
+    --skb-info-muted:      rgba(37, 99, 235, 0.07);
+    --skb-passphrase-active:       #7c3aed;
+    --skb-passphrase-active-muted: rgba(124, 58, 237, 0.08);
+    --skb-passphrase-active-glow:  rgba(124, 58, 237, 0.22);
+    --skb-surface-tool:       #ffffff;
+    --skb-surface-tool-hover: #fafafb;
+    --skb-shadow:    0 1px 2px rgba(16, 16, 24, 0.04), 0 10px 30px -16px rgba(16, 16, 24, 0.16);
+    --skb-shadow-sm: 0 1px 2px rgba(16, 16, 24, 0.06);
+    --skb-ring: 0 0 0 2px #ffffff, 0 0 0 4px rgba(216, 124, 20, 0.5);
+  }
+
+  /* ---------- 2. Base ---------- */
+  body {
+    font-family: var(--skb-sans);
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    text-rendering: optimizeLegibility;
+    background:
+      radial-gradient(1100px 520px at 50% -240px, rgba(247, 147, 26, 0.07), transparent 65%),
+      var(--skb-bg-primary);
+    background-attachment: fixed;
+  }
+  [data-theme="light"] body {
+    background:
+      radial-gradient(1100px 520px at 50% -240px, rgba(216, 124, 20, 0.06), transparent 65%),
+      var(--skb-bg-primary);
+  }
+  ::selection { background: rgba(247, 147, 26, 0.30); }
+  code, kbd, samp, pre { font-family: var(--skb-mono); }
+  /* Amounts, fingerprints and counters line up digit-for-digit */
+  .psbt-review-value, .psbt-verify-card__stat-value, .dash-fingerprint-badge,
+  #dash-word-count, .dash-status-vfp__value { font-variant-numeric: tabular-nums; }
+
+  /* ---------- 3. Surfaces ---------- */
+  .skb-card {
+    border-radius: var(--skb-radius-lg);
+    border: 1px solid var(--skb-border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0) 120px), var(--skb-bg-secondary);
+    box-shadow: var(--skb-shadow);
+  }
+  [data-theme="light"] .skb-card { background: var(--skb-bg-secondary); }
+
+  /* ---------- 4. Buttons: one family, three intents ---------- */
+  /* Baseline padding for bare .skb-btn (the global * reset zeroed it, so
+     ~130 buttons were only as tall as their text). :where() = zero
+     specificity: any class rule or inline padding still wins. */
+  :where(button.skb-btn) { padding: 0.5rem 0.75rem; }
+  .skb-btn, button.skb-btn, .skb-btn--primary, .skb-btn-primary, .skb-btn-secondary,
+  .skb-btn-danger, .skb-btn-sm, .btn-secondary, .btn-danger, .dash-pp-btn {
+    border-radius: var(--skb-radius-sm) !important;
+    font-family: var(--skb-sans);
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    transition: background-color var(--skb-transition), border-color var(--skb-transition),
+                color var(--skb-transition), box-shadow var(--skb-transition), transform 80ms ease,
+                filter var(--skb-transition);
+  }
+  .skb-btn-primary, .skb-btn--primary {
+    border: 1px solid transparent !important;
+    background: var(--skb-primary);
+    color: #111;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 20px -10px rgba(247, 147, 26, 0.6) !important;
+  }
+  .skb-btn-primary:hover:not(:disabled), .skb-btn--primary:hover:not(:disabled) { filter: brightness(1.07); }
+  .skb-btn-secondary, .btn-secondary { border: 1px solid var(--skb-border) !important; }
+  .skb-btn-secondary:hover:not(:disabled), .btn-secondary:hover:not(:disabled) { border-color: var(--skb-border-hover) !important; }
+  .skb-btn:focus-visible, .skb-btn-primary:focus-visible, .skb-btn--primary:focus-visible,
+  .skb-btn-secondary:focus-visible, .skb-btn-danger:focus-visible, .btn-secondary:focus-visible,
+  .btn-danger:focus-visible, .dash-pp-btn:focus-visible, .dash-tool-card:focus-visible,
+  .dash-advanced-toggle:focus-visible {
+    outline: none !important;
+    box-shadow: var(--skb-ring) !important;
+  }
+
+  /* ---------- 5. Form fields ---------- */
+  input[type="text"], input[type="password"], input[type="number"], input[type="search"],
+  input:not([type]), textarea, select {
+    border-radius: var(--skb-radius-sm);
+    transition: border-color var(--skb-transition), box-shadow var(--skb-transition), background-color var(--skb-transition);
+  }
+  input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus,
+  input[type="search"]:focus, input:not([type]):focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: rgba(247, 147, 26, 0.65) !important;
+    box-shadow: 0 0 0 3px rgba(247, 147, 26, 0.14);
+  }
+  input::placeholder, textarea::placeholder { color: var(--skb-text-dim); opacity: 1; }
+
+  /* ---------- 6. Tool headers ---------- */
+  .tool-hero { border-bottom: 1px solid var(--skb-border); }
+  .tool-hero-title {
+    font-family: var(--skb-sans);
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .tool-hero-subtitle {
+    font-family: var(--skb-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--skb-primary);
+    opacity: 0.9;
+  }
+  .tool-hero-desc {
+    font-size: var(--fs-md);
+    line-height: 1.6;
+    color: var(--skb-text-muted);
+    opacity: 1;
+  }
+  .tool-hero-recovery-badge { border-radius: 999px; }
+
+  /* ---------- 7. Dashboard ---------- */
+  .dash-tool-grid { gap: 0.75rem; }
+  .dash-tool-card {
+    border: 1px solid var(--skb-border);
+    border-radius: var(--skb-radius-md);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0)), var(--skb-surface-tool);
+    transition: border-color var(--skb-transition), background-color var(--skb-transition),
+                box-shadow var(--skb-transition), transform var(--skb-transition);
+  }
+  .dash-tool-card:hover {
+    border-color: rgba(247, 147, 26, 0.45);
+    transform: translateY(-1px);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(247, 147, 26, 0.10);
+  }
+  .dash-tool-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid rgba(247, 147, 26, 0.22);
+    border-radius: 10px;
+    background: rgba(247, 147, 26, 0.07);
+    color: var(--skb-primary);
+  }
+  .dash-tool-icon svg { width: 1.25rem; height: 1.25rem; }
+  .dash-tool-card:hover .dash-tool-icon { border-color: rgba(247, 147, 26, 0.5); color: var(--skb-primary); }
+  .dash-tool-name {
+    font-family: var(--skb-sans);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .dash-tool-subtitle {
+    display: block;
+    font-family: var(--skb-sans);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--skb-text-muted);
+  }
+  .dash-tool-subtitle::first-letter { text-transform: uppercase; }
+  .dash-tool-chevron { display: inline-flex; opacity: 0.35; color: var(--skb-text-dim); }
+  .dash-tool-chevron svg { width: 1rem; height: 1rem; }
+  .dash-tool-card:hover .dash-tool-chevron { opacity: 1; color: var(--skb-primary); }
+
+  .dash-advanced { border-radius: var(--skb-radius-md); }
+  .dash-advanced-toggle { font-family: var(--skb-sans); border-radius: var(--skb-radius-md); }
+  .dash-advanced-chevron svg { width: 1.1rem; height: 1.1rem; }
+
+  /* Task groups inside the Advanced Tools drawer */
+  .dash-tool-group-label {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.9rem 0 -0.15rem;
+    font-family: var(--skb-sans);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--skb-text-dim);
+  }
+  .dash-tool-group-label::after { content: ''; flex: 1; height: 1px; background: var(--skb-border); }
+  .dash-tool-group-label:first-child { margin-top: 0.1rem; }
+
+  /* ---------- 8. Status bar → status chips ---------- */
+  .dash-status-bar {
+    background: rgba(10, 10, 12, 0.72);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+    border-bottom: 1px solid var(--skb-border);
+  }
+  [data-theme="light"] .dash-status-bar { background: rgba(255, 255, 255, 0.75); }
+  .dash-status-bar-inner { font-size: 10.5px; letter-spacing: 0.1em; }
+  .dash-status-indicators { gap: 0.5rem; flex-wrap: wrap; }
+  .dash-status-bar .dash-status-dot,
+  .dash-status-bar .dash-status-vfp {
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--skb-border);
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .dash-status-bar .dash-status-dot .dot,
+  .dash-status-bar .dash-status-vfp::before {
+    border-radius: 50% !important;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+  }
+
+  /* ---------- 9. Seed words: premium tiles, hidden from shoulder-surfing ---------- */
+  .bip85-out-grid, .backup-word-grid, .xrr-result-grid { gap: 0.5rem; position: relative; }
+  .bip85-out-cell, .backup-word, .xrr-result-cell {
+    border: 1px solid var(--skb-border);
+    border-radius: 10px;
+    background: var(--skb-bg-tertiary);
+  }
+  .bip85-out-word, .backup-word-text, .xrr-result-word {
+    font-family: var(--skb-mono);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    transition: color 180ms ease, text-shadow 180ms ease;
+  }
+  @media (hover: hover) {
+    /* Words stay blurred until the pointer is over the grid. The QR code
+       and the copy/print actions are unaffected. */
+    .bip85-out-grid:not(:hover):not(:focus-within) .bip85-out-word,
+    .backup-word-grid:not(:hover):not(:focus-within) .backup-word-text,
+    .xrr-result-grid:not(:hover):not(:focus-within) .xrr-result-word {
+      color: transparent !important;
+      text-shadow: 0 0 9px var(--skb-text);
+    }
+    .bip85-out-grid:has(.bip85-out-word):not(:hover):not(:focus-within)::after,
+    .backup-word-grid:has(.backup-word-text):not(:hover):not(:focus-within)::after,
+    .xrr-result-grid:has(.xrr-result-word):not(:hover):not(:focus-within)::after {
+      content: 'Hover to reveal';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font: 600 var(--fs-xs) / 1 var(--skb-sans);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--skb-text);
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+    }
+  }
+
+  /* ---------- 10. Motion ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+}

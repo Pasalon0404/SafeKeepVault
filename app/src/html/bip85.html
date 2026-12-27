@@ -1,0 +1,192 @@
+        <!-- ============================================
+             STATE: BIP-85 CHILD SEED (Tool 3)
+             ============================================ -->
+        <div id="state-bip85">
+            <div class="tool-hero">
+                <h2 class="tool-hero-title">BIP-85 Child<span>Seeds</span></h2>
+                <p class="tool-hero-subtitle">Child Seed Derivation</p>
+                <p class="tool-hero-desc">Derive deterministic child seed phrases using the BIP-85 standard. Generate isolated wallets for different purposes while backing up only a single master.</p>
+            </div>
+
+            <div class="skb-card">
+                <div style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Master Seed</label>
+                    <!-- Seed Accordion (replaces .privacy-mask blur). Wrapper id is
+                         bip85-master-accordion; inner grid keeps id="bip85-master-grid". -->
+                    <div class="skb-seed-accordion" id="bip85-master-accordion" data-collapsed="1">
+                        <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                onclick="seedAccordionToggle('bip85-master-accordion')">
+                            <span class="skb-seed-accordion__summary">
+                                <span class="skb-seed-accordion__label">Last word</span>
+                                <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                <span class="skb-seed-accordion__sep">·</span>
+                                <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                            </span>
+                            <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                        </button>
+                        <div class="skb-seed-accordion__panel">
+                            <div class="skb-seed-accordion__panel-inner">
+                                <div class="bip85-out-grid" id="bip85-master-grid">
+                                    <div style="grid-column: 1 / -1; text-align: center; padding: 1rem; color: var(--skb-text-muted); font-size: 0.875rem;">No master seed loaded.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted);">BIP-39 Passphrase (optional)</label>
+                        <div style="display: flex; gap: 0.35rem;">
+                            <button type="button" class="skb-btn" id="bip85-pp-vis-btn" onclick="skui_toggleVis('bip85-passphrase', 'bip85-pp-vis-btn')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; border-radius: 3px;">Show</button>
+                            <button type="button" class="skb-btn" onclick="lib_openDropdown('bip85-passphrase', 'bip85-lib-dropdown')"
+                                    style="padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px dashed var(--skb-primary); color: var(--skb-primary); background: transparent; border-radius: 3px;">
+                                &#9919; Library
+                            </button>
+                        </div>
+                    </div>
+                    <div id="bip85-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
+                    <!-- max-width: none overrides the global tool-input 600px readability cap so
+                         this full-width field reaches the right edge (no adjacent button here). -->
+                    <input type="password" id="bip85-passphrase" placeholder="Leave blank if none" autocomplete="off" spellcheck="false"
+                           oninput="desc_onPassphraseInput('bip85-passphrase')"
+                           style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
+                    <!-- Typed passphrases must be typed twice: a typo here makes child
+                         seeds that the master seed and real passphrase can't rebuild. -->
+                    <div id="bip85-passphrase-confirm-row" class="desc-pp-confirm" style="display: none;">
+                        <input type="password" id="bip85-passphrase-confirm" class="desc-pp-confirm__input" style="max-width: none;" placeholder="Type the passphrase again to confirm it" autocomplete="off" spellcheck="false"
+                               onpaste="return cipher_blockPaste(event)" ondrop="return false" oninput="desc_onPassphraseInput('bip85-passphrase')">
+                        <div id="bip85-passphrase-confirm-note" class="desc-pp-confirm__note"></div>
+                    </div>
+                    <div style="font-size: 0.75rem; color: var(--skb-text-muted); margin-top: 0.35rem;">
+                        Filled in from the Dashboard when a passphrase wallet is active. Child seeds come from the master seed and this passphrase together.
+                    </div>
+                </div>
+
+                <div class="tool-grid-2">
+                    <div>
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Length</label>
+                        <select id="bip85-child-length" style="width: 100%; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text);">
+                            <option value="12">12 Words</option>
+                            <option value="24">24 Words</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Index</label>
+                        <input type="number" id="bip85-child-index" value="0" min="0"
+                               style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text);">
+                    </div>
+                </div>
+
+                <button type="button" class="skb-btn" style="width: 100%; margin-top: 1rem; margin-bottom: 1rem;" onclick="bip85_generate()">Generate Child Seed</button>
+
+                <div id="bip85-output" style="display: none;">
+                    <!-- Child Identity -->
+                    <div style="margin-bottom: 0.75rem; padding: 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);">
+                        <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <div style="font-size: 0.6875rem; color: var(--skb-text-dim); text-transform: uppercase; letter-spacing: 0.04em;">Derivation Path</div>
+                                <div id="bip85-deriv-path" style="font-family: var(--skb-mono); font-size: 0.875rem; font-weight: 600; color: var(--skb-primary); margin-top: 0.15rem;">—</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.6875rem; color: var(--skb-text-dim); text-transform: uppercase; letter-spacing: 0.04em;">Parent Fingerprint</div>
+                                <div id="bip85-parent-fp" style="font-family: var(--skb-mono); font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-top: 0.15rem;">—</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.6875rem; color: var(--skb-text-dim); text-transform: uppercase; letter-spacing: 0.04em;">Child Fingerprint</div>
+                                <div id="bip85-child-fp" style="font-family: var(--skb-mono); font-size: 0.875rem; font-weight: 600; color: var(--skb-text); margin-top: 0.15rem;">—</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Seed Words</label>
+                        <!-- Seed Accordion (replaces .privacy-mask blur). Wrapper id is
+                             bip85-result-accordion; inner grid keeps id="bip85-result-grid". -->
+                        <div class="skb-seed-accordion" id="bip85-result-accordion" data-collapsed="1">
+                            <button class="skb-seed-accordion__toggle" type="button" aria-expanded="false"
+                                    onclick="seedAccordionToggle('bip85-result-accordion')">
+                                <span class="skb-seed-accordion__summary">
+                                    <span class="skb-seed-accordion__label">Last word</span>
+                                    <span class="skb-seed-accordion__last-word" data-role="last-word">—</span>
+                                    <span class="skb-seed-accordion__sep">·</span>
+                                    <span class="skb-seed-accordion__fp-label">fingerprint</span>
+                                    <span class="skb-seed-accordion__fp" data-role="fingerprint">--------</span>
+                                </span>
+                                <span class="skb-seed-accordion__chevron"><span class="skb-seed-accordion__show">Show words</span><span class="skb-seed-accordion__hide">Hide words</span></span>
+                            </button>
+                            <div class="skb-seed-accordion__panel">
+                                <div class="skb-seed-accordion__panel-inner">
+                                    <div class="bip85-out-grid" id="bip85-result-grid">
+                                        <!-- Filled by bip85_generate() -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+                        <button type="button" class="skb-btn" style="flex: 1;" onclick="bip85_copyResult()">Copy Child Seed</button>
+                        <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_print()">Print Backup PDF</button>
+                        <button type="button" class="skb-btn" style="flex: 1; background: transparent; border: 1px solid var(--skb-border); color: var(--skb-text-muted);" onclick="bip85_printUsb()">&#128424; Print on a USB Printer</button>
+                    </div>
+                    <div style="margin-bottom: 1rem;">
+                        <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Seed QR</label>
+                        <canvas id="bip85-qr" style="width: 100%; max-width: 300px; height: auto; border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm);"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ---- BIP-85 Hidden Print Area ----
+                 Cypherpunk cold-storage layout matching the Armory/Descriptor docs
+                 (.bip85-pd-* mirror .arm-pd-*). The FULL child seed phrase is printed
+                 (this is the child backup). bip85_print() writes to the same ids. -->
+            <div id="bip85-print-area" style="display: none;">
+                <div class="bip85-pd-head">
+                    <h2>SafeKeep Cold Storage Backup</h2>
+                    <div class="bip85-pd-sub">BIP-85 Child Seed</div>
+                </div>
+
+                <!-- Parent Identity -->
+                <div class="bip85-pd-box">
+                    <div class="bip85-pd-box-label">Parent Identity</div>
+                    <div class="bip85-pd-row">
+                        <div class="bip85-pd-kv"><span class="bip85-pd-k">Master Fingerprint</span><span class="bip85-pd-v" id="bip85-print-parent-fp">--------</span></div>
+                        <div class="bip85-pd-kv"><span class="bip85-pd-k">Checksum Word</span><span class="bip85-pd-v" id="bip85-print-checksum">--------</span></div>
+                    </div>
+                    <div class="bip85-pd-note">Derivation path: <span id="bip85-print-path">—</span> &mdash; this child seed regenerates from the parent seed using this exact path.</div>
+                </div>
+
+                <!-- Child Fingerprint -->
+                <div class="bip85-pd-box">
+                    <div class="bip85-pd-box-label">Child Fingerprint</div>
+                    <div class="bip85-pd-v bip85-pd-childfp" id="bip85-print-child-fp">--------</div>
+                    <div class="bip85-pd-note">Verify this fingerprint matches your wallet software after import.</div>
+                </div>
+
+                <!-- Child Seed Phrase (full 12/24 words) -->
+                <div class="bip85-pd-box">
+                    <div class="bip85-pd-box-label">Child Seed Phrase</div>
+                    <div class="bip85-pd-words" id="bip85-print-words"></div>
+                </div>
+
+                <!-- Child Seed QR — framed with quiet zone + bold caption -->
+                <div class="bip85-pd-qr-frame" id="bip85-print-qr-frame">
+                    <canvas id="bip85-print-qr"></canvas>
+                    <div class="bip85-pd-qr-caption">Child Seed Phrase QR</div>
+                </div>
+
+                <!-- Footer -->
+                <div class="bip85-pd-footer">
+                    <span>SafeKeep Cold Storage Backup &middot; <span id="bip85-print-word-count">0</span> words</span>
+                    <span id="bip85-print-date"></span>
+                </div>
+            </div>
+
+            <!-- Reset Tool -->
+            <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--skb-border);">
+                <button type="button" class="skb-btn" style="width: 100%; border: 1px solid var(--skb-border); color: var(--skb-text-muted); background: transparent; font-size: 0.8125rem; padding: 0.6rem;" onclick="bip85_clearAll()">Reset Tool — Clear All Data</button>
+            </div>
+        </div>
+

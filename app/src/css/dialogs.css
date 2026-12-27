@@ -1,0 +1,387 @@
+    /* ---- Factory Reset Confirmation Modal ---- */
+    /* Trezor One PIN grid (Device Options → Trezor, PSBT Signer) */
+    .tz-pin-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 10050;   /* above full-screen overlays such as Trezor Tools (10040) */
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+    .tz-pin-overlay.visible { display: flex; }
+    .tz-pin-modal {
+      background: var(--skb-bg-secondary);
+      border: 2px solid var(--skb-primary);
+      padding: 1.5rem;
+      max-width: 380px;
+      width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+    .tz-pin-modal h3 {
+      margin: 0 0 0.5rem;
+      color: var(--skb-primary);
+      font-family: var(--skb-mono);
+      font-size: 1.1rem;
+    }
+    .tz-pin-modal p {
+      color: var(--skb-text-muted);
+      font-size: 0.875rem;
+      line-height: 1.55;
+      margin: 0 0 0.75rem;
+    }
+    .tz-pin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin: 0.75rem auto;
+      max-width: 260px;
+    }
+    .tz-pin-cell {
+      aspect-ratio: 1;
+      min-height: 64px;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-text-muted);
+      border-radius: var(--skb-radius-sm);
+      color: var(--skb-text);
+      font-size: 1.6rem;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tz-pin-cell:hover:not(:disabled),
+    .tz-pin-cell:focus-visible { border-color: var(--skb-primary); color: var(--skb-primary); outline: none; }
+    .tz-pin-cell:active:not(:disabled) { background: var(--skb-primary); color: var(--skb-bg-secondary); transform: translateY(1px); box-shadow: none; }
+    .tz-pin-cell:disabled { cursor: default; opacity: 0.5; }
+    .tz-pin-dots {
+      text-align: center;
+      font-family: var(--skb-mono);
+      font-size: 1.4rem;
+      letter-spacing: 0.35em;
+      min-height: 2rem;
+      color: var(--skb-text);
+    }
+    .tz-pin-msg {
+      min-height: 1.25rem;
+      font-size: 0.8125rem;
+      margin: 0.25rem 0 0.75rem;
+      text-align: center;
+      color: var(--skb-text-muted);
+    }
+    .tz-pin-msg.error { color: var(--skb-danger); }
+    .tz-pin-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+
+    .reset-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+    }
+    .reset-modal-overlay.visible {
+      display: flex;
+    }
+
+    .reset-modal {
+      background: var(--skb-bg-secondary);
+      border: 2px solid var(--skb-danger);
+      border-radius: 0;
+      padding: 2rem;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .reset-modal h3 {
+      color: var(--skb-danger);
+      margin: 0 0 0.75rem;
+      font-size: 1.3rem;
+    }
+
+    .reset-modal p {
+      color: var(--skb-text-muted);
+      font-size: 0.9375rem;
+      line-height: 1.6;
+      margin: 0 0 1.25rem;
+    }
+
+    .reset-confirm-input {
+      width: 100%;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-danger);
+      border-radius: 0;
+      padding: 0.6rem 0.75rem;
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      font-size: 0.9375rem;
+      text-align: center;
+      margin-bottom: 1.25rem;
+      box-sizing: border-box;
+    }
+    .reset-confirm-input:focus {
+      outline: none;
+      border-color: var(--skb-danger);
+      box-shadow: 0 0 0 2px var(--skb-danger-muted);
+    }
+
+    .reset-modal-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+    .reset-modal-actions .skb-btn,
+    .reset-modal-actions .btn-danger {
+      flex: 1;
+      padding: 0.75rem;
+    }
+
+    /* ---- Shard "Leave Without Verifying" Warning Modal ----
+       Reuses the reset-modal geometry but in warning-amber rather than
+       danger-red, to signal "you can proceed but we strongly advise
+       against it" instead of "you are about to destroy something". */
+    .shard-warn-modal {
+      border-color: var(--skb-warn, #ffb020) !important;
+      max-width: 500px;
+    }
+    .shard-warn-modal h3 {
+      color: var(--skb-warn, #ffb020) !important;
+    }
+    .shard-warn-modal .reset-modal-actions {
+      margin-top: 0.5rem;
+    }
+
+    /* ---- Proof-of-Backup Quiz + Cooldown (Item 6) ----
+       The factory reset modal now runs in three phases:
+         (1) Quiz   — user types 3 randomly-selected words from the active seed
+         (2) Cool   — 60-second countdown with a giant Cancel button
+         (3) Final  — type DESTROY (case-sensitive) to actually fire the wipe
+       Each phase reveals progressively more friction. There is no skip path. */
+    .reset-modal {
+      max-width: 540px;
+    }
+    .reset-phase {
+      display: none;
+    }
+    .reset-phase.active {
+      display: block;
+    }
+    .reset-quiz-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      margin: 1rem 0 1.25rem;
+      text-align: left;
+    }
+    .reset-quiz-row {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .reset-quiz-label {
+      font-family: var(--skb-mono);
+      font-size: 0.875rem;
+      color: var(--skb-danger);
+      font-weight: 700;
+      text-align: right;
+      letter-spacing: 0.04em;
+    }
+    .reset-quiz-input {
+      width: 100%;
+      background: var(--skb-bg-input);
+      border: 2px solid var(--skb-border);
+      border-radius: 0;
+      padding: 0.55rem 0.7rem;
+      color: var(--skb-text);
+      font-family: var(--skb-mono);
+      font-size: 0.9375rem;
+      box-sizing: border-box;
+    }
+    .reset-quiz-input:focus {
+      outline: none;
+      border-color: var(--skb-danger);
+      box-shadow: 0 0 0 2px var(--skb-danger-muted);
+    }
+    .reset-quiz-input.bad {
+      border-color: var(--skb-danger);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .reset-quiz-help {
+      font-size: 0.8125rem;
+      color: var(--skb-text-muted);
+      margin: 0 0 0.5rem;
+      line-height: 1.5;
+    }
+
+    /* ---- Cooldown phase ---- */
+    .reset-cooldown-banner {
+      border: 2px solid var(--skb-danger);
+      background: rgba(239, 68, 68, 0.06);
+      padding: 1rem;
+      margin: 1rem 0 1.25rem;
+      text-align: center;
+    }
+    .reset-cooldown-timer {
+      font-family: var(--skb-mono);
+      font-size: 3.6rem;
+      font-weight: 900;
+      color: var(--skb-danger);
+      line-height: 1;
+      letter-spacing: 0.05em;
+      margin: 0.25rem 0 0.5rem;
+    }
+    .reset-cooldown-label {
+      font-size: 0.8125rem;
+      color: var(--skb-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .reset-cancel-giant {
+      width: 100%;
+      padding: 1.1rem;
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      margin-bottom: 1rem;
+      background: var(--skb-bg-secondary);
+      border: 3px solid var(--skb-success, #22c55e);
+      color: var(--skb-success, #22c55e);
+      cursor: pointer;
+      text-transform: uppercase;
+      font-family: inherit;
+    }
+    .reset-cancel-giant:hover {
+      background: rgba(34, 197, 94, 0.08);
+    }
+    .reset-destroy-row {
+      display: none;
+      margin-top: 0.75rem;
+    }
+    .reset-destroy-row.armed {
+      display: block;
+    }
+    .reset-destroy-prompt {
+      font-size: 0.875rem;
+      color: var(--skb-text);
+      margin: 0 0 0.5rem;
+    }
+    .reset-destroy-prompt strong {
+      font-family: var(--skb-mono);
+      color: var(--skb-danger);
+      letter-spacing: 0.08em;
+    }
+
+
+    /* ---- Global Toast Notification Overlay ----
+       #boot-status is the single global notification surface used by
+       showStatus(). It is a fixed-position toast that floats above
+       every tool without shifting layout. Success/info toasts fade out
+       after 5 seconds (see skui_fadeMessage). Errors stay visible until
+       the next showStatus() call or an explicit clearStatus(). Every
+       success message (Codex "Saved", Reliquary "Export created", etc.)
+       flows through this one overlay. */
+    #boot-status {
+      display: none;
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10000;
+      max-width: min(90vw, 560px);
+      min-width: 280px;
+      margin: 0;
+      padding: 0.85rem 1.4rem;
+      border-radius: 0;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: opacity 0.6s ease-out;
+    }
+    #boot-status.status-error {
+      display: block;
+      background: var(--skb-danger-muted);
+      border: 2px solid var(--skb-danger);
+      color: var(--skb-danger);
+      pointer-events: auto;
+    }
+    #boot-status.status-success {
+      display: block;
+      background: rgba(52, 211, 153, 0.12);
+      border: 2px solid var(--skb-secondary);
+      color: var(--skb-secondary);
+      pointer-events: auto;
+    }
+    @media (max-width: 640px) {
+      #boot-status {
+        top: 0.5rem;
+        max-width: calc(100vw - 1rem);
+        font-size: 0.8125rem;
+      }
+    }
+
+    /* ---- Disk Verification Banner ----
+       Task #152: Lifted out of document flow to prevent the layout shift
+       that occurred when "Seed safely written to vault." rendered as a
+       block above .boot-content and pushed the dashboard down for 8s,
+       then snapped it back up on auto-hide. Now styled as a fixed-position
+       toast that sits just under #boot-status (which uses top: 1rem) and
+       inherits the same 0.6s fade-out via .skui-fade-out + the shared
+       skui_fadeMessage() helper. */
+    .disk-verify-banner {
+      display: none;
+      position: fixed;
+      top: 4.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      max-width: min(90vw, 560px);
+      min-width: 280px;
+      margin: 0;
+      padding: 0.85rem 1.4rem;
+      border-radius: 0;
+      font-family: var(--skb-mono);
+      font-size: 0.8125rem;
+      text-align: center;
+      line-height: 1.5;
+      box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: opacity 0.6s ease-out;
+    }
+    .disk-verify-ok {
+      display: block;
+      background: rgba(52, 211, 153, 0.1);
+      border: 2px solid var(--skb-secondary, #34d399);
+      color: var(--skb-secondary, #34d399);
+    }
+    .disk-verify-fail {
+      display: block;
+      background: rgba(255, 60, 60, 0.15);
+      border: 2px solid var(--skb-danger, #ff3c3c);
+      color: var(--skb-danger, #ff3c3c);
+      font-weight: 600;
+      animation: pulse-danger 1.5s ease-in-out infinite;
+      pointer-events: auto;
+    }
+    @media (max-width: 640px) {
+      .disk-verify-banner {
+        top: 4rem;
+        max-width: calc(100vw - 1rem);
+        font-size: 0.8125rem;
+      }
+    }
+    @keyframes pulse-danger {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+
