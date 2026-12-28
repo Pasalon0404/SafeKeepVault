@@ -11,11 +11,19 @@
 
 ## Current state (Dec 28, 2026) — v1.78
 
-### v1.78, being prepared (not tagged or released)
+### v1.78 (Dec 28, 2026)
 
-`app/VERSION` is 1.78. The draft `release-notes/v1.78.md` covers everything
-since v1.76 and still has placeholders in capitals (date, build, commit,
-hashes): fill them in after the release build.
+**v1.78** (`v1.78 · build 761 · 5353998`, #173 to #184). Image
+`9305e838…9d3bdd88`, app `a51cda53…0f9d009a`, demo file `0ac09ff9…e9885a37a`.
+Full `build.sh --release 1.78` and `make-update.sh --release 1.78` on the
+ZBook (Chromium pinned 155.0.8059.84-1). Release notes in
+`release-notes/v1.78.md`. #183 was tested on a flash drive; nothing in the app
+or the OS changed after it.
+- Checked after upload: all three signatures verify, every file in the
+  update matches its signed manifest, and the zip's image hashes to the
+  ZBook's `safekeep.img`.
+- Still open: installing the published update file on a flash drive, and the
+  website.
 
 **v1.77 was skipped.** It was tagged (`c7f2c33`, build 757) and its `boot.html`
 and demo file were published and signed, but no image or update file was, so
