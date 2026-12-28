@@ -7,6 +7,7 @@
 // addresses can be worked out here are accepted, because a PSBT is matched
 // by deriving the wallet's address at each input's and output's path.
 var _savedWallets = [];   // [{ name, descriptor, added }], as stored
+var _savedWalletsUnreadable = false;   // the last load failed: _savedWallets may be out of date
 var _savedWalletsLoading = null;   // set while the PSBT Signer reads the list
 var _descTabChosen = false;        // the page's first tab has been picked
 
@@ -48,7 +49,10 @@ function _savedWalletNameError(name, except) {
 async function savedWallets_load() {
     try {
         if (window.SafeKeepOS && typeof window.SafeKeepOS.loadSavedWallets === 'function') {
-            _savedWallets = await window.SafeKeepOS.loadSavedWallets();
+            var list = await window.SafeKeepOS.loadSavedWallets();
+            // A failed read isn't an empty list: keep it as last loaded.
+            _savedWalletsUnreadable = !!(window.SafeKeepOS.vaultListUnreadable && window.SafeKeepOS.vaultListUnreadable('wallets'));
+            if (!_savedWalletsUnreadable) _savedWallets = list;
         }
     } catch (e) {
         console.warn('Saved wallets: could not load', e);
@@ -61,8 +65,9 @@ async function _savedWalletsStore(list) {
     if (!window.SafeKeepOS || typeof window.SafeKeepOS.saveSavedWallets !== 'function') {
         return { saved: false, error: 'Saving wallets isn’t available here.' };
     }
-    var r = await window.SafeKeepOS.saveSavedWallets(list);
+    var r = await window.SafeKeepOS.saveSavedWallets(list, _savedWallets);
     if (r.saved) _savedWallets = list;
+    if (r.changed) await savedWallets_load();
     _descRenderSavedWallets();
     return r;
 }
@@ -72,12 +77,14 @@ function _descRenderSavedWallets() {
     var listEl = document.getElementById('desc-saved-list');
     if (!card || !listEl) return;
     var count = document.getElementById('desc-saved-count');
+    var unread = _savedWalletsUnreadable
+        ? '<div class="desc-saved-meta" role="alert" style="padding: 0.75rem 0; color: var(--skb-danger);">Your saved wallets couldn’t be read from the vault, so this list may be incomplete. They haven’t been changed. <button type="button" class="skb-btn" onclick="savedWallets_load()">Try again</button></div>' : '';
     if (count) count.textContent = _savedWallets.length ? ' (' + _savedWallets.length + ')' : '';
     if (!_savedWallets.length) {
-        listEl.innerHTML = '<div class="desc-saved-meta" style="padding: 0.75rem 0;">No saved wallets yet. Build a wallet on Build Single or Build Multi, or check one on Import, then use <b>Save this wallet</b>.</div>';
+        listEl.innerHTML = unread || '<div class="desc-saved-meta" style="padding: 0.75rem 0;">No saved wallets yet. Build a wallet on Build Single or Build Multi, or check one on Import, then use <b>Save this wallet</b>.</div>';
         return;
     }
-    listEl.innerHTML = _savedWallets.map(function(w, i) {
+    listEl.innerHTML = unread + _savedWallets.map(function(w, i) {
         var r = _savedWalletParse(w.descriptor);
         var meta = r.parsed ? _savedWalletSummary(r.parsed) : 'Can’t be read: ' + r.error;
         var addr = r.parsed ? 'First address: ' + r.parsed.firstAddress : '';

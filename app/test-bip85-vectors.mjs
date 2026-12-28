@@ -57,7 +57,7 @@ async function runBip85({ length, index, masterXprv, mnemonic, passphrase = '', 
   const HD = masterXprv ? { fromMasterSeed: (s, v) => { if (first) { first = false; return HDKey.fromExtendedKey(masterXprv); } return HDKey.fromMasterSeed(s, v); } } : HDKey;
   let status = '';
   const ctx = vm.createContext({ window: { BtcMath: { bip39, wordlist, HDKey: HD } }, document: { getElementById: el, createElement: () => ({ style: {} }) },
-    crypto: globalThis.crypto, TextEncoder, Uint8Array, showStatus: (m) => { status = m; }, QRCode: undefined, console, _bip85HasWork: false, _bip85LastResult: null, _ppFromLibrary: {} });
+    crypto: globalThis.crypto, TextEncoder, Uint8Array, showStatus: (m) => { status = m; }, QRCode: undefined, console, _bip85HasWork: false, _bip85LastResult: null, _ppFromLibrary: {}, _bip85ForgetResult() {} });
   vm.runInContext(extract('_descPassphraseConfirmed') + '\n' + extract('bip85_generate'), ctx);
   await ctx.bip85_generate();
   if (!ctx._bip85LastResult) throw new Error('no result: ' + status);

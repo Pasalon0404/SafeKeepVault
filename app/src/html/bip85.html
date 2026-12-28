@@ -68,14 +68,14 @@
                 <div class="tool-grid-2">
                     <div>
                         <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Length</label>
-                        <select id="bip85-child-length" style="width: 100%; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text);">
+                        <select id="bip85-child-length" aria-label="Child length" onchange="bip85_inputChanged()" style="width: 100%; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text);">
                             <option value="12">12 Words</option>
                             <option value="24">24 Words</option>
                         </select>
                     </div>
                     <div>
                         <label style="font-size: 0.875rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.5rem;">Child Index</label>
-                        <input type="number" id="bip85-child-index" value="0" min="0"
+                        <input type="number" id="bip85-child-index" aria-label="Child index" oninput="bip85_inputChanged()" value="0" min="0" max="2147483647" step="1"
                                style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text);">
                     </div>
                 </div>

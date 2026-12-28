@@ -63,10 +63,10 @@ function makeEnv({ amnesia = false } = {}) {
     loadPassphrase: async (slug) => ({ found: true, nickname: 'Saved ' + slug, passphrase: 'from library ' + slug, slug }) };
   ctx.SafeKeepOS = ctx.window.SafeKeepOS;
   ctx.confirm = () => true;   // "changes that aren't saved": continue
-  vm.runInContext(['var _cipherActiveSlug = null, _cipherClean = null, _cipherDirty = true, _cipherSource = "typed", _cipherVerified = false, _cipherGenInfo = null, _ppDraw = null, _dashPpFromLibrary = null;',
+  vm.runInContext(['var _cipherActiveSlug = null, _cipherClean = null, _cipherDirty = true, _cipherSource = "typed", _cipherVerified = false, _cipherGenInfo = null, _ppDraw = null, _dashPpFromLibrary = null, _cipherSaving = false, _cipherWork = 0;',
     ...['pp_cryptoRandomInt', 'pp_applyCase', 'pp_generate', 'pp_render', 'pp_setWordCount', 'pp_setSeparator', 'pp_setCapitalization', 'pp_entropyBits', 'pp_updateEntropy', 'cipher_toggleGenerator', '_cipherApplySourceUI',
         'cipher_editGenerated', 'cipher_startVerify', 'cipher_checkVerify', 'cipher_cancelVerify', 'cipher_blockPaste', 'cipher_onPassphraseInput',
-        'cipher_onConfirmInput', 'cipher_useGenerated', 'cipher_save', 'cipher_new', '_cipherReady', '_cipherUpdateUseBtn', 'cipher_useNow',
+        'cipher_onConfirmInput', 'cipher_useGenerated', 'cipher_onNicknameInput', '_cipherBusy', '_cipherEscape', 'cipher_save', 'cipher_new', '_cipherReady', '_cipherUpdateUseBtn', 'cipher_useNow',
         '_ppFingerprint', '_applySessionPassphrase', '_okToReplaceSaved', '_cipherUnsaved', '_cipherOkToDrop', '_askRename', '_finishRename', 'dash_applyPassphrase', 'dash_confirmPassphrase', 'dash_cancelPassphraseConfirm',
         '_dash_hidePassphraseConfirm', '_dash_setConfirmError', '_dash_applyConfirmedPassphrase', '_dash_onPassphraseInput',
         'dash_loadFromCipher', 'dash_clearPassphrase', 'pp_print'].map(extract),
@@ -122,7 +122,12 @@ const fpOf = async (pass) => HDKey.fromMasterSeed(await bip39.mnemonicToSeed(MNE
   ck('passing enables Save', !el('cipher-save-btn').disabled);
   ck('badge notes the checked copy', /copy checked$/.test(el('cipher-pp-badge').textContent));
   await ctx.cipher_save();
-  ck('cipher_save stores the checked passphrase', saved.length === 1 && saved[0].passphrase === pp && saved[0].nickname === 'hidden wallet', JSON.stringify(saved)); }
+  ck('cipher_save stores the checked passphrase', saved.length === 1 && saved[0].passphrase === pp && saved[0].nickname === 'hidden wallet', JSON.stringify(saved));
+  // Then it can still be renamed.
+  el('cipher-nickname').value = 'new name'; ctx.cipher_onNicknameInput();
+  ck('after saving, changing the nickname enables Save again (no Confirm box needed)', !el('cipher-save-btn').disabled && shown(el('cipher-action-row')));
+  await ctx.cipher_save();
+  ck('…and it saves under the new name', saved.length === 2 && saved[1].nickname === 'new name' && saved[1].passphrase === pp, JSON.stringify(saved)); }
 
 // ---- Show passphrase again leaves the check without passing it ----
 { const { ctx, el } = makeEnv();

@@ -14,7 +14,7 @@
             <h3 style="margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--skb-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Scan</h3>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                 <button type="button" class="skb-btn" onclick="tfa_startScan()">Start Camera Scan</button>
-                <button type="button" class="skb-btn" onclick="tfa_stopScan()" style="border-color: var(--skb-danger); color: var(--skb-danger);">Stop Scan</button>
+                <button type="button" class="skb-btn" id="tfa-stop-btn" onclick="tfa_stopScan()" disabled style="border-color: var(--skb-danger); color: var(--skb-danger); opacity: 0.55;">Stop Scan</button>
                 <button type="button" class="skb-btn btn-secondary" onclick="tfa_clear()">Clear Unsaved</button>
             </div>
 

@@ -98,7 +98,7 @@
                         <!-- max-width: none overrides the global tool-input 600px readability cap
                              so flex:1 can fill the row and push CLEAR flush to the right edge,
                              aligning it under the Library button above. -->
-                        <input type="password" id="arm-passphrase"
+                        <input type="password" id="arm-passphrase" aria-label="Optional passphrase (BIP-39 25th word)"
                                spellcheck="false" autocomplete="off"
                                style="flex: 1 1 auto; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text);"
                                oninput="arm_onPassphraseInput()">
@@ -155,7 +155,7 @@
                     <div class="arm-config-row">
                         <div>
                             <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Address Type</label>
-                            <select id="arm-derivation" onchange="arm_onConfigChange()">
+                            <select id="arm-derivation" aria-label="Address type" onchange="arm_onConfigChange()">
                                 <option value="84" selected>Native SegWit (BIP-84) — bc1q...</option>
                                 <option value="86">Taproot (BIP-86) — bc1p...</option>
                                 <option value="49">Nested SegWit (BIP-49) — 3...</option>
@@ -164,14 +164,14 @@
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Wallet Type</label>
-                            <select id="arm-wallet-type" onchange="arm_onConfigChange()">
+                            <select id="arm-wallet-type" aria-label="Wallet type" onchange="arm_onConfigChange()">
                                 <option value="single" selected>Single-Sig</option>
                                 <option value="multi">Multi-Sig (BIP-48)</option>
                             </select>
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Key Format</label>
-                            <select id="arm-key-format" onchange="arm_onConfigChange()">
+                            <select id="arm-key-format" aria-label="Key format" onchange="arm_onConfigChange()">
                                 <option value="slip132" selected>SLIP-132 (zpub / ypub / xpub)</option>
                                 <option value="bip380">BIP-32 Standard (xpub only)</option>
                                 <option value="descriptor_text">Output Descriptor (BIP-380)</option>

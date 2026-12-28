@@ -91,6 +91,14 @@ function _psbtTakeItBack() {
 }
 function _psbtFlashSize(n) { return n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' bytes'; }
 
+/* Set el's HTML only when it changed: the flash drive is looked at every
+   2 s, and a redraw takes the keyboard focus and a click in progress. */
+function _psbtFlashHtml(el, html) {
+    if (el._psbtHtml === html && el.childNodes.length) return;
+    el.innerHTML = html;
+    el._psbtHtml = html;
+}
+
 function _psbtRenderFlashIn() {
     var el = document.getElementById('psbt-flash-in');
     if (!el) return;
@@ -100,12 +108,12 @@ function _psbtRenderFlashIn() {
     if (!f.present) {
         if (f.unusable) {
             var KIND = { apfs: 'APFS', hfsplus: 'Mac OS Extended', ntfs: 'NTFS', ext4: 'Linux (ext4)', ext3: 'Linux (ext3)', btrfs: 'Btrfs', unformatted: 'nothing SafeKeep recognizes' };
-            el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-warning, #f7931a);">A flash drive is plugged in, but SafeKeep can\u2019t read it: it\u2019s formatted as ' +
-                _psbtEscape(KIND[f.unusable] || f.unusable) + '. SafeKeep reads ExFAT and MS-DOS (FAT) drives. On a Mac, Disk Utility can format it that way (formatting erases the drive).</div>';
+            _psbtFlashHtml(el, '<div style="font-size: 0.8125rem; color: var(--skb-warning, #f7931a);">A flash drive is plugged in, but SafeKeep can\u2019t read it: it\u2019s formatted as ' +
+                _psbtEscape(KIND[f.unusable] || f.unusable) + '. SafeKeep reads ExFAT and MS-DOS (FAT) drives. On a Mac, Disk Utility can format it that way (formatting erases the drive).</div>');
             return;
         }
-        el.innerHTML = '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">Or plug in a flash drive with the transaction saved on it (a .psbt file from your wallet).' +
-            (f.error ? ' ' + _psbtEscape(f.error) : '') + '</div>';
+        _psbtFlashHtml(el, '<div style="font-size: 0.8125rem; color: var(--skb-text-muted);">Or plug in a flash drive with the transaction saved on it (a .psbt file from your wallet).' +
+            (f.error ? ' ' + _psbtEscape(f.error) : '') + '</div>');
         return;
     }
     var html = '<div class="psbt-card-title" style="margin-bottom: 0.4rem;">Transactions on the flash drive' +
@@ -123,7 +131,7 @@ function _psbtRenderFlashIn() {
         html += '</div>';
     }
     if (f.others > 0) html += '<div style="font-size: 0.8125rem; color: var(--skb-text-muted); margin-top: 0.4rem;">Another flash drive is plugged in too; SafeKeep uses one at a time.</div>';
-    el.innerHTML = html;
+    _psbtFlashHtml(el, html);
 }
 
 function _psbtFlashOutStatus(text, kind) {

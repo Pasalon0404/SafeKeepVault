@@ -429,17 +429,8 @@ function ptmp_onKeydown(e) {
 }
 
 function ptmp_onPaste(e) {
-    var pasted = (e.clipboardData || window.clipboardData).getData('text').trim();
-    var words = pasted.split(/\s+/).filter(function(w) { return w; });
-    if (words.length >= 12) {
-        e.preventDefault();
-        if (words.length === 12 && _ptmpWordCount !== 12) ptmp_setWordCount(12);
-        else if (words.length >= 24 && _ptmpWordCount !== 24) ptmp_setWordCount(24);
-        setTimeout(function() {
-            ptmp_populateFromWords(words);
-            ptmp_validate();
-        }, 50);
-    }
+    seedWords_paste(e, { prefix: 'ptmp-word-', count: function() { return _ptmpWordCount; }, setCount: ptmp_setWordCount,
+                         done: function() { ptmp_syncBackingStore(); ptmp_validate(); } });
 }
 
 function ptmp_showAC(idx, matches, partial) {

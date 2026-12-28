@@ -432,8 +432,8 @@ function bip85_clearAll() {
     showStatus('The BIP-85 Child Seeds tool has been reset. All child seed data cleared.', 'info');
 }
 
-/* Forget the child seed: result, QR codes and inputs. */
-function _bip85Forget() {
+/* Forget the child seed shown: result and QR codes. */
+function _bip85ForgetResult() {
     // Wipe JS state
     _bip85LastResult.childMnemonic = '';
     _bip85LastResult.childFP = '';
@@ -456,6 +456,11 @@ function _bip85Forget() {
     if (qrCanvas) { var ctx = qrCanvas.getContext('2d'); if (ctx) ctx.clearRect(0, 0, qrCanvas.width, qrCanvas.height); }
     var printQr = document.getElementById('bip85-print-qr');
     if (printQr) { var pctx = printQr.getContext('2d'); if (pctx) pctx.clearRect(0, 0, printQr.width, printQr.height); }
+}
+
+/* Forget the child seed: result, QR codes and inputs. */
+function _bip85Forget() {
+    _bip85ForgetResult();
 
     // Reset inputs
     document.getElementById('bip85-passphrase').value = '';

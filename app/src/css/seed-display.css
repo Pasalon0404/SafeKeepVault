@@ -322,7 +322,7 @@
     .sf-primary { width: 100%; padding: 0.75rem; font-size: 1rem; font-weight: 700; }
     .sf-footer { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--skb-border); }
     .sf-quiet { background: transparent; color: var(--skb-text-muted); border: 1px solid var(--skb-border); font-size: 0.8125rem; }
-    .sf-counts { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .sf-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
     .sf-counts-label { font-size: 0.875rem; color: var(--skb-text-muted); margin-right: 0.25rem; }
     .sf-count { min-width: 3rem; background: var(--skb-bg-input); color: var(--skb-text); }
     .sf-count.active { background: var(--skb-primary); color: #000; font-weight: 600; }

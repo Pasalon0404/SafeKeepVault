@@ -11,6 +11,30 @@
 
 ## Current state (Dec 28, 2026) — v1.77
 
+### After v1.77, on `main` or a branch (not released)
+
+- **16 more bugs from a second search.** Things to know when changing this code:
+  - A `file://` read fails the same way for a missing file and an unreadable
+    one. `_skb_vault_files` in `safekeep-boot.sh` keeps
+    `/tmp/safekeep-signals/VAULT_FILES.json`, the list files that exist, and
+    `_readVaultList` in `shared/boot.js` uses it to tell the two apart. A new
+    file the app rewrites whole belongs in both lists. The app and
+    `safekeep-boot.sh` must be updated together: without `VAULT_FILES.json`
+    every missing list counts as unreadable.
+  - Saving never starts from a list that couldn't be read. `saveSeedVault` and
+    `saveSavedWallets` take the list the change was made to (`base`) and refuse
+    if the vault holds another; receive positions, signature history and 2FA
+    accounts are added to what the vault holds.
+  - Notes and passphrases are "saved" only when the vault holds that very text
+    (up to 12 s). `_codexBusy` and `_cipherBusy` guard the editor meanwhile.
+  - 2FA accounts have a `period`. Accounts saved before that count as 30 s;
+    scanning the setup QR code again corrects them.
+  - `load2fa()` reads the accounts; startup doesn't. Reading them at startup
+    held up the first screen when the read was retried.
+  - Every grid of seed word boxes pastes through `seedWords_paste`.
+  - Tests: `test-safe-saves.mjs`, `test-screen-state.mjs`. The simulated flash
+    drive is `flash-drive-sim.mjs`, shared with `test-backup-roundtrip.mjs`.
+
 ### v1.77, being prepared (not tagged or released)
 
 `app/VERSION` is 1.77. The draft `release-notes/v1.77.md` still has

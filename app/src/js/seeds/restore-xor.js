@@ -8,6 +8,7 @@
 var _xrrShareCount = 3;
 var _xrrWordCount = 24;
 var _xrrRecoveredMnemonic = null;
+var _xrrCombined = '';   // the words that gave it
 
 function showXorRecoveryPanel() {
     document.getElementById('welcome-buttons').style.display = 'none';
@@ -24,18 +25,30 @@ function hideXorRecoveryPanel() {
     document.getElementById('xor-recovery-panel').style.display = 'none';
     document.getElementById('welcome-buttons').style.display = 'flex';
     xrr_stopAllQR();
+    _xrrClearResult();
     // Typed shares are not kept.
     _xrrBoxes.forEach(function(b) { b.destroy(); });
     _xrrBoxes = [];
     clearStatus();
 }
 
+/* Forget the recovered seed, on screen too, and offer Combine again. */
+function _xrrClearResult() {
+    _xrrRecoveredMnemonic = null;
+    _xrrCombined = '';
+    document.getElementById('xrr-result').style.display = 'none';
+    document.getElementById('xrr-result-grid').innerHTML = '';
+    document.getElementById('xrr-action-btns').style.display = 'flex';
+}
+
+function _xrrTyped() {
+    return _xrrBoxes.map(function(b) { return b.getWords().join(' '); }).join('|');
+}
+
 function xrr_reset() {
     _xrrShareCount = 3;
     _xrrWordCount = 24;
-    _xrrRecoveredMnemonic = null;
-    document.getElementById('xrr-result').style.display = 'none';
-    document.getElementById('xrr-action-btns').style.display = 'flex';
+    _xrrClearResult();
     document.querySelectorAll('#xrr-count-btns button').forEach(function(btn, i) {
         btn.classList.toggle('active', i === 1); // default to 3
     });
@@ -46,9 +59,7 @@ function xrr_reset() {
 
 function xrr_setCount(n) {
     _xrrShareCount = n;
-    _xrrRecoveredMnemonic = null;
-    document.getElementById('xrr-result').style.display = 'none';
-    document.getElementById('xrr-action-btns').style.display = 'flex';
+    _xrrClearResult();
     document.querySelectorAll('#xrr-count-btns button').forEach(function(btn) {
         btn.classList.toggle('active', parseInt(btn.textContent) === n);
     });
@@ -57,9 +68,7 @@ function xrr_setCount(n) {
 
 function xrr_setWordCount(n) {
     _xrrWordCount = n;
-    _xrrRecoveredMnemonic = null;
-    document.getElementById('xrr-result').style.display = 'none';
-    document.getElementById('xrr-action-btns').style.display = 'flex';
+    _xrrClearResult();
     document.getElementById('xrr-btn-12').classList.toggle('active', n === 12);
     document.getElementById('xrr-btn-24').classList.toggle('active', n === 24);
     xrr_buildAllGrids();
@@ -140,6 +149,11 @@ function xrr_validateAll() {
     var statusEl = document.getElementById('xrr-status');
     var combineBtn = document.getElementById('xrr-combine-btn');
     if (!statusEl || !combineBtn) return;
+    // The result belongs to the words it was made from.
+    if (_xrrRecoveredMnemonic) {
+        if (_xrrTyped() === _xrrCombined) return;
+        _xrrClearResult();
+    }
     var filled = 0, expected = _xrrShareCount * _xrrWordCount;
     _xrrBoxes.forEach(function(b) { b.getWords().forEach(function(w) { if (w) filled++; }); });
     if (filled < expected) {
@@ -209,6 +223,7 @@ async function xrr_combine() {
         }
 
         _xrrRecoveredMnemonic = mergedMnemonic;
+        _xrrCombined = _xrrTyped();
 
         // Render result grid
         var resultGrid = document.getElementById('xrr-result-grid');
@@ -227,6 +242,7 @@ async function xrr_combine() {
         // so this proves nothing about correctness — the fingerprint does.
         try {
             var _xrrFp = await _recoveryFingerprint(mergedMnemonic);
+            if (_xrrRecoveredMnemonic !== mergedMnemonic) return;   // a share changed meanwhile
             document.getElementById('xrr-status').textContent = 'Shares combined. Recovered seed fingerprint: ' + _xrrFp +
                 ' — confirm it matches the Master Fingerprint printed on your share cards before loading.';
         } catch (_) {
@@ -273,7 +289,9 @@ async function xrr_loadIntoVault() {
         }
 
         showStatus('Master seed restored via XOR. Fingerprint: <strong>' + (result.fingerprint || '').toUpperCase() + '</strong>', 'success');
-        _xrrRecoveredMnemonic = null;
+        _xrrClearResult();
+        _xrrBoxes.forEach(function(b) { b.destroy(); });
+        _xrrBoxes = [];
         transitionToDashboard(result);
     } catch (err) {
         showStatus('Restore failed: ' + err.message, 'error');

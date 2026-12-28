@@ -74,6 +74,7 @@ function _descPassphraseConfirmed(inputId) {
 
 /* Show the Confirm box while a typed passphrase is unconfirmed, and say whether it matches. */
 function desc_onPassphraseInput(inputId) {
+    if (inputId === 'bip85-passphrase') bip85_inputChanged();
     var input = document.getElementById(inputId);
     var row = document.getElementById(inputId + '-confirm-row');
     var confirmEl = document.getElementById(inputId + '-confirm');

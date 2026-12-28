@@ -21,6 +21,7 @@ var s39_state = {
     seedMnemonic: '',   // the vault seed that was split
     fingerprint: '',    // its BIP-32 fingerprint, shown on every share
     hasPassphrase: false, // a share passphrase was set (it is not kept)
+    numbersBad: false,  // the custom numbers shown can't be used
     locked: false       // true from making the shares until every share is
                         // checked (the "leave without checking?" warning)
 };
@@ -81,8 +82,7 @@ function s39_setPreset(m, n) {
     // Hide custom inputs
     document.getElementById('s39-custom-config').style.display = 'none';
 
-    // Update summary
-    s39_updateSummary(m, n);
+    _s39CustomError('');   // and the summary line
 }
 
 /**
@@ -107,47 +107,36 @@ function s39_showCustom() {
     document.getElementById('s39-custom-config').style.display = 'block';
     document.getElementById('s39-custom-m').value = s39_state.threshold;
     document.getElementById('s39-custom-n').value = s39_state.totalShares;
+    _s39CustomError('');
 }
 
 /**
  * Handle custom M/N input changes. Validate and update state.
  */
 function s39_onCustomChange() {
-    var m = parseInt(document.getElementById('s39-custom-m').value, 10);
-    var n = parseInt(document.getElementById('s39-custom-n').value, 10);
+    var mText = document.getElementById('s39-custom-m').value.trim(), nText = document.getElementById('s39-custom-n').value.trim();
+    var m = Number(mText), n = Number(nText), bad = '';
+    if (!/^\d+$/.test(mText) || !/^\d+$/.test(nText)) bad = 'Enter whole numbers.';
+    else if (n < 2) bad = 'Make at least 2 shares in total.';
+    else if (n > 16) bad = 'Shamir Backup makes at most 16 shares.';
+    else if (m < 2) bad = 'At least 2 shares must be required: with 1, every share would be a full copy of your seed.';
+    else if (m > n) bad = 'You can’t require more shares (' + m + ') than there are (' + n + ').';
+    if (!bad) { s39_state.threshold = m; s39_state.totalShares = n; }
+    _s39CustomError(bad);
+}
+
+/* Show why the custom numbers can't be used ('' = they can). Make Shares and
+   the summary line follow: they never stand for other numbers than shown. */
+function _s39CustomError(text) {
     var errEl = document.getElementById('s39-custom-error');
-
-    // Validation
-    if (isNaN(m) || isNaN(n)) {
-        errEl.textContent = 'Enter valid numbers.';
-        errEl.style.display = 'block';
-        return;
-    }
-    if (m < 1) {
-        errEl.textContent = 'Required shares (M) must be at least 1.';
-        errEl.style.display = 'block';
-        return;
-    }
-    if (n < 2) {
-        errEl.textContent = 'Total shares (N) must be at least 2.';
-        errEl.style.display = 'block';
-        return;
-    }
-    if (m > n) {
-        errEl.textContent = 'Required (M) cannot exceed total (N).';
-        errEl.style.display = 'block';
-        return;
-    }
-    if (n > 16) {
-        errEl.textContent = 'SLIP-39 supports a maximum of 16 shares per group.';
-        errEl.style.display = 'block';
-        return;
-    }
-
-    errEl.style.display = 'none';
-    s39_state.threshold = m;
-    s39_state.totalShares = n;
-    s39_updateSummary(m, n);
+    errEl.textContent = text;
+    errEl.style.display = text ? 'block' : 'none';
+    s39_state.numbersBad = !!text;
+    var seed = window.SeedSession ? window.SeedSession.get() : null;
+    document.getElementById('s39-generate-btn').disabled = !!text || !(seed && seed.mnemonic);
+    var summary = document.getElementById('s39-threshold-summary');
+    if (summary) summary.style.display = text ? 'none' : '';
+    if (!text) s39_updateSummary(s39_state.threshold, s39_state.totalShares);
 }
 
 /**
@@ -468,6 +457,7 @@ async function s39_generateShares() {
         if (btn) { btn.disabled = true; btn.textContent = 'Making shares…'; }
         var seed = window.SeedSession ? window.SeedSession.get() : null;
         if (!seed || !seed.mnemonic) throw new Error('No master seed loaded.');
+        if (s39_state.numbersBad) throw new Error('the custom numbers can’t be used.');
         var bip39 = window.BtcMath && window.BtcMath.bip39, wordlist = window.BtcMath && window.BtcMath.wordlist;
         if (!bip39 || !wordlist) throw new Error('BIP-39 library not available.');
         if (!window.ShareFlow) throw new Error('The share screens did not load.');
@@ -624,8 +614,8 @@ function s39_openChecker() {
         wordCounts: [20, 33],
         wordCountLabel: function(n) { return n + ' words (' + (n === 20 ? 12 : 24) + '-word seed)'; },
         shareName: 'Shamir share',
-        counts: [2, 3, 4, 5, 6, 7, 8],
-        count: Math.min(8, s39_state.threshold),
+        counts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        count: s39_state.threshold,
         intro: 'Type in as many shares as your split needs (2 for \u201cany 2 of 3\u201d), or scan their QR codes. SafeKeep tells you whether they rebuild your vault seed, and can show the rebuilt seed\u2019s words if you ask. Nothing is loaded or saved.',
         extraField: { label: 'Share passphrase (leave blank if you didn’t set one)' },
         scan: _s39ScanShare,

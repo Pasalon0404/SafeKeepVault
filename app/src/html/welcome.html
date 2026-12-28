@@ -269,7 +269,7 @@
                         </div>
                         <div id="ccb-typed-wrap" hidden>
                             <p style="font-size: 0.78rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">The password you typed on the COLDCARD Q. Capitals and spaces count.</p>
-                            <input type="password" id="ccb-typed" class="skb-input" autocomplete="off" spellcheck="false" style="width: 100%; box-sizing: border-box; font-family: var(--skb-mono);" onkeydown="if (event.key === 'Enter') ccb_open()">
+                            <input type="password" id="ccb-typed" aria-label="Backup password" class="skb-input" autocomplete="off" spellcheck="false" style="width: 100%; box-sizing: border-box; font-family: var(--skb-mono);" onkeydown="if (event.key === 'Enter') ccb_open()">
                         </div>
                         <button type="button" class="ccb-link" id="ccb-mode-link" onclick="ccb_togglePasswordMode()">I typed my own password on a COLDCARD Q</button>
                     </div>
@@ -334,7 +334,7 @@
                                 <p style="font-size: 0.75rem; color: var(--skb-text-muted); margin: 0 0 0.5rem;">
                                     Only enter a passphrase if one was set when the shares were generated. Leave blank if none was used.
                                 </p>
-                                <input type="password" id="s39r-passphrase" placeholder="SLIP-39 passphrase (leave blank if none)"
+                                <input type="password" id="s39r-passphrase" oninput="s39r_onPassphraseInput()" placeholder="SLIP-39 passphrase (leave blank if none)"
                                        style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.875rem;">
                             </div>
                         </details>

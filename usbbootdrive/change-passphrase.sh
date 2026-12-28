@@ -96,7 +96,7 @@ if ! mountpoint -q "$DATA_MOUNT"; then
     sudo mount "$DATA_PART" "$DATA_MOUNT" || failed "The storage partition couldn't be mounted."
     DATA_MOUNTED=true
 fi
-[ -f "$DATA_MOUNT/$VAULT_FILE" ] || failed "No vault was found on this stick."
+[ -f "$DATA_MOUNT/$VAULT_FILE" ] || failed "No vault was found on this USB flash drive."
 LOOP_DEV=$(losetup -j "$DATA_MOUNT/$VAULT_FILE" 2>/dev/null | awk -F: '{print $1}' | head -1 || true)
 if [ -z "$LOOP_DEV" ]; then
     LOOP_DEV=$(sudo losetup --find --show "$DATA_MOUNT/$VAULT_FILE") || failed "The vault couldn't be opened."

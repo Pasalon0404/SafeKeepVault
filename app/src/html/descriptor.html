@@ -138,7 +138,7 @@
                         <div style="display: flex; width: 100%; gap: 0.5rem; align-items: center;">
                             <!-- max-width: none overrides the global tool-input 600px readability cap
                                  so flex:1 fills the row and pushes CLEAR flush right, under the Library button. -->
-                            <input type="password" id="desc-passphrase" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-passphrase')"
+                            <input type="password" id="desc-passphrase" aria-label="Optional passphrase (BIP-39)" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-passphrase')"
                                    style="flex: 1 1 auto; max-width: none; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
                             <button type="button" class="skb-btn" onclick="document.getElementById('desc-passphrase').value=''; desc_onPassphraseInput('desc-passphrase')"
                                     style="flex: 0 0 auto; padding: 0.4rem 0.75rem; font-size: 0.75rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); white-space: nowrap;">CLEAR</button>
@@ -168,7 +168,7 @@
                     <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
                         <div style="flex: 1;">
                             <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Threshold (M)</label>
-                            <select id="desc-ms-m" onchange="desc_updateMultisigUI()"
+                            <select id="desc-ms-m" aria-label="Threshold (M)" onchange="desc_updateMultisigUI()"
                                     style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                                 <option value="1">1</option>
                                 <option value="2" selected>2</option>
@@ -180,7 +180,7 @@
                         <div style="font-size: 1.4rem; color: var(--skb-text-muted); padding-top: 1.2rem;">of</div>
                         <div style="flex: 1;">
                             <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Total Keys (N)</label>
-                            <select id="desc-ms-n" onchange="desc_updateMultisigUI()"
+                            <select id="desc-ms-n" aria-label="Total keys (N)" onchange="desc_updateMultisigUI()"
                                     style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                                 <option value="2">2</option>
                                 <option value="3" selected>3</option>
@@ -193,7 +193,7 @@
                     </div>
                     <div style="margin-bottom: 0.75rem;">
                         <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Address Type</label>
-                        <select id="desc-ms-addr-type" onchange="desc_updateMsAddrType()"
+                        <select id="desc-ms-addr-type" aria-label="Address type" onchange="desc_updateMsAddrType()"
                                 style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                             <option value="84" selected>Native SegWit (P2WSH) — bc1q...</option>
                             <option value="49">Nested SegWit (P2SH-P2WSH) — 3...</option>
@@ -235,7 +235,7 @@
                         </div>
                         <div id="desc-ms-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
                         <div style="display: flex; gap: 0.5rem; align-items: center;">
-                            <input type="password" id="desc-ms-passphrase" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-ms-passphrase')"
+                            <input type="password" id="desc-ms-passphrase" aria-label="Optional passphrase (BIP-39)" autocomplete="off" spellcheck="false" oninput="desc_onPassphraseInput('desc-ms-passphrase')"
                                    style="flex: 1; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
                             <button type="button" class="skb-btn" onclick="document.getElementById('desc-ms-passphrase').value=''; desc_onPassphraseInput('desc-ms-passphrase')"
                                     style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-family: var(--skb-mono); border: 1px dashed var(--skb-border); background: transparent; color: var(--skb-text-muted); white-space: nowrap;">CLEAR</button>

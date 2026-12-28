@@ -50,7 +50,7 @@ for (const [why, list] of [
     ['the same words twice', [e('a', A, '00000000'), e('b', A, '00000000')]],
     ['not a list', 'nope'],
 ]) ck(`${why}: refused`, clean(list) === null);
-ck('stored beside the master seed as seeds/seed-vault.json, sent as SEED_VAULT.json', bridge.includes("const SEED_VAULT_FILE = 'SEED_VAULT.json';") && bridge.includes("`${MASTER_SEED_URL.replace(MASTER_SEED_FILE, '')}seed-vault.json`"));
+ck('stored beside the master seed as seeds/seed-vault.json, sent as SEED_VAULT.json', bridge.includes("const SEED_VAULT_FILE = 'SEED_VAULT.json';") && bridge.includes("seeds: 'seeds/seed-vault.json'"));
 ck('the watcher has the same rules (20 seeds, 40-character names, 12–24 words, 8-hex fingerprints)', boot.includes('MAX_BYTES, MAX_SEEDS = 65536, 20') && boot.includes('len(name.strip()) > 40') && boot.includes("len(words.split(' ')) not in (12, 15, 18, 21, 24)") && boot.includes("re.fullmatch(r'[0-9A-Fa-f]{8}', fp)"));
 ck('SEED_VAULT is vault data, not a system file: it is written only with the vault verified', !/_SYSTEM_TRIGGER_PREFIXES = \[[^\]]*SEED_VAULT/.test(bridge));
 ck('off in a Temporary Session and on a flash drive that doesn\'t keep the seed', bfn('function seedVaultAvailable').includes('if (_ccTemporarySession()) return false;') && bfn('function seedVaultAvailable').includes('return _keepSeed !== false;'));
@@ -69,7 +69,7 @@ ck('…its fingerprint is the seed\'s own (no passphrase)', fn('async function _
 ck('…Add a Seed saves through the same checks', fn('async function sv_saveAdd').includes('await _svAddSeed('));
 ck('Keep the Temporary Seed Here: shown only with a temporary seed loaded on a normal boot', html.includes('id="sv-keep-temp-btn" hidden onclick="sv_openAdd(true)"') && fn('async function sv_render').includes("getElementById('sv-keep-temp-btn').hidden = !(_vaultVolatile && !temp"));
 ck('names: 1–40 characters, no control characters, unique in any case', fn('function _svNameOk').includes('name.length > 40') && fn('function _svNameOk').includes('.toLowerCase() === name.toLowerCase()'));
-ck('the 20-seed limit: count shown, Add disabled at 20', fn('async function sv_render').includes("_svList.length + ' of 20'") && fn('async function sv_render').includes("getElementById('sv-add-btn').disabled = _svList.length >= 20"));
+ck('the 20-seed limit: count shown, Add disabled at 20', fn('async function sv_render').includes("_svList.length + ' of 20'") && fn('async function sv_render').includes("getElementById('sv-add-btn').disabled = _svUnreadable || _svList.length >= 20"));
 ck('Show words asks first (nobody and no camera can see the screen)', fn('async function sv_render').includes("'confirm-words'") && fn('async function sv_render').includes('Make sure nobody and no camera can see the screen.'));
 ck('Delete asks first, and warns without a written backup the wallet is lost', fn('async function sv_render').includes('Without a written backup of its words, that wallet is lost.'));
 ck('the seed in use can\'t be deleted', fn('async function sv_delete').includes('This seed is in use. Switch back to the master seed first.'));
