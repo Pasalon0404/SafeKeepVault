@@ -1,0 +1,19 @@
+[Unit]
+Description=SafeKeep: turn the computer off when the SafeKeep USB flash drive is pulled out
+# Before the vault can be unlocked (safekeep-session.service).
+DefaultDependencies=no
+After=local-fs.target
+Before=safekeep-session.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/local/lib/safekeep/safekeep-drive-watch.py
+# It ends only if it can't watch (exit 0, says why in the journal).
+Restart=on-failure
+RestartSec=1s
+LimitMEMLOCK=infinity
+OOMScoreAdjust=-1000
+
+[Install]
+WantedBy=sysinit.target

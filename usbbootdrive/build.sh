@@ -425,6 +425,13 @@ install -m 644 security-key-dialogs.sh "$CHROOT_DIR/usr/local/lib/safekeep/secur
 install -m 755 safekeep-documents.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-documents.py"
 install -m 755 safekeep-backup-state.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-backup-state.py"
 install -m 755 safekeep-flash-drive.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-flash-drive.py"
+# Pulling out the SafeKeep USB flash drive turns the computer off at once.
+# Turned on with a link (what `systemctl enable` makes), so quick-update.sh
+# can add it to an OS tree from before it existed.
+install -m 755 safekeep-drive-watch.py "$CHROOT_DIR/usr/local/lib/safekeep/safekeep-drive-watch.py"
+install -m 644 safekeep-drive-watch.service "$CHROOT_DIR/etc/systemd/system/safekeep-drive-watch.service"
+mkdir -p "$CHROOT_DIR/etc/systemd/system/sysinit.target.wants"
+ln -sfn ../safekeep-drive-watch.service "$CHROOT_DIR/etc/systemd/system/sysinit.target.wants/safekeep-drive-watch.service"
 # A larger flash drive (TRANSFER_DRIVE_DESIGN.md): first setup makes the
 # Transfer Drive fill it.
 install -m 755 grow-transfer.sh "$CHROOT_DIR/usr/local/lib/safekeep/grow-transfer.sh"

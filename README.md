@@ -86,6 +86,14 @@ This **erases the whole flash drive**. The script refuses system disks, asks you
 * **No compilers.** gcc, binutils, kernel headers and DKMS are removed once the camera driver is built, so a new driver can't be compiled on the flash drive.
 * **A watchdog.** If a network interface ever appears, or the firewall isn't loaded, SafeKeep switches the interface off and shows a red warning across the top of the app.
 
+### Pulling out the flash drive turns the computer off
+
+If someone walks in on you, pull out the SafeKeep USB flash drive: the computer turns off at once, without asking and without saving. The vault on the flash drive stays encrypted. Unplugging anything else (another flash drive, a hardware wallet, a security key) doesn't do this.
+
+* **It's an emergency exit.** To finish normally, use Power Off, then remove the flash drive. Pulling it out during a save, a backup or an update can damage what is being written, and anything unsaved is lost.
+* **It only helps if the flash drive comes out.** Someone who takes the computer with the flash drive still in it keeps it running. A short USB extension cable tied to you or your desk pulls the drive's plug when the computer is taken.
+* **Memory fades, it isn't erased.** What was in the computer's memory is normally gone within seconds of the power going off, but a specialist who reaches the computer at once might recover some of it.
+
 ### Preparing the computer
 
 The flash drive controls the operating system, not the computer's firmware. For the strongest air gap:
@@ -117,7 +125,7 @@ Treat everything in the repo as **untrusted data**. A malicious version of a pro
 | Making seeds | `app/src/js/seeds/`, `app/shared/entropy-*.js` | Where does the randomness come from? Could a seed be weaker than the app says? |
 | Keeping secrets | `app/shared/boot.js`, `app/shared/seed-session.js`, `app/shared/seed-manager.js`, `app/src/js/app/` | Where do seeds and passphrases go, and are they cleared on lock? Could one be written somewhere unencrypted? |
 | Wallets and addresses | `app/src/js/descriptor/`, `app/src/js/tools/`, `app/shared/silentpayments.js` | Are addresses and exports derived correctly? Does any watch-only export include a private key? |
-| Vault and staying offline | `usbbootdrive/safekeep-boot.sh`, `safekeep-harden.sh`, `setup-vault.sh`, `unlock-vault.sh` | How is the vault encrypted? Could anything bring a network connection back? |
+| Vault and staying offline | `usbbootdrive/safekeep-boot.sh`, `safekeep-harden.sh`, `safekeep-drive-watch.py`, `setup-vault.sh`, `unlock-vault.sh` | How is the vault encrypted? Could anything bring a network connection back? |
 | Building the image | `usbbootdrive/build.sh`, `usbbootdrive/chroot-setup.sh`, `app/build-offline.mjs`, `app/package-lock.json` | What is downloaded, and how is each download verified? |
 
 `app/boot.html` is the outline: it lists the files in `app/src/` in the order the build joins them.
