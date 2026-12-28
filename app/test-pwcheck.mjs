@@ -23,7 +23,7 @@
 import { readApp } from './shared/assemble.mjs';
 import { buildDictionary, ratePassword, describeRating, BANDS } from './shared/pwcheck.js';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, chmodSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, chmodSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -363,7 +363,7 @@ cat "$QRIN"; echo
     // Backup watcher: run its Python helper with a stand-in 7z.
     const helper = bootSh.slice(bootSh.indexOf("<<'RELIQUARY_PY'\n") + 16, bootSh.indexOf('\nRELIQUARY_PY\n') + 1);
     writeFileSync(join(tmp, 'reliquary.py'), helper);
-    writeFileSync(join(bin, '7z'), `#!/bin/bash\necho called >> "${tmp}/7z.log"\nexit 0\n`);
+    writeFileSync(join(bin, '7z'), `#!/bin/bash\necho called >> "${tmp}/7z.log"\nfor a in "$@"; do case "$a" in *.part) echo new > "$a";; esac; done\n[ -f "${tmp}/full" ] && { echo "ERROR: No space left on device"; exit 2; }\nexit 0\n`);
     chmodSync(join(bin, '7z'), 0o755);
     mkdirSync(join(tmp, 'vault', 'codex'), { recursive: true });
     mkdirSync(join(tmp, 'usb'));
@@ -385,6 +385,16 @@ cat "$QRIN"; echo
     ck('a backup records its date, file and items in the vault\'s top folder (.last-backup.json)',
         rec && rec.filename === 'Safekeep_backup_2026-10-22.7z' && JSON.stringify(rec.items) === '["codex"]' &&
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(rec.date) && Math.abs(Date.parse(rec.date) - Date.now()) < 120000, rec);
+    // A second backup on the same day replaces the first only once it is finished.
+    const file = join(tmp, 'usb', 'Safekeep_backup_2026-10-22.7z');
+    writeFileSync(file, 'first');
+    writeFileSync(join(tmp, 'full'), '');
+    const bFull = runBackup('x7#Qp9!vLm2@Zr8$Tq4w');
+    ck('a second backup that fails keeps the first, and says so', bFull.status === 3 && /Not enough room.*was kept/.test(bFull.out) &&
+        readFileSync(file, 'utf8') === 'first' && readdirSync(join(tmp, 'usb')).length === 1, [bFull, readdirSync(join(tmp, 'usb'))]);
+    rmSync(join(tmp, 'full'));
+    const bAgain = runBackup('x7#Qp9!vLm2@Zr8$Tq4w');
+    ck('one that works replaces it', bAgain.status === 0 && readFileSync(file, 'utf8') === 'new\n' && readdirSync(join(tmp, 'usb')).length === 1, bAgain);
     // A hardware-wallet export through the same watcher is not a backup.
     writeFileSync(join(tmp, 'trigger.json'), JSON.stringify({ action: 'export-file', filename: 'nunchuk.json', content_b64: Buffer.from('{}').toString('base64') }));
     spawnSync('python3', [join(tmp, 'reliquary.py'), join(tmp, 'trigger.json'), join(tmp, 'usb'), join(tmp, 'vault')], { env: { PATH: bin + ':' + process.env.PATH, SAFEKEEP_PWCHECK: PY, SAFEKEEP_PWCHECK_LISTS: LISTS_PATH.pathname } });

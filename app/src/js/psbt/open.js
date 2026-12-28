@@ -105,6 +105,11 @@ let _psbtLastTx = null;
 // on every passphrase change (which re-runs the audit).
 let _psbtDietAcknowledged = false;
 
+/** Is the change unverified because no seed is loaded, not because the PSBT leaves something out? */
+function _psbtNoSeedChange(audit) {
+    return !!audit && audit.outputs.some(o => o.category === 'unverified-change' && o.noSeed);
+}
+
 // Monotonic ingest generation counter. Incremented at the TOP of every
 // _psbtIngestComplete call. Any async work spawned by an ingest captures
 // its generation in a local and aborts at the await boundary if a newer
@@ -317,7 +322,7 @@ async function _psbtIngestComplete(psbtBytes, filename, via) {
             // the user must verify the change address on their coordinator
             // and click Acknowledge & Proceed to clear the gate.
             psbtShowStatus(
-                '<strong>&#9888; UNVERIFIED CHANGE:</strong> ' + (_psbtHwMode
+                '<strong>&#9888; UNVERIFIED CHANGE:</strong> ' + (_psbtNoSeedChange(auditResult)
                     ? 'No seed is loaded, so SafeKeep cannot verify the change address itself. '
                     : 'This PSBT lacks the metadata needed to auto-verify the change address ' +
                       '(e.g. a BlueWallet BBQR "diet" export without cosigner pubkeys or witnessScript). ') +

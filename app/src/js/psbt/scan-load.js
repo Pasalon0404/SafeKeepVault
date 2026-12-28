@@ -130,6 +130,7 @@ function _psbtHandleUrFrame(text) {
         }
     } catch (e) {
         // Corrupted UR frame — reset decoder and keep scanning
+        _psbtScanProcessing = false;
         _psbtUrDecoder = new (window.URDecoder)();
         document.getElementById('psbt-scan-status').textContent = 'Bad UR frame — keep scanning...';
     }
@@ -237,6 +238,7 @@ async function _psbtHandleBbqrFrame(text) {
         // Reset accumulator on error so we can start fresh
         _psbtBbqrParts = {};
         _psbtBbqrTotal = 0;
+        _psbtScanProcessing = false;
     }
 }
 

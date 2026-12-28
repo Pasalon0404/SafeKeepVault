@@ -38,6 +38,20 @@ function _psbtStripExt(name) {
     return String(name).replace(/\.[^./\\]+$/, '');
 }
 
+/**
+ * The file name for an export: the loaded file's name + "-signed-<time>.psbt".
+ * What an earlier export added is dropped first (a multisig transaction is
+ * signed and saved several times), and the name is shortened to what the
+ * Transfer Drive takes: 100 bytes in all.
+ */
+function _psbtExportName(kind, ext) {
+    var tail = '-' + kind + '-' + _psbtExportTimestamp() + ext;
+    var stem = _psbtStripExt(_psbtLoadedFilename).replace(/(-(signed|rawtx)(-\d{8}-\d{6}|-\d+)?)+$/, '');
+    var enc = new TextEncoder(), chars = Array.from(stem || 'scanned-psbt');
+    while (enc.encode(chars.join('') + tail).length > 100) chars.pop();
+    return chars.join('') + tail;
+}
+
 async function psbtSaveToTransfer() {
     if (!_psbtSignedBytes) return;
 
@@ -48,8 +62,7 @@ async function psbtSaveToTransfer() {
     //     fall back to the documented `scanned-psbt` default.
     // Timestamp guarantees uniqueness within the session with zero
     // filesystem lookups — see _psbtExportTimestamp() for rationale.
-    var stem = _psbtStripExt(_psbtLoadedFilename) || 'scanned-psbt';
-    var downloadName = stem + '-signed-' + _psbtExportTimestamp() + '.psbt';
+    var downloadName = _psbtExportName('signed', '.psbt');
 
     // ── Strict routing: write ONLY via the mounted Transfer Drive handle.
     // If the user hasn't mounted the drive, surface a loud error instead
@@ -69,7 +82,7 @@ async function psbtSaveToTransfer() {
         var writable = await fileHandle.createWritable();
         await writable.write(_psbtSignedBytes);
         await writable.close();
-        psbtShowStatus(`Saved to Transfer Drive: <strong>${downloadName}</strong>`, 'success');
+        psbtShowStatus(`Saved to Transfer Drive: <strong>${_psbtEscape(downloadName)}</strong>`, 'success');
 
         // Auto-refresh The Archive so the file appears immediately
         if (typeof archive_refresh === 'function') {
@@ -140,8 +153,7 @@ async function psbtSaveRawTx() {
     // "Export Raw Tx (.txt)" and the existing human-readable report
     // body below, which is explanatory text, not raw hex, so `.hex`
     // would be misleading).
-    var stem = _psbtStripExt(_psbtLoadedFilename) || 'scanned-psbt';
-    var downloadName = stem + '-rawtx-' + _psbtExportTimestamp() + '.txt';
+    var downloadName = _psbtExportName('rawtx', '.txt');
 
     // Build a human-readable export file
     const now = new Date();
@@ -174,7 +186,7 @@ async function psbtSaveRawTx() {
         var writable = await fileHandle.createWritable();
         await writable.write(lines);
         await writable.close();
-        psbtShowStatus(`Saved to Transfer Drive: <strong>${downloadName}</strong>`, 'success');
+        psbtShowStatus(`Saved to Transfer Drive: <strong>${_psbtEscape(downloadName)}</strong>`, 'success');
 
         if (typeof archive_refresh === 'function') {
             try { await archive_refresh(); } catch (e) { /* non-fatal */ }

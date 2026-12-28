@@ -918,8 +918,11 @@ async function codex_print() {
     var CODEX_QR_MAX_PARTS = 16;
     var qrBlockHtml = '';
     var _chunks = [];
-    for (var _ci = 0; _ci < plaintext.length; _ci += CODEX_QR_CHUNK) {
-        _chunks.push(plaintext.slice(_ci, _ci + CODEX_QR_CHUNK));
+    for (var _ci = 0, _ce; _ci < plaintext.length; _ci = _ce) {
+        _ce = Math.min(_ci + CODEX_QR_CHUNK, plaintext.length);
+        // An emoji is two units long: never cut one in half.
+        if (_ce < plaintext.length && /[\uD800-\uDBFF]/.test(plaintext[_ce - 1])) _ce--;
+        _chunks.push(plaintext.slice(_ci, _ce));
     }
     var _qrReady = plaintext.trim() && window.QRCode && typeof window.QRCode.toCanvas === 'function';
     if (!_qrReady || _chunks.length === 0) {

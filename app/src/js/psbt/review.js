@@ -402,7 +402,7 @@ function _psbtBuildReviewHtml(tx, auditResult) {
         outputsHtml += `
             <div class="psbt-change-card unverified">
                 <div class="psbt-change-card__label" style="color: #ffc107;">
-                    CHANGE &mdash; UNVERIFIED (DIET PSBT)
+                    CHANGE &mdash; UNVERIFIED${out.noSeed ? '' : ' (DIET PSBT)'}
                     <span class="tag">&#9888; MANUAL CHECK</span>
                 </div>
                 <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text); font-weight: 700;">${addr}</div>
@@ -410,11 +410,12 @@ function _psbtBuildReviewHtml(tx, auditResult) {
                 <div style="font-size: 0.6875rem; color: var(--skb-text-dim); font-family: var(--skb-mono); margin-top: 0.2rem;">${_psbtEscape(out.derivPath || '')}</div>
                 <div class="psbt-diet-warning">
                     <strong>&#9888; Manual Verification Required</strong>
-                    This PSBT lacks the metadata needed to auto-verify the change address
-                    (e.g. BlueWallet BBQR "diet" exports omit cosigner pubkeys and witnessScript).
+                    ${out.noSeed ? 'No seed is loaded, so SafeKeep can&rsquo;t verify the change address itself.'
+                        : `This PSBT lacks the metadata needed to auto-verify the change address
+                    (e.g. BlueWallet BBQR "diet" exports omit cosigner pubkeys and witnessScript).`}
                     You <u>MUST</u> open your coordinator (Sparrow, BlueWallet, Nunchuk, etc.)
                     and confirm that the address shown above matches the next change address
-                    derived from your multisig wallet before signing.
+                    of your wallet before signing.
                     <div style="margin-top: 0.3rem; font-weight: 400; color: var(--skb-text-muted); font-size: 0.6875rem;">${detail}</div>
                 </div>
             </div>`;

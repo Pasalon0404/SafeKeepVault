@@ -295,7 +295,7 @@ function _psbtUpdateSignGate() {
         // _psbtDietAcknowledged and re-runs this gate, which then
         // falls through to the normal destination-verification path.
         signBtn.disabled = true;
-        signBtn.textContent = 'Acknowledge Diet PSBT Warning to Unlock';
+        signBtn.textContent = 'Acknowledge the Change Warning to Unlock';
         signBtn.style.background = '';
         signBtn.style.borderColor = '';
         signBtn.style.opacity = '0.55';
@@ -307,13 +307,14 @@ function _psbtUpdateSignGate() {
         // Number of affected outputs for the banner copy
         var n = (_psbtLastAuditResult && _psbtLastAuditResult.unverifiedChangeOutputs)
             ? _psbtLastAuditResult.unverifiedChangeOutputs.length : 0;
+        var noSeed = _psbtNoSeedChange(_psbtLastAuditResult);
         banner.innerHTML =
             '<div style="display: flex; flex-direction: column; gap: 0.65rem; text-align: left;">' +
               '<div><strong>&#9888; UNVERIFIED CHANGE</strong> &mdash; ' +
-                'PSBT lacks metadata to auto-verify ' + (n === 1 ? 'the change address' : n + ' change addresses') + '. ' +
+                (noSeed ? 'No seed is loaded, so SafeKeep can&rsquo;t verify ' : 'PSBT lacks metadata to auto-verify ') + (n === 1 ? 'the change address' : n + ' change addresses') + '. ' +
                 'You <strong>MUST</strong> manually verify ' + (n === 1 ? 'it' : 'them') +
                 ' on your coordinator before signing.</div>' +
-              '<div style="font-size: 0.8125rem; opacity: 0.9;">This is common for BlueWallet BBQR multisig exports, which omit cosigner pubkeys and witnessScripts to shrink the QR payload. Check the highlighted output(s) below against the exact address your coordinator expects, then acknowledge below.</div>' +
+              '<div style="font-size: 0.8125rem; opacity: 0.9;">' + (noSeed ? '' : 'This is common for BlueWallet BBQR multisig exports, which omit cosigner pubkeys and witnessScripts to shrink the QR payload. ') + 'Check the highlighted output(s) below against the exact address your coordinator expects, then acknowledge below.</div>' +
               '<button type="button" id="psbt-diet-ack-btn" class="skb-btn" ' +
                 'style="align-self: flex-start; background: var(--skb-warning, #f59e0b); border-color: var(--skb-warning, #f59e0b); color: #000;" ' +
                 'onclick="_psbtAcknowledgeDietPsbt()">Acknowledge &amp; Proceed</button>' +
@@ -344,7 +345,7 @@ function _psbtUpdateSignGate() {
             banner.style.background = 'rgba(34, 197, 94, 0.06)';
             if (unverifiedChange) {
                 // Reminder after ack that the user took on the risk
-                banner.innerHTML = '&#10003; Diet-PSBT warning acknowledged &mdash; you confirmed the change address was manually verified on your coordinator. Signing is unlocked.';
+                banner.innerHTML = '&#10003; Change warning acknowledged &mdash; you confirmed the change address was manually verified on your coordinator. Signing is unlocked.';
             } else {
                 banner.innerHTML = '&#10003; All ' + _psbtVerifyState.total + ' destinations independently verified &mdash; signing is unlocked';
             }

@@ -313,9 +313,11 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
 
             // Can we verify? Need masterKey AND fingerprint match (or wildcard)
             if (!masterKey) {
+                metadataMissingOutputs.push(i);   // the same acknowledgment before signing
                 results.push({
                     index: i, amount: amt, address: addr,
                     category: 'unverified-change',
+                    noSeed: true,
                     derivPath: pathStr,
                     auditDetail: _psbtHwMode
                         ? 'No seed is loaded, so SafeKeep cannot prove this change output comes back to your wallet. ' +
@@ -741,9 +743,10 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
         feeRate, canCalcFee,
         hijackDetected: hijackOutputs.length > 0,
         hijackOutputs,
-        // Diet-PSBT soft-fail signal: at least one change output couldn't
-        // be trustlessly verified because the PSBT omits multisig metadata
-        // (witnessScript, cosigner pubkeys, or BIP-48 derivation data).
+        // Soft-fail signal: at least one change output couldn't be
+        // trustlessly verified, because the PSBT omits multisig metadata
+        // (witnessScript, cosigner pubkeys, or BIP-48 derivation data) or
+        // because no seed is loaded (its output then has noSeed).
         // The caller shows a warning banner and gates signing on an
         // explicit user acknowledgment, but does NOT hard-block.
         unverifiedChangeDetected: metadataMissingOutputs.length > 0,

@@ -671,7 +671,8 @@ async function psbt_showCipherDropdown() {
     var html = '';
     for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
-        html += '<button type="button" onclick="psbt_loadFromCipher(\'' + e.slug.replace(/'/g, "\\'") + '\', \'' + _cipherEscape(e.nickname).replace(/'/g, "\\'") + '\')" ' +
+        html += '<button type="button" data-slug="' + _cipherEscape(e.slug).replace(/"/g, '&quot;') + '" data-nickname="' + _cipherEscape(e.nickname).replace(/"/g, '&quot;') + '" ' +
+            'onclick="psbt_loadFromCipher(this.dataset.slug, this.dataset.nickname)" ' +
             'style="display: block; width: 100%; text-align: left; padding: 0.45rem 0.5rem; margin-bottom: 0.2rem; ' +
             'background: transparent; border: 1px solid var(--skb-border); border-radius: 3px; cursor: pointer; color: var(--skb-text); font-size: 0.8125rem;">' +
             '<strong>' + _cipherEscape(e.nickname) + '</strong>' +

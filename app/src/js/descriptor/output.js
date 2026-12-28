@@ -232,7 +232,7 @@ async function desc_exportAddresses() {
         var change = [];
         if (withChange) {
             change = await _descChainAddresses(parsed, 1, count, progress);
-            if (!change) throw new Error('This descriptor has no change chain (its keys end in a fixed …/0/*). Untick the change addresses option.');
+            if (!change) throw new Error('This descriptor has no change chain (its keys end in a fixed …/0/*). Uncheck the change addresses option.');
         }
 
         // Safety net: the first receive addresses must match the ones on screen.

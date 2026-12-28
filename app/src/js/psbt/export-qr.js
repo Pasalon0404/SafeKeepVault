@@ -173,7 +173,7 @@ async function psbtOpenFromFlash(i) {
     if (!file || _psbtFlashBusy) return;
     _psbtFlashBusy = true;
     _psbtRenderFlashIn();
-    psbtShowStatus('Reading ' + file.name + ' from the flash drive\u2026', 'info');
+    psbtShowStatus('Reading ' + _psbtEscape(file.name) + ' from the flash drive\u2026', 'info');
     try {
         var r = await window.SafeKeepOS.readFromFlashDrive(file.name);
         if (!r.ok) { psbtShowStatus(r.error, 'error'); return; }
@@ -182,12 +182,16 @@ async function psbtOpenFromFlash(i) {
         if (!magic) {
             // .txn / .txt files hold the PSBT as Base64 or hex text.
             bytes = _psbtDecodeStaticQr(new TextDecoder().decode(bytes).trim());
-            if (!bytes) { psbtShowStatus(file.name + ' doesn\u2019t hold a transaction SafeKeep can read.', 'error'); return; }
+            if (!bytes) { psbtShowStatus(_psbtEscape(file.name) + ' doesn\u2019t hold a transaction SafeKeep can read.', 'error'); return; }
         }
         _psbtFlashSaved = null;
         _psbtFlashOutStatus('', '');
         await _psbtIngestComplete(bytes, file.name, 'flash');
-        psbtShowStatus('Read ' + file.name + ' from the flash drive. You can unplug it now, or leave it in to save the signed transaction back to it.', 'info');
+        // Loading may have said something that matters more (it couldn't be
+        // read, signing is blocked, the change isn't verified): leave that.
+        var said = document.getElementById('psbt-status');
+        if (!said || !said.textContent.trim() || said.textContent.indexOf('Reading ') === 0)
+            psbtShowStatus('Read ' + _psbtEscape(file.name) + ' from the flash drive. You can unplug it now, or leave it in to save the signed transaction back to it.', 'info');
     } catch (e) {
         psbtShowStatus('Reading from the flash drive failed: ' + e.message, 'error');
     } finally {
