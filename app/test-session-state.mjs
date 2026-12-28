@@ -220,7 +220,11 @@ async function unsaved() {
   await scan('AA', 'JBSWY3DPEHPK3PXP');
   await t.show('dashboard'); await t.show('2fa'); await page.evaluate(() => tfa_init());
   ck('scanned 2FA accounts are still there after leaving the page', await accounts() === 'AA*', await accounts());
-  await page.evaluate(() => tfa_save()); await scan('BB', 'GEZDGNBVGY3TQOJQ');
+  // An account scanned while a save runs is not part of it.
+  await page.evaluate(() => { const real = SafeKeepOS.save2fa; window.__sent = null; SafeKeepOS.save2fa = async (l) => { SafeKeepOS.save2fa = real; await new Promise((r) => { window.__go = r; }); window.__sent = l.length; return real(l); }; window.__saving = tfa_save(); });
+  await scan('BB', 'GEZDGNBVGY3TQOJQ');
+  await page.evaluate(() => { window.__go(); return window.__saving; });
+  ck('an account scanned during a save stays unsaved, and it says so', await accounts() === 'AA,BB*' && await page.evaluate(() => window.__sent === 1 && /1 scanned since then isn’t saved yet/.test(document.getElementById('tfa-scan-status').textContent) && !document.getElementById('tfa-save-btn').disabled), await accounts());
   await ask(false, () => tfa_clear());
   ck('Clear Unsaved asks', t.asked.length === 1 && await accounts() === 'AA,BB*', [t.asked, await accounts()]);
   await ask(true, () => tfa_clear());

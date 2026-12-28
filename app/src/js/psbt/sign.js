@@ -774,6 +774,7 @@ async function psbtDoSign() {
         // and splice them into the saved original v2 envelope (which legally keeps
         // the 0x09/0x0a SP fields) and export THAT. Fail closed: on any error we
         // surface it and do NOT hand back the v0 (which Sparrow would reject).
+        let mergeFailed = '';
         if (_psbtOriginalV2Bytes) {
             try {
                 if (!_signedV0ForMerge) throw new Error('pre-finalize signed PSBT was not captured');
@@ -786,12 +787,7 @@ async function psbtDoSign() {
                 console.log(`[PSBT] [OK] Merged signatures into original v2 envelope for export (${mergedV2.length} bytes)`);
             } catch (mergeErr) {
                 console.error('[PSBT] v2 signature merge failed:', mergeErr.message);
-                psbtShowStatus(
-                    '<strong>EXPORT BLOCKED:</strong> the transaction was signed, but its signatures ' +
-                    'could not be repackaged into the required PSBT v2 envelope for Silent Payments. ' +
-                    'Do NOT use this export. Details: ' + mergeErr.message,
-                    'error'
-                );
+                mergeFailed = mergeErr.message || 'unknown error';
             }
         }
 
@@ -803,6 +799,20 @@ async function psbtDoSign() {
         // Wipe temporary seed from memory immediately after signing
         if (_psbtKeySource === 'temp') {
             _psbtWipeTempSeed();
+        }
+
+        // Nothing usable to export: stay on the review, and say so.
+        if (mergeFailed) {
+            _psbtSignedBytes = null;
+            _psbtRawTxHex = null;
+            psbtSetStep(2);
+            psbtShowStatus(
+                '<strong>EXPORT BLOCKED:</strong> the transaction was signed, but its signatures ' +
+                'could not be repackaged into the PSBT v2 format your wallet needs, so there is nothing to export. ' +
+                'Create the transaction again in your wallet. Details: ' + _psbtEscape(mergeFailed),
+                'error'
+            );
+            return;
         }
 
         // Transition to export phase

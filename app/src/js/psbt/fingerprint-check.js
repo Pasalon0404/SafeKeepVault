@@ -263,6 +263,7 @@ function psbtOnPassphraseChanged() {
 
                 const auditResult = _psbtAuditWithSavedWallets(tx, masterKey, myFp);
                 if (myGeneration !== _psbtIngestGeneration) return;
+                auditResult.unsafeSighashInputs = _psbtUnsafeSighashInputs(tx);   // as when it was loaded
                 _psbtLastAuditResult = auditResult;
                 // Passphrase change → re-audit → invalidate the diet-PSBT
                 // acknowledgment. The user must re-verify the change

@@ -255,6 +255,7 @@ function xfr_generateStaticQR() {
 
     qrArea.style.display = 'block';
     var canvas = document.getElementById('xfr-qr-canvas');
+    var info = document.getElementById('xfr-qr-info');
 
     QR.toCanvas(canvas, textVal, {
         width: 525,
@@ -262,10 +263,12 @@ function xfr_generateStaticQR() {
         errorCorrectionLevel: 'L',
         color: { dark: '#000000', light: '#ffffff' }
     }, function(error) {
-        if (error) console.error(error);
+        // Too long for one code: never leave the previous text's code there.
+        canvas.parentNode.style.display = error ? 'none' : 'inline-block';
+        info.textContent = error
+            ? 'This text is too long for one QR code (' + textVal.length + ' characters). Shorten it, or put it in a file and send the file instead.'
+            : 'Static QR — ' + textVal.length + ' characters';
     });
-
-    document.getElementById('xfr-qr-info').textContent = 'Static QR — ' + textVal.length + ' characters';
 }
 
 // === TRANSMITTER ENGINE (File mode — animated chunked loop) ===
@@ -413,6 +416,7 @@ async function xfr_startTransmit() {
     document.getElementById('xfr-start-btn').style.display = 'none';
     document.getElementById('xfr-stop-btn').style.display = 'block';
     document.getElementById('xfr-qr-area').style.display = 'block';
+    document.getElementById('xfr-qr-canvas').parentNode.style.display = 'inline-block';   // hidden after a text that was too long
 
     xfr_state.fileChunks = await xfr_splitFile(xfr_state.originalFile, chunkSize);
     xfr_state.totalChunks = xfr_state.fileChunks.length;

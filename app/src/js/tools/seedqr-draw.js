@@ -82,8 +82,8 @@ function sqrd_open(mode) {
                 '<div class="sqrp-side">' +
                     '<div class="sqrp-printer" id="sqrp-printer"><span id="sqrp-printer-text">Looking for a USB printer…</span><button type="button" class="skb-btn" onclick="sqrp_check()">Check Again</button></div>' +
                     '<h4>Size</h4>' +
-                    '<div class="sqrp-size"><input type="range" id="sqrp-size" min="10" max="150" step="0.5" oninput="sqrp_set({ size: this.value })" aria-label="Width of the code in millimetres">' +
-                        '<input type="number" id="sqrp-size-num" min="10" max="150" step="0.5" onchange="sqrp_set({ size: this.value })" aria-label="Width in millimetres"> mm</div>' +
+                    '<div class="sqrp-size"><input type="range" id="sqrp-size" min="10" max="150" step="0.5" oninput="sqrp_set({ size: this.value })" aria-label="Width of the code in millimeters">' +
+                        '<input type="number" id="sqrp-size-num" min="10" max="150" step="0.5" onchange="sqrp_set({ size: this.value })" aria-label="Width in millimeters"> mm</div>' +
                     '<p class="sqrp-caption"><button type="button" class="skb-btn" onclick="sqrp_set({ size: \'template\' })" id="sqrp-template-size">Template size</button> Smaller codes are fine to scan; try the smallest your camera reads.</p>' +
                     '<h4>Fingerprint</h4>' +
                     '<label><input type="checkbox" id="sqrp-fp" onchange="sqrp_set({ fingerprint: this.checked })"> <span id="sqrp-fp-label">Print the seed fingerprint under the code</span></label>' +
@@ -91,8 +91,8 @@ function sqrd_open(mode) {
                     '<label><input type="checkbox" id="sqrp-box" onchange="sqrp_set({ cutBox: this.checked })"> Print a square line around it to cut along</label>' +
                     '<div id="sqrp-box-controls">' +
                         '<p class="sqrp-caption" style="margin: 0.5rem 0 0.25rem;">White space inside the line:</p>' +
-                        '<div class="sqrp-size"><input type="range" id="sqrp-box-margin" min="0.5" max="30" step="0.5" oninput="sqrp_set({ boxMargin: this.value })" aria-label="Space inside the cutting line in millimetres">' +
-                            '<input type="number" id="sqrp-box-margin-num" min="0.5" max="30" step="0.5" onchange="sqrp_set({ boxMargin: this.value })" aria-label="Space in millimetres"> mm</div>' +
+                        '<div class="sqrp-size"><input type="range" id="sqrp-box-margin" min="0.5" max="30" step="0.5" oninput="sqrp_set({ boxMargin: this.value })" aria-label="Space inside the cutting line in millimeters">' +
+                            '<input type="number" id="sqrp-box-margin-num" min="0.5" max="30" step="0.5" onchange="sqrp_set({ boxMargin: this.value })" aria-label="Space in millimeters"> mm</div>' +
                         '<p class="sqrp-caption">Close-up of what you’ll cut out:</p>' +
                         '<canvas id="sqrp-closeup" class="sqrp-page"></canvas>' +
                         '<p class="sqrp-caption" id="sqrp-box-note"></p>' +

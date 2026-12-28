@@ -9,6 +9,7 @@ function _eobRenderDiceRolls() {
 }
 
 function eob_handleDiceKey(e) {
+    if (e.key === 'Tab') return;   // moves on to the next control
     e.preventDefault();
     var key = e.key;
     if (key === 'Backspace') {

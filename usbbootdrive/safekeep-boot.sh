@@ -1531,13 +1531,19 @@ if action == 'create':
         excludes = ['-xr!seed-vault*.json', '-xr!SEED_VAULT*.json']
 
     name = 'Safekeep_backup_' + date_str + '.7z'
-    out = os.path.join(usb_target, name)
+    # Today's earlier backup is replaced only by a finished one: this one is
+    # written beside it first, so a failure never costs both.
+    final = os.path.join(usb_target, name)
+    out = os.path.join(usb_target, '.' + name + '.part')
+    def drop_part():
+        # Also what a power cut left behind, on any day.
+        for left in os.listdir(usb_target):
+            if re.fullmatch(r'\.Safekeep_backup_\d{4}-\d{2}-\d{2}\.7z\.part.*', left):
+                os.remove(os.path.join(usb_target, left))
     try:
-        os.remove(out)
-    except FileNotFoundError:
-        pass
+        drop_part()
     except OSError as e:
-        fail('Could not replace the existing backup file: ' + e.strerror)
+        fail('Could not write to the Transfer Drive: ' + e.strerror)
 
     result = subprocess.run(
         ['7z', 'a', '-t7z', '-m0=lzma2', '-mhe=on', '-p' + password] + excludes + [out] + sources,
@@ -1545,8 +1551,21 @@ if action == 'create':
         stderr=subprocess.STDOUT, text=True, errors='replace')
     password = None
     if result.returncode != 0:
+        try:
+            drop_part()
+        except OSError:
+            pass
+        if re.search('not enough space|no space left', result.stdout, re.I):
+            fail('Not enough room on the Transfer Drive for this backup. Delete something there and try again.'
+                 + (' The earlier one from today was kept.' if os.path.exists(final) else ''))
         print(result.stdout)
         sys.exit(result.returncode)
+    try:
+        with open(out, 'rb') as f:
+            os.fsync(f.fileno())
+        os.replace(out, final)
+    except OSError as e:
+        fail('Could not finish the backup file: ' + (e.strerror or 'unknown error'))
     # Remember when this stick last made a backup, for the Dashboard's
     # Health card, even after the .7z is moved off the Transfer Drive.
     # In the vault's top folder, outside every backed-up folder, so

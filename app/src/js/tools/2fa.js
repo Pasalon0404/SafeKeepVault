@@ -214,15 +214,20 @@ async function tfa_save() {
     var btn = document.getElementById('tfa-save-btn');
     var orig = btn ? btn.textContent : '';
     if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; btn.style.opacity = '0.55'; }
+    // Only what is sent now is saved: the camera may add accounts meanwhile.
+    var sent = _tfaAccounts.slice();
     try {
-        var res = await window.SafeKeepOS.save2fa(_tfaAccounts.map(tfa_stripFlags));
+        var res = await window.SafeKeepOS.save2fa(sent.map(tfa_stripFlags));
         if (res && res.saved) {
-            for (var i = 0; i < _tfaAccounts.length; i++) _tfaAccounts[i].committed = true;
-            _tfaDirty = false;
+            for (var i = 0; i < sent.length; i++) sent[i].committed = true;
+            var left = _tfaAccounts.filter(function (a) { return !a.committed; }).length;
+            _tfaDirty = left > 0;
             tfa_renderTable();
             var msg = 'Saved to vault - ' + (res.total != null ? res.total : _tfaAccounts.length) + ' account(s) total';
             if (res.warning) msg += ' (' + res.warning + ')';
-            tfa_setStatus(msg + '.', res.warning ? 'error' : 'ok');
+            msg += '.';
+            if (left) msg += ' ' + left + ' scanned since then ' + (left === 1 ? 'isn’t' : 'aren’t') + ' saved yet: save again.';
+            tfa_setStatus(msg, res.warning ? 'error' : 'ok');
         } else {
             tfa_setStatus('Save failed: ' + ((res && res.error) || 'unknown error'), 'error');
         }

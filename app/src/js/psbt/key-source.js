@@ -533,7 +533,15 @@ function ptmp_syncBackingStore() {
         var v = el.value.trim().toLowerCase();
         if (v) words.push(v);
     }
+    var before = ta.value;
     ta.value = words.join(' ');
+    // Another whole seed: check the transaction's outputs again with it, so
+    // its change is recognized and nothing rests on the seed before it.
+    if (ta.value !== before && _psbtLoadedBytes && words.length === _ptmpWordCount) {
+        try {
+            if (window.BtcMath.bip39.validateMnemonic(ta.value, ptmp_getWordlist())) psbtOnPassphraseChanged();
+        } catch (_) {}
+    }
     // Kick the live fingerprint indicator if one exists — lets the
     // user see the computed fingerprint update as they type without
     // waiting for a full checksum validation.
