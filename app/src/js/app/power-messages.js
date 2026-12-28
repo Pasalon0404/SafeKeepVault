@@ -12,6 +12,10 @@
 function skui_openPowerOptions() {
     var overlay = document.getElementById('power-options-overlay');
     if (!overlay) return;
+    // True only on the flash drive's own system (safekeep-drive-watch.py), so
+    // not said in the demo file.
+    var pull = document.getElementById('power-opts-pull');
+    if (pull) pull.style.display = window.SafeKeepOS && window.SafeKeepOS.isBootDrive && window.SafeKeepOS.isBootDrive() ? 'block' : 'none';
     overlay.style.display = 'flex';
 }
 
