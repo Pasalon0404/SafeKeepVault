@@ -22,8 +22,8 @@ or the OS changed after it.
 - Checked after upload: all three signatures verify, every file in the
   update matches its signed manifest, and the zip's image hashes to the
   ZBook's `safekeep.img`.
-- Still open: installing the published update file on a flash drive, and the
-  website.
+- The published update file was installed on a flash drive and worked.
+- Still open: the website.
 
 **v1.77 was skipped.** It was tagged (`c7f2c33`, build 757) and its `boot.html`
 and demo file were published and signed, but no image or update file was, so
