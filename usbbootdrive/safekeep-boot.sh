@@ -967,6 +967,26 @@ print('Indexes: %d note(s), %d passphrase(s)' % (len(notes), len(passes)))
 INDEX_PY
     }
 
+    # Tell the app which of the vault's list files exist. A file:// read of a
+    # missing file and one that fails look the same to it; without this a
+    # failed read looked like an empty list, and the next save replaced the
+    # whole file with it. In RAM, so it still works when the vault is full.
+    # Run at boot, by the File Router every cycle, after a restore, and right
+    # after a watcher stores or removes one of them.
+    _skb_vault_files() {
+        local F LIST="" BODY OUT="/tmp/safekeep-signals/VAULT_FILES.json"
+        # An unreadable vault says nothing about what exists: keep the last list.
+        ls "$VAULT_MOUNT/seeds" >/dev/null 2>&1 || return 0
+        for F in seeds/seed-vault.json settings/saved-wallets.json settings/receive-index.json \
+                 settings/signature-history.json twofa/2fa-backup.json; do
+            [ -e "$VAULT_MOUNT/$F" ] && LIST="$LIST,\"$F\""
+        done
+        BODY="{\"files\":[${LIST#,}]}"
+        [ "$(cat "$OUT" 2>/dev/null)" = "$BODY" ] && return 0
+        mkdir -p "${OUT%/*}"
+        printf '%s\n' "$BODY" > "$OUT.$BASHPID" && mv -f "$OUT.$BASHPID" "$OUT"
+    }
+
     # Backup and restore requests carry an id, and every result repeats it, so
     # the app never takes an earlier request's result for its own.
     # The id in a request file; empty when there is none or it isn't plain.
@@ -1028,6 +1048,7 @@ except Exception:
     mkdir -p "$CODEX_INDEX_DIR" 2>/dev/null
     mkdir -p "$VAULT_MOUNT/passphrases" 2>/dev/null
     _skb_write_indexes
+    [ "$EPHEMERAL_MODE" = "1" ] || _skb_vault_files
 
     # --- Documents: finish any import that fully arrived before the last
     # shutdown, drop half-arrived requests, then write the index the app
@@ -1963,7 +1984,7 @@ with open(dst, 'w', encoding='utf-8') as f:
 SWPYEOF
                     then
                         chmod 600 "$SAVED_WALLETS_STORED.tmp" 2>/dev/null
-                        mv -f "$SAVED_WALLETS_STORED.tmp" "$SAVED_WALLETS_STORED" && sync
+                        mv -f "$SAVED_WALLETS_STORED.tmp" "$SAVED_WALLETS_STORED" && { _skb_vault_files; sync; }
                         echo "Wallets Watcher: saved wallets stored in vault"
                     else
                         rm -f "$SAVED_WALLETS_STORED.tmp" 2>/dev/null
@@ -2047,11 +2068,12 @@ SVPYEOF
                     then
                         if [ -f "$SEED_VAULT_STORED.tmp" ]; then
                             chmod 600 "$SEED_VAULT_STORED.tmp" 2>/dev/null
-                            mv -f "$SEED_VAULT_STORED.tmp" "$SEED_VAULT_STORED" && sync
+                            mv -f "$SEED_VAULT_STORED.tmp" "$SEED_VAULT_STORED" && { _skb_vault_files; sync; }
                             echo "Seed Vault Watcher: stored seeds saved in vault"
                         else
                             if [ -f "$SEED_VAULT_STORED" ]; then
                                 shred -u -n 1 -z "$SEED_VAULT_STORED" 2>/dev/null || rm -f "$SEED_VAULT_STORED"
+                                _skb_vault_files
                                 sync
                             fi
                             echo "Seed Vault Watcher: no stored seeds left; file removed"
@@ -2640,6 +2662,8 @@ SSPYEOF
                     echo "2FA-ROUTER: FAILED (mv rc=$MV_RC) — file remains in seeds/"
                 fi
             fi
+
+            _skb_vault_files
 
             # ── Regenerate index files after routing ──
             # The browser reads .codex-index.json and .passphrase-index.json
@@ -3574,6 +3598,7 @@ RESTORE_COPY_PY
                 # The lists of notes and passphrases too: an older backup's may
                 # be damaged, and the app reads them right after this.
                 _skb_write_indexes || true
+                _skb_vault_files || true
 
                 # Post-copy verification: explicitly check dotfiles survived
                 echo "Restore Watcher: post-copy dotfile verification:"

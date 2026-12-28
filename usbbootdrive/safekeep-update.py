@@ -32,9 +32,9 @@ SECURITY MODEL
     a higher build number. An old update with a known bug can't be put back.
   * The new OS goes into the slot that is NOT running (two-slot layout,
     UPDATER_DESIGN.md), under a temporary name. It is read back from the
-    stick and checked against the manifest, renamed into place, and only
+    flash drive and checked against the manifest, renamed into place, and only
     then does slot.cfg switch, by an atomic rename. A power cut at any point
-    leaves a stick that boots; the running OS is never touched.
+    leaves a flash drive that boots; the running OS is never touched.
   * "install" repeats every check, and installs only the manifest the user
     was shown (manifest_sha256 from "check").
   * Refused in a temporary session: updating needs the vault unlocked.
@@ -271,7 +271,7 @@ def parse_manifest(data):
     if not stamp or not isinstance(version, str) or version != '%d.%d' % (stamp['major'], stamp['minor']):
         raise Refuse('bad_update', 'The update\'s version and build stamp don\'t agree.')
     if m.get('layout') != 'two-slot':
-        raise Refuse('bad_update', 'The update is for a different stick layout.')
+        raise Refuse('bad_update', 'The update is for a different flash drive layout.')
     app = m.get('app_sha256')
     if not isinstance(app, str) or not HEX64.match(app):
         raise Refuse('bad_update', 'The update\'s app hash is missing.')
@@ -342,7 +342,7 @@ def preflight():
         raise Refuse('temporary', 'Updates need your vault: restart SafeKeep and unlock the vault, then update.')
     slot = running_slot()
     if not slot or not os.path.isdir(os.path.join(OS_MNT, 'casper-' + slot)):
-        raise Refuse('old_layout', 'This stick has the older layout, which can\'t update in place. Back up, flash the new image and restore once; after that, updates work from here.')
+        raise Refuse('old_layout', 'This flash drive has the older layout, which can\'t update in place. Back up, flash the new image and restore once; after that, updates work from here.')
     cur = running_stamp()
     if not cur:
         raise Refuse('error', 'SafeKeep could not read its own version.')
@@ -359,7 +359,7 @@ def check_space(info, slot):
     st = os.statvfs(OS_MNT)
     free = st.f_bavail * st.f_frsize + dir_bytes(idle) + dir_bytes(leftover)
     if free < info['bytes'] + SPARE_BYTES:
-        raise Refuse('no_space', 'There isn\'t room on the stick\'s system partition for this update.')
+        raise Refuse('no_space', 'There isn\'t room on the flash drive\'s system partition for this update.')
 
 
 # ---- actions -------------------------------------------------------------
@@ -469,7 +469,7 @@ def do_install(req):
                         h.update(b)
                         out.write(b)
                         tick(len(b))
-                    stage = 'saving %s to the stick' % fname
+                    stage = 'saving %s to the flash drive' % fname
                     out.flush()
                     os.fsync(out.fileno())
                 if h.hexdigest() != meta['sha256']:
@@ -486,7 +486,7 @@ def do_install(req):
         for fname, meta in files.items():
             stage = 'reading back %s' % fname
             if file_sha256(os.path.join(new, fname), tick) != meta['sha256']:
-                raise Refuse('write_failed', '%s did not read back correctly from the stick.' % fname)
+                raise Refuse('write_failed', '%s did not read back correctly from the flash drive.' % fname)
         stage = 'putting slot %s in place' % idle
         os.rename(new, dest)
         fsync_dir(OS_MNT)

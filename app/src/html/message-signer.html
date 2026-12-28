@@ -19,7 +19,7 @@
             <div class="skb-card" style="margin-bottom: 1rem;">
                 <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Derivation Path</label>
                 <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
-                    <select id="auth-path-preset" onchange="auth_onPresetChange()" style="flex: 1; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;">
+                    <select id="auth-path-preset" aria-label="Derivation path" onchange="auth_onPresetChange()" style="flex: 1; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem;">
                         <option value="84" selected>Native SegWit (BIP-84) &mdash; bc1q...</option>
                         <option value="86">Taproot (BIP-86) &mdash; bc1p...</option>
                         <option value="49">Nested SegWit (BIP-49) &mdash; 3...</option>

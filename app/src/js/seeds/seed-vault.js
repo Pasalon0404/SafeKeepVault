@@ -15,6 +15,7 @@
 // ======================================================================
 var SV_PREFIX = 'Seed Vault: ';
 var _svList = [];         // the stored seeds, as last loaded
+var _svUnreadable = false;   // the last load failed: _svList may be out of date
 var _svBoxes = null;      // word boxes of the Add form
 var _svScanner = null;
 var _svAddTemp = false;   // the Add form keeps the temporary seed loaded now
@@ -33,7 +34,10 @@ function _svAvailable() {
 
 async function _svLoad() {
     var os = window.SafeKeepOS;
-    _svList = (_svAvailable() && typeof os.loadSeedVault === 'function') ? await os.loadSeedVault() : [];
+    var list = (_svAvailable() && typeof os.loadSeedVault === 'function') ? await os.loadSeedVault() : [];
+    // A failed read isn't an empty Seed Vault: keep the list as last loaded.
+    _svUnreadable = _svAvailable() && !!(os.vaultListUnreadable && os.vaultListUnreadable('seeds'));
+    if (!_svUnreadable) _svList = list;
     return _svList;
 }
 
@@ -48,7 +52,8 @@ function _svEsc(t) { return String(t).replace(/[&<>"']/g, function (c) { return 
 
 async function _svSave(list, okMsg) {
     var os = window.SafeKeepOS;
-    var res = await os.saveSeedVault(list);
+    var res = await os.saveSeedVault(list, _svList);
+    if (res && res.changed) { _svOpen = null; await sv_render(); }
     if (!res || !res.saved) { _svStatus((res && res.error) || 'The Seed Vault wasn’t saved.', 'bad'); return false; }
     _svList = list;
     if (okMsg) _svStatus(okMsg, 'ok');
@@ -72,8 +77,9 @@ async function sv_render() {
     if (!avail) { document.getElementById('sv-list').innerHTML = ''; document.getElementById('sv-count').textContent = ''; sv_closeAdd(); return; }
     await _svLoad();
     document.getElementById('sv-keep-temp-btn').hidden = !(_vaultVolatile && !temp && window.SeedSession && window.SeedSession.get());
-    document.getElementById('sv-count').textContent = _svList.length + ' of 20';
-    document.getElementById('sv-add-btn').disabled = _svList.length >= 20;
+    document.getElementById('sv-count').textContent = _svUnreadable ? '' : _svList.length + ' of 20';
+    document.getElementById('sv-add-btn').disabled = _svUnreadable || _svList.length >= 20;
+    document.getElementById('sv-keep-temp-btn').disabled = _svUnreadable;
     var active = sv_activeName();
     var rows = _svList.map(function (e, i) {
         var open = _svOpen && _svOpen.i === i ? _svOpen.mode : '';
@@ -97,6 +103,7 @@ async function sv_render() {
         }
         return h + '</div>';
     });
+    if (_svUnreadable) rows.unshift('<div class="sv-confirm" role="alert">The Seed Vault couldn’t be read, so this list may be incomplete. Your seeds haven’t been changed. <button type="button" class="skb-btn" onclick="sv_render()">Try again</button></div>');
     document.getElementById('sv-list').innerHTML = rows.length ? rows.join('') : '<p class="sv-row-meta">No seeds in the Seed Vault yet.</p>';
     if (_svOpen && _svOpen.mode === 'rename') { var ri = document.getElementById('sv-rename-' + _svOpen.i); if (ri) ri.focus(); }
 }
@@ -217,7 +224,8 @@ async function _svAddSeed(name, mnemonic) {
     if (sess && sess.mnemonic === mnemonic && !sv_activeName() && !_vaultVolatile) return { error: 'That’s your master seed: it’s already kept in this vault.' };
     var fp = await _recoveryFingerprint(mnemonic);
     var list = _svList.concat([{ name: name, mnemonic: mnemonic, fingerprint: fp, added: new Date().toISOString().slice(0, 10) }]);
-    var res = await window.SafeKeepOS.saveSeedVault(list);
+    var res = await window.SafeKeepOS.saveSeedVault(list, _svList);
+    if (res && res.changed) await sv_render();
     if (!res || !res.saved) return { error: (res && res.error) || 'The Seed Vault wasn’t saved.' };
     _svList = list;
     sv_refreshSwitcher();
@@ -253,7 +261,7 @@ async function sv_refreshSwitcher() {
     if (!btn) return;
     if (!_svAvailable()) { btn.hidden = true; sv_closeSwitcher(); sv_syncBanner(); return; }
     await _svLoad();
-    btn.hidden = !_svList.length && !sv_activeName();
+    btn.hidden = !_svList.length && !sv_activeName();   // after a failed read: as before
     if (btn.hidden) sv_closeSwitcher();
     sv_syncBanner();
 }
@@ -329,12 +337,13 @@ async function sv_backToMaster() {
     showStatus('Back to the master seed (' + _svEsc(master.fingerprint) + ').', 'success');
 }
 
-/* COLDCARD backup: add the ticked Seed Vault entries to SafeKeep's Seed
+/* COLDCARD backup: add the checked Seed Vault entries to SafeKeep's Seed
    Vault. A name already used gets " (COLDCARD)"; seeds already kept are
    skipped. Returns a sentence for the result message. */
 async function sv_addFromColdcard(entries) {
     if (!entries.length || !_svAvailable()) return '';
     await _svLoad();
+    if (_svUnreadable) return ' The Seed Vault entries weren’t kept: this vault’s Seed Vault couldn’t be read.';
     var list = _svList.slice(), added = 0, skipped = 0, full = 0;
     var sess = window.SeedSession && window.SeedSession.get();
     var master = sess && sess.default && !sv_activeName() && !_vaultVolatile ? sess.mnemonic : '';
@@ -354,7 +363,7 @@ async function sv_addFromColdcard(entries) {
     var tail = (skipped ? ' ' + skipped + ' seed' + (skipped === 1 ? ' was' : 's were') + ' already kept.' : '') +
                (full ? ' ' + full + ' seed' + (full === 1 ? '' : 's') + ' not kept: the Seed Vault holds at most 20.' : '');
     if (!added) return tail;
-    var res = await window.SafeKeepOS.saveSeedVault(list);
+    var res = await window.SafeKeepOS.saveSeedVault(list, _svList);
     if (!res || !res.saved) return ' The Seed Vault entries weren’t kept: ' + ((res && res.error) || 'the save failed') + '.';
     _svList = list;
     sv_refreshSwitcher();

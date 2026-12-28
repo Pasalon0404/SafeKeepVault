@@ -521,7 +521,7 @@
                                 -->
                                 <div style="flex: 1; min-width: 200px; max-width: 33vw; display: flex; align-items: center; gap: 0.6rem;">
                                     <span style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); letter-spacing: 0.06em;">VOL</span>
-                                    <input type="range" id="settings-audio-volume" min="0" max="100" step="1" value="50"
+                                    <input type="range" id="settings-audio-volume" aria-label="Sound volume" min="0" max="100" step="1" value="50"
                                            oninput="skui_audio.setVolume(parseFloat(this.value) / 100)"
                                            style="flex: 1; accent-color: var(--skb-primary); cursor: pointer;">
                                     <span id="settings-audio-volume-label" style="font-family: var(--skb-mono); font-size: 0.6875rem; color: var(--skb-text-muted); min-width: 3rem; text-align: right; letter-spacing: 0.05em;">50%</span>

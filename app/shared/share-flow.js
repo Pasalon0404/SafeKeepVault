@@ -42,14 +42,15 @@ export function resolveWord(typed, wordlist) {
 }
 
 /**
- * Split pasted or scanned text into words: lower case, any whitespace or
- * commas between them, and numbering such as "1." "2)" "3:" dropped.
+ * Split pasted or scanned text into words: lower case, any whitespace,
+ * commas or semicolons between them, and numbering such as "1." "2)" "3:"
+ * "(4)", bullets, quotes and other punctuation around a word dropped.
  */
 export function splitWords(text) {
     return String(text || '')
         .toLowerCase()
-        .split(/[\s,]+/)
-        .map((w) => w.replace(/^\d+[.):]?$/, '').replace(/^\d+[.):]/, ''))
+        .split(/[\s,;|]+/)
+        .map((w) => w.replace(/^[^\p{L}]+/u, '').replace(/[^\p{L}\p{N}]+$/u, ''))
         .filter(Boolean);
 }
 

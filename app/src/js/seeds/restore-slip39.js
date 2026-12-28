@@ -124,11 +124,10 @@ function s39r_addShare() {
     }
 
     _s39rShares.push(normalized);
+    _s39rClearChoice();
     _s39rBoxes.clear();
     s39r_renderShareList();
     s39r_updateRecoverBtn();
-    var label = document.getElementById('s39r-entry-label');
-    if (label) label.textContent = 'Share ' + (_s39rShares.length + 1);
     var needed = _s39rNeeded();
     if (needed && _s39rShares.length >= needed.need) {
         s39r_showLocalStatus('Share ' + _s39rShares.length + ' added. This set needs ' + needed.need + ' shares: you have enough. Press Combine & Recover.', 'success');
@@ -144,8 +143,18 @@ function s39r_addShare() {
  */
 function s39r_removeShare(index) {
     _s39rShares.splice(index, 1);
+    _s39rClearChoice();
     s39r_renderShareList();
     s39r_updateRecoverBtn();
+    var needed = _s39rNeeded();
+    s39r_showLocalStatus('Share removed.' + (needed && _s39rShares.length < needed.need ? ' This set needs ' + needed.need + ' shares: add ' + (needed.need - _s39rShares.length) + ' more.' : ''), 'info');
+}
+
+/* Another passphrase opens another wallet: combine again. */
+function s39r_onPassphraseInput() {
+    if (!_s39rPending) return;
+    _s39rClearChoice();
+    s39r_showLocalStatus('The passphrase changed. Press Combine & Recover again.', 'info');
 }
 
 /**
@@ -180,6 +189,9 @@ function s39r_renderShareList() {
             container.appendChild(chip);
         }
     }
+
+    var label = document.getElementById('s39r-entry-label');
+    if (label) label.textContent = 'Share ' + (_s39rShares.length + 1);
 
     // Update counter
     var countEl = document.getElementById('s39r-share-count');
@@ -285,6 +297,8 @@ async function s39r_recover() {
         }
 
         var passphrase = document.getElementById('s39r-passphrase').value || '';
+        var typedNow = function() { return _s39rShares.join('|') + '\n' + (document.getElementById('s39r-passphrase').value || ''); };
+        var typed = typedNow();
 
         // combineMnemonics expects an array of mnemonic strings + optional passphrase
         // SLIP-39 combines exactly the threshold number of shares. With more
@@ -370,6 +384,10 @@ async function s39r_recover() {
         var readings = await _s39rReadings(mnemonic, new Uint8Array(recoveredSecret));
         if (recoveredSecret.fill) recoveredSecret.fill(0);
         entropyBytes.fill(0);
+        if (typedNow() !== typed) {   // a share or the passphrase changed meanwhile
+            if (_s39rShares.length) s39r_showLocalStatus('The shares or the passphrase changed. Press Combine & Recover again.', 'info');
+            return;
+        }
         _s39rPending = { mnemonic: mnemonic, wordCount: wordCount, safekeepFp: readings.safekeep.fp };
         _s39rShowChoice(readings, wordCount);
         s39r_showLocalStatus('Shares combined. Check which wallet these shares belong to below. Nothing has been saved yet.', 'info');

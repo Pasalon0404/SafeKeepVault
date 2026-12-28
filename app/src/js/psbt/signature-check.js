@@ -160,6 +160,7 @@ function _psbtCheckSignatures(bytes) {
 // It lives in the vault (settings/signature-history.json, so Encrypted
 // Backup's Application Settings carry it); memory only in a Temporary Session.
 let _psbtSigHistory = null;          // [[k, r, m], ...]; null until loaded
+let _psbtSigHistoryPart = false;     // the vault's history couldn't be read: try again next time
 let _psbtNonceShowAnyway = false;    // "Show it anyway" pressed for this transaction
 const _PSBT_SIG_HISTORY_MAX = 5000;
 const _PSBT_HEAVY_KEY = 20;          // signatures by one key before the address-reuse note
@@ -171,13 +172,19 @@ function _psbtSigTag(label, hex) {
 }
 
 async function _psbtLoadSigHistory() {
-    if (_psbtSigHistory) return _psbtSigHistory;
+    if (_psbtSigHistory && !_psbtSigHistoryPart) return _psbtSigHistory;
     let list = [];
     try {
         const os = window.SafeKeepOS;
         if (os && typeof os.loadSignatureHistory === 'function') list = (await os.loadSignatureHistory()) || [];
     } catch (_) { list = []; }
-    if (!_psbtSigHistory) _psbtSigHistory = Array.isArray(list) ? list : [];
+    if (!_psbtSigHistory || _psbtSigHistoryPart) {
+        const os = window.SafeKeepOS, seen = _psbtSigHistory || [];
+        list = Array.isArray(list) ? list : [];
+        _psbtSigHistoryPart = !!(os && os.vaultListUnreadable && os.vaultListUnreadable('signatures'));
+        const have = new Set(seen.map((h) => h.join()));
+        _psbtSigHistory = list.filter((h) => !have.has(h.join())).concat(seen);
+    }
     return _psbtSigHistory;
 }
 

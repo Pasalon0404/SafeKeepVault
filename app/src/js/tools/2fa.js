@@ -12,6 +12,7 @@ var _tfaAccounts = [];             // decoded account objects, in capture order
 var _tfaAcctSeen = Object.create(null); // dedupe set: account identity key
 var _tfaDirty = false;             // true when uncommitted accounts exist
 var _tfaSaving = false;            // re-entry lock for tfa_save
+var _tfaUnreadable = false;        // the vault's accounts couldn't be read
 
 /** Identity key for an account (delegates to the shared parser). */
 function tfa_key(a) {
@@ -37,9 +38,11 @@ async function tfa_init(discard) {
 
     // Load previously-saved accounts (marked committed) so the user sees
     // what's already in the vault and what state they're in.
+    _tfaUnreadable = false;
     try {
         if (window.SafeKeepOS && typeof window.SafeKeepOS.load2fa === 'function') {
             var res = await window.SafeKeepOS.load2fa();
+            _tfaUnreadable = !!(res && res.readFailed);
             var saved = (res && res.accounts) ? res.accounts : [];
             for (var i = 0; i < saved.length; i++) {
                 var a = saved[i];
@@ -58,7 +61,8 @@ async function tfa_init(discard) {
 
     tfa_renderTable();
     tfa_renderVaultState();
-    tfa_setStatus('Idle — camera off.');
+    if (_tfaUnreadable) tfa_setStatus('Your saved 2FA accounts couldn’t be read from the vault, so this list may be incomplete. They haven’t been changed. Leave this tool and open it again; if it keeps happening, restart SafeKeep.', 'error');
+    else tfa_setStatus('Idle — camera off.');
 }
 
 /* Clear Unsaved: drop what was scanned but not saved. */
@@ -119,17 +123,27 @@ async function tfa_startScan() {
     try {
         if (_tfaScanner) { try { _tfaScanner.stop(); } catch (_) {} _tfaScanner = null; }
         _tfaScanner = SKScanner.create('tfa-camera-reader', tfa_stopScan);
+        _tfaStopButton(true);
         await _tfaScanner.start({ fps: 10 }, function (text, binaryData) {
             tfa_onScan(text, binaryData);
         });
     } catch (err) {
         tfa_setStatus('Camera error: ' + (err && err.message ? err.message : err), 'error');
+        _tfaScanner = null;
+        _tfaStopButton(false);
         if (wrap) wrap.style.display = 'none';
     }
 }
 
+/* Stop Scan works only while the camera is on. */
+function _tfaStopButton(on) {
+    var btn = document.getElementById('tfa-stop-btn');
+    if (btn) { btn.disabled = !on; btn.style.opacity = on ? '' : '0.55'; }
+}
+
 /** Stop the camera and hide the viewfinder. Safe to call when idle. */
 function tfa_stopScan() {
+    _tfaStopButton(false);
     if (_tfaScanner) { try { _tfaScanner.stop(); } catch (_) {} _tfaScanner = null; }
     var wrap = document.getElementById('tfa-camera-wrap');
     if (wrap) wrap.style.display = 'none';
@@ -182,21 +196,38 @@ function tfa_onScan(text, binaryData) {
         tfa_renderTable();
         return;
     }
-    var added = 0;
-    for (var i = 0; i < result.accounts.length; i++) {
-        var a = result.accounts[i];
+    // Without its secret an account can't make codes: nothing to back up.
+    var found = result.accounts.length;
+    var usable = result.accounts.filter(window.TwoFA.hasSecret);
+    if (!usable.length) {
+        tfa_setStatus('That QR code has no usable secret in it, so there is nothing to back up. In the account’s security settings, show the setup QR code again and scan that.', 'error');
+        return;
+    }
+    var added = 0, updated = 0;
+    for (var i = 0; i < usable.length; i++) {
+        var a = usable[i];
         var key = tfa_key(a);
-        if (_tfaAcctSeen[key]) continue;       // dedupe across overlapping scans
+        if (_tfaAcctSeen[key]) {               // dedupe across overlapping scans
+            // Saved before SafeKeep kept the period: this setup code has it.
+            var old = _tfaAccounts.find(function (x) { return tfa_key(x) === key; });
+            if (old && result.kind === 'otpauth' && a.otpType === 'TOTP' && window.TwoFA.otpPeriod(old.period) !== a.period) {
+                old.period = a.period;
+                old.committed = false;
+                updated++;
+            }
+            continue;
+        }
         _tfaAcctSeen[key] = true;
         a.committed = false;                    // newly scanned -> not yet in vault
         _tfaAccounts.push(a);
         added++;
     }
-    if (added > 0) _tfaDirty = true;
+    if (added > 0 || updated > 0) _tfaDirty = true;
     tfa_renderTable();
     tfa_renderVaultState();
     tfa_setStatus(_tfaAccounts.length + ' account(s) captured' +
-        (added === 0 ? ' — no new accounts in that scan.' : '') + ' — keep scanning, Save, or Stop.');
+        (found > usable.length ? ' — ' + (found - usable.length) + ' in that scan had no secret and ' + (found - usable.length === 1 ? 'was' : 'were') + ' left out' : '') +
+        (updated ? ' — corrected how often its code changes, so save again' : added === 0 ? ' — no new accounts in that scan' : '') + ' — keep scanning, Save, or Stop.');
 }
 
 /**
@@ -240,11 +271,17 @@ async function tfa_save() {
     }
 }
 
+/* ' · 60 s' when an account's code doesn't change every 30 seconds. */
+function _tfaPeriodNote(a) {
+    var s = a.otpType === 'TOTP' ? window.TwoFA.otpPeriod(a.period) : 30;
+    return s === 30 ? '' : ' · ' + s + ' s';
+}
+
 /** Strip transient UI flags before handing accounts to the OS layer. */
 function tfa_stripFlags(a) {
     return {
         otpType: a.otpType, issuer: a.issuer, account: a.account,
-        secret: a.secret, digits: a.digits, algorithm: a.algorithm, counter: a.counter
+        secret: a.secret, digits: a.digits, algorithm: a.algorithm, period: a.period, counter: a.counter
     };
 }
 
@@ -256,7 +293,11 @@ function tfa_renderVaultState() {
     for (var i = 0; i < total; i++) if (!_tfaAccounts[i].committed) uncommitted++;
 
     if (badge) {
-        if (total === 0) {
+        if (_tfaUnreadable && uncommitted === 0) {
+            badge.textContent = 'vault: couldn’t be read';
+            badge.style.color = 'var(--skb-danger)';
+            badge.style.borderColor = 'var(--skb-danger)';
+        } else if (total === 0) {
             badge.textContent = 'vault: empty';
             badge.style.color = 'var(--skb-text-dim)';
             badge.style.borderColor = 'var(--skb-border)';
@@ -295,7 +336,7 @@ function tfa_showQR(index) {
     var sub = document.getElementById('tfa-qr-sub');
     var canvas = document.getElementById('tfa-qr-canvas');
     if (title) title.textContent = (a.issuer ? a.issuer + ' - ' : '') + (a.account || a.otpType);
-    if (sub) sub.textContent = a.otpType + ' · ' + (a.digits || 6) + ' digits · ' + (a.algorithm || 'SHA1');
+    if (sub) sub.textContent = a.otpType + ' · ' + (a.digits || 6) + ' digits · ' + (a.algorithm || 'SHA1') + _tfaPeriodNote(a);
     try {
         window.QRCode.toCanvas(canvas, uri, {
             width: 240, margin: 1, color: { dark: '#000000', light: '#ffffff' },
@@ -349,7 +390,7 @@ function tfa_print() {
               '<div class="tfa-print-field">' +
                 '<div><span class="tfa-print-label">Issuer:</span> ' + (a.issuer ? tfa_esc(a.issuer) : '&mdash;') + '</div>' +
                 '<div><span class="tfa-print-label">Account:</span> ' + (a.account ? tfa_esc(a.account) : '&mdash;') + '</div>' +
-                '<div><span class="tfa-print-label">Type:</span> ' + tfa_esc(a.otpType) + ' &middot; ' + (a.digits || 6) + ' digits &middot; ' + tfa_esc(a.algorithm || 'SHA1') + '</div>' +
+                '<div><span class="tfa-print-label">Type:</span> ' + tfa_esc(a.otpType) + ' &middot; ' + (a.digits || 6) + ' digits &middot; ' + tfa_esc(a.algorithm || 'SHA1') + tfa_esc(_tfaPeriodNote(a)) + '</div>' +
                 '<div class="tfa-print-secret"><span class="tfa-print-label">Secret:</span> ' + tfa_esc(a.secret) + '</div>' +
               '</div>' +
               '<canvas id="tfa-print-qr-' + i + '"></canvas>' +
@@ -409,7 +450,7 @@ function tfa_renderTable() {
             : '<span title="Not yet saved" style="color: var(--skb-primary);">●</span> ';
         rows +=
             '<tr>' +
-            '<td style="' + cell + ' font-family: var(--skb-mono); white-space: nowrap;">' + dot + tfa_esc(a.otpType) + '</td>' +
+            '<td style="' + cell + ' font-family: var(--skb-mono); white-space: nowrap;">' + dot + tfa_esc(a.otpType + _tfaPeriodNote(a)) + '</td>' +
             '<td style="' + cell + '">' + (a.issuer ? tfa_esc(a.issuer) : dim) + '</td>' +
             '<td style="' + cell + '">' + (a.account ? tfa_esc(a.account) : dim) + '</td>' +
             '<td style="' + cell + ' font-family: var(--skb-mono); word-break: break-all;">' + (a.secret ? tfa_esc(a.secret) : dim) + '</td>' +

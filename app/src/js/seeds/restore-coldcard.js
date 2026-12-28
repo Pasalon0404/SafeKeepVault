@@ -6,7 +6,7 @@
 // words the COLDCARD showed (or a COLDCARD Q's typed password), checked,
 // and shown before anything is saved. Restore writes the recovery words
 // as the master seed (the same path as every other restore) and the
-// multisig wallets the user keeps ticked as saved wallets.
+// multisig wallets the user keeps checked as saved wallets.
 // Not yet imported (Part 2): Secure Notes and Seed Vault entries.
 // ======================================================================
 var _ccbBytes = null;        // the chosen file, in memory only
@@ -116,7 +116,9 @@ function _ccbShowInfo(text) {
    COLDCARD backup and keep it in memory for Open Backup. */
 function _ccbLoadBytes(bytes, label) {
     var CB = window.ColdcardBackup;
+    // Emptied, not just hidden: its choices belong to the previous backup.
     document.getElementById('ccb-review').hidden = true;
+    document.getElementById('ccb-review').innerHTML = '';
     _ccbStatus('', '');
     if (_ccbSummary) { _ccbSummary.mnemonic = ''; _ccbSummary = null; }
     if (_ccbBytes) _ccbBytes.fill(0);
@@ -243,9 +245,12 @@ async function ccb_open() {
     btn.disabled = true;
     _ccbStatus('', 'Opening the backup…');
     try {
-        var opened = await CB.openColdcardBackup(_ccbBytes, pw);
+        var bytes = _ccbBytes;
+        var opened = await CB.openColdcardBackup(bytes, pw);
         var fields = CB.parseBackupText(opened.text);
         opened.text = '';
+        if (_ccbBytes !== bytes) return;   // closed, or another file chosen, meanwhile
+        document.getElementById('ccb-review').innerHTML = '';
         if (_ccbSummary) _ccbSummary.mnemonic = '';
         _ccbSummary = CB.summarizeBackup(fields);
         Object.keys(fields).forEach(function (k) { fields[k] = null; });

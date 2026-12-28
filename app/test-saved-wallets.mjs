@@ -456,12 +456,15 @@ const osCtx = vm.createContext({
     if (r.ok) stored.file = JSON.stringify(r.out);
     return true;
   },
-  fetch: async () => (stored.file ? { ok: true, json: async () => JSON.parse(stored.file) } : { ok: false }),
+  // VAULT_FILES.json says which files exist (_skb_vault_files); 'unreadable' = the wallets file's read fails.
+  fetch: async (url) => (/VAULT_FILES/.test(url) ? { ok: true, json: async () => ({ files: stored.file ? ['settings/saved-wallets.json'] : [] }) }
+    : stored.file && !stored.unreadable ? { ok: true, json: async () => JSON.parse(stored.file) } : { ok: false }),
   VAULT_ROOT: '/media/.safekeep-vault',
 });
 vm.runInContext([
-  "const SAVED_WALLETS_FILE = 'SAVED_WALLETS.json'; const SAVED_WALLETS_URL = 'file:///x'; const SAVED_WALLETS_MAX = 50; let _savedWalletsMem = [];",
-  ...['_cleanWalletList', 'loadSavedWallets', 'saveSavedWallets'].map(extractBootJs),
+  "const SAVED_WALLETS_FILE = 'SAVED_WALLETS.json'; const SAVED_WALLETS_MAX = 50; let _savedWalletsMem = []; const _vaultUnreadable = new Set();",
+  ...[...BOOTJS.matchAll(/^  const (?:VAULT_FILES_URL|VAULT_LISTS) = [^;]*;/gm)].map((m) => m[0]),
+  ...['_readVaultList', 'vaultListUnreadable', '_unreadableError', '_cleanWalletList', 'loadSavedWallets', 'saveSavedWallets'].map(extractBootJs),
 ].join('\n'), osCtx);
 {
   const list = [{ name: 'Family Vault', descriptor: MS, added: '2026-10-17T00:00:00Z' }, { name: 'passphrase', descriptor: SS, added: '' }, { name: 'safekeep-2fa-backup', descriptor: cs(`wpkh(${acct(co1, "84'/0'/0'")}/<0;1>/*)`), added: '' }];
@@ -476,6 +479,16 @@ vm.runInContext([
   const t = await osCtx.saveSavedWallets(list);
   ck('a Temporary Session refuses to save and loads nothing', t.saved === false && /Temporary Session/.test(t.error) && (await osCtx.loadSavedWallets()).length === 0);
   osCtx.__temp = false;
+  // A failed read is not an empty list.
+  stored.unreadable = true; const kept = stored.file, sent = downloads.length;
+  await osCtx.loadSavedWallets();
+  ck('a failed read is reported, not taken for "none saved"', osCtx.vaultListUnreadable('wallets') === true);
+  const u = await osCtx.saveSavedWallets([{ name: 'New', descriptor: SS }], []);
+  ck('…and nothing is saved over the wallets that couldn’t be read', u.saved === false && /read/.test(u.error) && stored.file === kept && downloads.length === sent, JSON.stringify(u));
+  stored.unreadable = false;
+  const c = await osCtx.saveSavedWallets([{ name: 'New', descriptor: SS }], []);
+  ck('a save made from an out-of-date list is refused', c.saved === false && c.changed === true && stored.file === kept, JSON.stringify(c));
+  ck('a save made from the current list works', (await osCtx.saveSavedWallets(back.slice(0, 2), back)).saved === true && osCtx.vaultListUnreadable('wallets') === false);
   ck('client refuses more than 50 wallets', (await osCtx.saveSavedWallets(Array.from({ length: 51 }, (_, i) => ({ name: 'w' + i, descriptor: SS })))).saved === false);
 }
 {

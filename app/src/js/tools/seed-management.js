@@ -344,27 +344,7 @@ function arm_onWordKeydown(e) {
 }
 
 function arm_onWordPaste(e) {
-    e.preventDefault();
-    var text = (e.clipboardData || window.clipboardData).getData('text');
-    var words = text.trim().split(/\s+/).filter(function(w) { return w; });
-    if (words.length >= 12) {
-        var len = words.length >= 24 ? 24 : 12;
-        if (len !== _armInputLength) arm_setInputLength(len);
-        setTimeout(function() {
-            var wl = window.BtcMath?.wordlist || [];
-            for (var i = 0; i < Math.min(words.length, len); i++) {
-                var el = document.getElementById('arm-in-word-' + i);
-                if (el) {
-                    el.value = words[i].toLowerCase();
-                    el.classList.remove('valid', 'invalid');
-                    el.classList.add(wl.includes(words[i].toLowerCase()) ? 'valid' : 'invalid');
-                }
-            }
-        }, 50);
-    } else {
-        // Fewer than 12 words — just paste into this single box
-        e.target.value = text.trim().toLowerCase();
-    }
+    seedWords_paste(e, { prefix: 'arm-in-word-', count: function() { return _armInputLength; }, setCount: arm_setInputLength });
 }
 
 function arm_showAC(idx, matches, partial) {

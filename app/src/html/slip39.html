@@ -61,16 +61,16 @@
                     <div style="display: flex; gap: 0.75rem; align-items: center;">
                         <div style="flex: 1;">
                             <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Required (M)</label>
-                            <input type="number" id="s39-custom-m" min="1" max="15" value="2"
+                            <input type="number" id="s39-custom-m" min="2" max="16" aria-label="Required shares" value="2"
                                    style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.9rem; text-align: center;"
-                                   onchange="s39_onCustomChange()">
+                                   oninput="s39_onCustomChange()">
                         </div>
                         <span style="font-size: 1.1rem; color: var(--skb-text-muted); padding-top: 1rem;">of</span>
                         <div style="flex: 1;">
                             <label style="font-size: 0.75rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.25rem;">Total (N)</label>
-                            <input type="number" id="s39-custom-n" min="2" max="16" value="3"
+                            <input type="number" id="s39-custom-n" aria-label="Total shares" min="2" max="16" value="3"
                                    style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-size: 0.9rem; text-align: center;"
-                                   onchange="s39_onCustomChange()">
+                                   oninput="s39_onCustomChange()">
                         </div>
                     </div>
                     <div id="s39-custom-error" style="display: none; font-size: 0.75rem; color: var(--skb-danger); margin-top: 0.5rem;"></div>

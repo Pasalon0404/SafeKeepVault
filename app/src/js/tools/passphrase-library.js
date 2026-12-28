@@ -324,6 +324,8 @@ function _cipherOkToDrop() {
 function cipher_onNicknameInput() {
     if (!_cipherClean) return;
     _cipherDirty = true;
+    // A generated passphrase has no Confirm box: its written copy was checked.
+    if (_cipherSource === 'generated') { if (_cipherVerified) _cipherApplySourceUI(); return; }
     cipher_onConfirmInput();
 }
 
@@ -333,6 +335,7 @@ function cipher_onNicknameInput() {
 async function cipher_open(slug) {
     var os = window.SafeKeepOS;
     if (!os || !os.loadPassphrase) return;
+    if (_cipherBusy()) return;
     if (!_cipherOkToDrop()) return;
 
     var result = await os.loadPassphrase(slug);
@@ -421,10 +424,20 @@ async function _finishRename(kind, oldSlug, newSlug) {
     return !(r && r.deleted === false);
 }
 
+var _cipherSaving = false;
+var _cipherWork = 0;   // goes up when the workspace is emptied
+
+/* A save takes a few seconds: don't change the workspace meanwhile. */
+function _cipherBusy() {
+    if (_cipherSaving) showStatus('The passphrase is still being saved. Try again in a moment.', 'info');
+    return _cipherSaving;
+}
+
 /**
  * Save the current workspace to the vault.
  */
 async function cipher_save() {
+    if (_cipherSaving) return;
     // Block in amnesia mode
     if (typeof isAmnesiaMode === 'function' && isAmnesiaMode()) {
         showStatus('Temporary Session active: passphrases cannot be saved to disk.', 'error');
@@ -456,7 +469,12 @@ async function cipher_save() {
         return;
     }
 
-    if (!(await _okToReplaceSaved('passphrase', nickname, _cipherActiveSlug))) {
+    var work = _cipherWork;
+    _cipherSaving = true;   // from here on; a second click must not save twice
+    var ok = false;
+    try { ok = await _okToReplaceSaved('passphrase', nickname, _cipherActiveSlug); }
+    finally { _cipherSaving = ok; }
+    if (!ok) {
         showStatus('Not saved. Change the nickname to keep both.', 'info');
         document.getElementById('cipher-nickname').focus();
         return;
@@ -466,17 +484,35 @@ async function cipher_save() {
     var renameFrom = _cipherActiveSlug && _cipherClean && _cipherClean.passphrase === passphrase && _cipherClean.nickname !== nickname
         && _askRename('passphrase', _cipherClean.nickname, nickname) ? _cipherActiveSlug : null;
 
-    var result = await os.savePassphrase(nickname, passphrase);
+    var btn = document.getElementById('cipher-save-btn'), label = btn ? btn.textContent : '';
+    var result, renamed = true;
+    if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; btn.style.opacity = '0.4'; }
+    try {
+        result = await os.savePassphrase(nickname, passphrase);
+        if (result.saved) renamed = await _finishRename('passphrase', renameFrom, result.slug);
+    } catch (e) {
+        result = { saved: false, error: e && e.message };
+    } finally {
+        _cipherSaving = false;
+        if (btn) btn.textContent = label;
+    }
+    if (result.saved && work !== _cipherWork) {   // the workspace was emptied meanwhile
+        showStatus('Passphrase saved: ' + _cipherEscape(nickname), 'success');
+        await cipher_refreshArchive();
+        return;
+    }
     if (result.saved) {
         _cipherActiveSlug = result.slug;
         _cipherClean = { nickname: nickname, passphrase: passphrase };
-        _cipherDirty = false; // just saved — mark clean
-        if (await _finishRename('passphrase', renameFrom, result.slug)) showStatus('Passphrase saved: ' + nickname, 'success');
+        // Clean, unless something was changed while it was being saved.
+        _cipherDirty = document.getElementById('cipher-passphrase').value !== passphrase
+            || document.getElementById('cipher-nickname').value.trim() !== nickname;
+        if (renamed) showStatus('Passphrase saved: ' + nickname, 'success');
         else showStatus('Saved as "' + _cipherEscape(nickname) + '", but the old entry couldn’t be removed. Both are in the list.', 'error');
 
         // Dim the save button (clean state)
         var saveBtnPost = document.getElementById('cipher-save-btn');
-        if (saveBtnPost) { saveBtnPost.disabled = true; saveBtnPost.style.opacity = '0.4'; }
+        if (saveBtnPost) { saveBtnPost.disabled = !_cipherDirty; saveBtnPost.style.opacity = _cipherDirty ? '1' : '0.4'; }
 
         // Show delete button now that it's persisted
         var deleteBtn = document.getElementById('cipher-delete-btn');
@@ -484,7 +520,8 @@ async function cipher_save() {
 
         await cipher_refreshArchive();
     } else {
-        showStatus('Save failed: ' + (result.error || 'Unknown error'), 'error');
+        if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
+        showStatus('Not saved: ' + (result.error || 'unknown error') + (work === _cipherWork ? ' It’s still here: try again.' : ''), 'error');
     }
 }
 
@@ -492,7 +529,8 @@ async function cipher_save() {
  * Clear the workspace for a new entry.
  */
 function cipher_new(force) {
-    if (force !== true && !_cipherOkToDrop()) return;
+    if (force !== true && (_cipherBusy() || !_cipherOkToDrop())) return;
+    _cipherWork++;
     _cipherActiveSlug = null;
     _cipherClean = null;
     _cipherDirty = true; // fresh workspace is always saveable
@@ -528,7 +566,7 @@ function cipher_new(force) {
  * Delete the currently loaded passphrase.
  */
 async function cipher_delete() {
-    if (!_cipherActiveSlug) return;
+    if (!_cipherActiveSlug || _cipherBusy()) return;
 
     var nickname = document.getElementById('cipher-nickname').value || _cipherActiveSlug;
     if (!confirm('Delete "' + nickname + '"? This cannot be undone.')) return;

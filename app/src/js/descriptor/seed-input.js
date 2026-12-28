@@ -235,24 +235,7 @@ function desc_onKeydown(e) {
 }
 
 function desc_onPaste(e) {
-    e.preventDefault();
-    var text = (e.clipboardData || window.clipboardData).getData('text');
-    var words = text.trim().split(/\s+/).filter(function(w) { return w; });
-    if (words.length >= 12) {
-        var len = words.length >= 24 ? 24 : 12;
-        if (len !== desc_state.inputLength) desc_setInputLength(len);
-        setTimeout(function() {
-            var wl = window.BtcMath?.wordlist || [];
-            for (var i = 0; i < Math.min(words.length, len); i++) {
-                var el = document.getElementById('desc-in-word-' + i);
-                if (el) {
-                    el.value = words[i].toLowerCase();
-                    el.classList.remove('valid', 'invalid');
-                    el.classList.add(wl.includes(words[i].toLowerCase()) ? 'valid' : 'invalid');
-                }
-            }
-        }, 20);
-    }
+    seedWords_paste(e, { prefix: 'desc-in-word-', count: function() { return desc_state.inputLength; }, setCount: desc_setInputLength });
 }
 
 function desc_showAC(idx, matches, partial) {

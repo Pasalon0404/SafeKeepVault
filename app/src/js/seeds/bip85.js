@@ -52,8 +52,15 @@ function bip85_autoFillMasterSeed() {
     }
 }
 
+/* The child length, index or passphrase changed: the child seed shown was
+   made from the old ones, so take it away. */
+function bip85_inputChanged() {
+    if (_bip85HasWork) _bip85ForgetResult();
+}
+
 async function bip85_generate() {
     try {
+        _bip85ForgetResult();
         // Read master seed from the grid cells
         const grid = document.getElementById('bip85-master-grid');
         const masterWords = grid ? Array.from(grid.querySelectorAll('.bip85-out-word')).map(el => el.textContent.trim()) : [];
@@ -64,7 +71,13 @@ async function bip85_generate() {
         }
         const passphrase = document.getElementById('bip85-passphrase').value || '';
         const childLength = parseInt(document.getElementById('bip85-child-length').value);
-        const childIndex = parseInt(document.getElementById('bip85-child-index').value) || 0;
+        const indexText = document.getElementById('bip85-child-index').value.trim();
+        if (!/^\d{1,10}$/.test(indexText) || Number(indexText) > 2147483647) {
+            showStatus('Enter a child index: a whole number from 0 to 2147483647.', 'error');
+            document.getElementById('bip85-child-index').focus();
+            return;
+        }
+        const childIndex = Number(indexText);
 
         if (masterWords.length !== 12 && masterWords.length !== 24) {
             showStatus('Master seed must be 12 or 24 words.', 'error');

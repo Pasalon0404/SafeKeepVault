@@ -162,7 +162,7 @@
                         <div style="position: relative; margin-bottom: 0.75rem;">
                             <!-- A textarea, so text with line breaks keeps them; hidden
                                  (dots) until Show, like a password field. -->
-                            <textarea id="xfr-recv-text" class="xfr-masked" readonly rows="3" spellcheck="false"
+                            <textarea id="xfr-recv-text" aria-label="Received text" class="xfr-masked" readonly rows="3" spellcheck="false"
                                    style="width: 100%; box-sizing: border-box; padding: 0.6rem 3.5rem 0.6rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.85rem; color: var(--skb-text); resize: vertical; white-space: pre-wrap;"></textarea>
                             <button type="button" onclick="xfr_togglePwd('xfr-recv-text', this)" title="Show/Hide"
                                     style="position: absolute; right: 6px; top: 6px; background: transparent; border: none; cursor: pointer; padding: 4px 8px; color: var(--skb-text-muted); font-size: 0.75rem; letter-spacing: 0.02em;">Show</button>

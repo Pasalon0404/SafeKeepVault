@@ -4,7 +4,7 @@
         <div id="state-passphrase">
             <div class="tool-hero">
                 <h2 class="tool-hero-title">Passphrase<span>Library</span></h2>
-                <p class="tool-hero-subtitle">Passphrase Library</p>
+                <p class="tool-hero-subtitle">Passphrase Vault</p>
                 <p class="tool-hero-desc">Generate, store, and manage passphrases in the encrypted vault. Passphrases can be loaded directly into tools from the library.</p>
             </div>
 
@@ -132,7 +132,7 @@
                             </div>
                             <div id="cipher-verify-step" style="display: none;">
                                 <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Type the passphrase from your written copy</label>
-                                <input type="text" id="cipher-verify-input" autocomplete="off" spellcheck="false"
+                                <input type="text" id="cipher-verify-input" aria-label="Type the passphrase from your written copy" autocomplete="off" spellcheck="false"
                                        onpaste="return cipher_blockPaste(event)" ondrop="return false" onkeydown="if (event.key === 'Enter') cipher_checkVerify()"
                                        style="width: 100%; max-width: none; box-sizing: border-box; padding: 0.55rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.9375rem; color: var(--skb-text);">
                                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">

@@ -198,42 +198,35 @@ function rst_highlightAC(items) {
 
 // --- Smart Paste ---
 function rst_onPaste(e) {
-    const input = e.target;
-    const idx = parseInt(input.dataset.idx);
+    seedWords_paste(e, { prefix: 'rst-word-', count: () => _rstWordCount, setCount: rst_setWordCount, done: rst_validate });
+}
 
-    // Only intercept if pasting into the first box (or empty grid)
-    const pasted = (e.clipboardData || window.clipboardData).getData('text').trim();
-    const words = pasted.split(/\s+/).filter(w => w);
-
-    if (words.length >= 12) {
-        e.preventDefault();
-
-        // If pasted count doesn't match current grid, switch to match
-        if (words.length === 12 && _rstWordCount !== 12) {
-            rst_setWordCount(12);
-        } else if (words.length >= 24 && _rstWordCount !== 24) {
-            rst_setWordCount(24);
-        }
-
-        // Fill the grid
-        const count = Math.min(words.length, _rstWordCount);
-        for (let i = 0; i < count; i++) {
-            const el = document.getElementById('rst-word-' + i);
-            if (el) {
-                el.value = words[i].toLowerCase();
-                // Check validity
-                const wordlist = rst_getWordlist();
-                el.classList.remove('valid', 'invalid');
-                if (wordlist.includes(words[i].toLowerCase())) {
-                    el.classList.add('valid');
-                } else {
-                    el.classList.add('invalid');
-                }
-            }
-        }
-
-        rst_validate();
-    }
+/**
+ * Paste recovery words into a grid of word boxes; every grid that isn't made
+ * by ShareFlow.createWordBoxes uses this. The text may be a numbered or
+ * comma-separated list (ShareFlow.splitWords). 12 or more words fill the
+ * grid from its first box, set to 12 boxes for 12 words and to 24 otherwise;
+ * fewer fill it from the box pasted into.
+ *   o: { prefix: the boxes' id before their number, count() → boxes shown,
+ *        setCount(12 or 24), done(): called once the words are in }
+ */
+function seedWords_paste(e, o) {
+    const words = window.ShareFlow.splitWords((e.clipboardData || window.clipboardData).getData('text'));
+    if (!words.length) return;
+    e.preventDefault();
+    const whole = words.length >= 12;
+    const size = words.length === 12 ? 12 : 24;
+    if (whole && o.count() !== size) o.setCount(size);
+    const start = whole ? 0 : Number(e.target.id.slice(o.prefix.length)) || 0;
+    const wordlist = window.BtcMath?.wordlist || [];
+    words.slice(0, o.count() - start).forEach((w, i) => {
+        const el = document.getElementById(o.prefix + (start + i));
+        if (!el) return;
+        el.value = w;
+        el.classList.remove('valid', 'invalid');
+        el.classList.add(wordlist.includes(w) ? 'valid' : 'invalid');
+    });
+    if (o.done) o.done();
 }
 
 // --- Clear All ---

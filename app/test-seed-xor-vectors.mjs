@@ -68,7 +68,7 @@ async function merge(shares) { const { ctx } = ctxFor({});
 async function recover(shares) {
   const _xrrBoxes = shares.map((m) => ({ getWords: () => m.split(' '), markWrong() {} }));
   const { ctx, status } = ctxFor({}, { _xrrBoxes, _xrrShareCount: shares.length, _xrrWordCount: shares[0].split(' ').length, _xrrRecoveredMnemonic: null });
-  vm.runInContext([extract('_xorCheckShares'), extract('_recoveryFingerprint'), extract('xrr_combine')].join('\n'), ctx); await ctx.xrr_combine(); return { seed: ctx._xrrRecoveredMnemonic, status: status() }; }
+  vm.runInContext([extract('_xorCheckShares'), extract('_recoveryFingerprint'), extract('_xrrTyped'), extract('xrr_combine')].join('\n'), ctx); await ctx.xrr_combine(); return { seed: ctx._xrrRecoveredMnemonic, status: status() }; }
 async function split(seed, n) { let flowStarted = false, locked = false;
   const { ctx, status } = ctxFor({}, { xor_state: { loadedSeed: seed, shares: n } });
   ctx.window.ShareFlow = {}; ctx._xorStartFlow = () => { flowStarted = true; }; ctx._shardLockEngage = () => { locked = true; };

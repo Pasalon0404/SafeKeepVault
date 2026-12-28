@@ -6,7 +6,7 @@
  * authenticator emits:
  *
  *   1. Standard single-account URI
- *        otpauth://TYPE/LABEL?secret=BASE32&issuer=...&algorithm=...&digits=...
+ *        otpauth://TYPE/LABEL?secret=BASE32&issuer=...&algorithm=...&digits=...&period=...
  *      Parsed with the WHATWG URL / URLSearchParams APIs.
  *
  *   2. Google Authenticator batch export
@@ -171,7 +171,18 @@ function splitLabel(label, explicitIssuer) {
 }
 
 function normalizeSecret(s) {
-    return String(s || '').toUpperCase().replace(/=+$/, '').replace(/\s+/g, '');
+    return String(s || '').toUpperCase().replace(/[\s-]+/g, '').replace(/=+$/, '');
+}
+
+/** Can this account make codes? Its secret must be base32 text. */
+export function hasSecret(a) {
+    return !!a && /^[A-Z2-7]+$/.test(a.secret || '');
+}
+
+/** Seconds per code: a whole number above 0, or 30, the standard's default. */
+export function otpPeriod(value) {
+    var n = /^\d{1,6}$/.test(String(value == null ? '' : value)) ? Number(value) : 0;
+    return n > 0 ? n : 30;
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +213,7 @@ export function parseOtpParameters(buf) {
         secret: secretBytes ? base32Encode(secretBytes) : '',
         digits: DIGITS_MAP[digitsEnum] || 6,
         algorithm: ALGO_MAP[algoEnum] || 'SHA1',
+        period: 30,   // the export has no period; Google Authenticator uses 30
         counter: (typeEnum === 1) ? counter : null,
         source: 'migration'
     };
@@ -251,6 +263,7 @@ export function parseOtpauthUri(uri) {
         secret: normalizeSecret(p.get('secret')),
         digits: Number.isFinite(digits) ? digits : 6,
         algorithm: (p.get('algorithm') || 'SHA1').toUpperCase(),
+        period: otpPeriod(p.get('period')),
         counter: counterRaw != null ? parseInt(counterRaw, 10) : null,
         source: 'otpauth'
     };
@@ -275,7 +288,7 @@ export function buildOtpauthUri(a) {
     if (a.algorithm && a.algorithm !== 'SHA1') params.push('algorithm=' + encodeURIComponent(a.algorithm));
     if (a.digits && a.digits !== 6) params.push('digits=' + a.digits);
     if (type === 'hotp' && a.counter != null) params.push('counter=' + a.counter);
-    if (type === 'totp') params.push('period=30');
+    if (type === 'totp') params.push('period=' + otpPeriod(a.period));
     return 'otpauth://' + type + '/' + label + '?' + params.join('&');
 }
 
@@ -348,6 +361,8 @@ if (typeof window !== 'undefined') {
         parseOtpauthUri: parseOtpauthUri,
         buildOtpauthUri: buildOtpauthUri,
         accountKey: accountKey,
+        hasSecret: hasSecret,
+        otpPeriod: otpPeriod,
         mergeAccounts: mergeAccounts,
         classify: classify,
         parseQrPayload: parseQrPayload

@@ -709,9 +709,14 @@ function _codexEscape(str) {
 async function codex_open(slug) {
     var os = window.SafeKeepOS;
     if (!os || !os.loadNote) return;
+    if (_codexBusy()) return;
     if (!_codexOkToDrop()) return;
 
     var result = await os.loadNote(slug);
+    if (result.readFailed) {
+        showStatus('“' + _codexEscape(result.title) + '” couldn’t be read from the vault, so it wasn’t opened. The note hasn’t been changed. Try again; if it keeps happening, restart SafeKeep.', 'error');
+        return;
+    }
     if (!result.found) {
         showStatus('Note not found: ' + slug, 'error');
         return;
@@ -738,6 +743,13 @@ async function codex_open(slug) {
  * Save the current editor contents to the vault.
  */
 var _codexSaveLock = false;  // async promise lock
+var _codexWork = 0;          // goes up when the editor is emptied or shows another note
+
+/* A save takes a few seconds: don't change what's in the editor meanwhile. */
+function _codexBusy() {
+    if (_codexSaveLock) showStatus('The note is still being saved. Try again in a moment.', 'info');
+    return _codexSaveLock;
+}
 
 async function codex_save() {
     // ── Hard volatile-session guard (defense in depth) ──
@@ -798,15 +810,18 @@ async function codex_save() {
         var renameFrom = oldSlug && _codexClean && _codexClean.title.trim() !== title
             && _askRename('note', _codexClean.title.trim(), title) ? oldSlug : null;
 
+        var work = _codexWork;
         var result = await os.saveNote(title, content);
         if (result.saved) {
-            _codexActiveSlug = result.slug;
-            _codexClean = { title: rawTitle, html: content };
+            if (work === _codexWork) {
+                _codexActiveSlug = result.slug;
+                _codexClean = { title: rawTitle, html: content };
+            }
             var renamed = await _finishRename('note', renameFrom, result.slug);
 
             // Show delete button now that it's persisted
             var deleteBtn = document.getElementById('codex-delete-btn');
-            if (deleteBtn) deleteBtn.style.display = 'inline-block';
+            if (deleteBtn && _codexActiveSlug) deleteBtn.style.display = 'inline-block';
 
             await codex_refreshArchive();
 
@@ -815,7 +830,7 @@ async function codex_save() {
             if (renamed) showStatus('Note saved: ' + title, 'success');
             else showStatus('Saved as "' + _codexEscape(title) + '", but the old note couldn’t be removed. Both are in the list.', 'error');
         } else {
-            showStatus('Save failed: ' + (result.error || 'Unknown error'), 'error');
+            showStatus('Not saved: ' + (result.error || 'unknown error') + ' Your text is still here: try again.', 'error');
         }
     } finally {
         // Always release the lock and restore the button
@@ -832,7 +847,8 @@ async function codex_save() {
  * Clear the editor for a new note.
  */
 function codex_new(force) {
-    if (force !== true && !_codexOkToDrop()) return;
+    if (force !== true && (_codexBusy() || !_codexOkToDrop())) return;
+    _codexWork++;
     _codexActiveSlug = null;
     _codexClean = null;
     _codexHasWork = false;
@@ -847,7 +863,7 @@ function codex_new(force) {
  * Delete the currently loaded note.
  */
 async function codex_delete() {
-    if (!_codexActiveSlug) return;
+    if (!_codexActiveSlug || _codexBusy()) return;
 
     var title = document.getElementById('codex-title').value || _codexActiveSlug;
     if (!confirm('Delete "' + title + '"? This cannot be undone.')) return;

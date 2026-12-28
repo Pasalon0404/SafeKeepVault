@@ -97,7 +97,8 @@ const SafeKeepOS = (() => {
             if (entry.slug) {
               _codexStore.set(entry.slug, {
                 title: entry.title || entry.slug,
-                content: '',  // loaded on demand by loadNote()
+                content: '',
+                loaded: false,  // loadNote() reads the text when it's opened
                 updatedAt: entry.updatedAt || ''
               });
             }
@@ -171,7 +172,7 @@ const SafeKeepOS = (() => {
 
     // Hydrate in-memory stores from LUKS disk indexes.
     // These run in parallel since they're independent reads.
-    await Promise.all([_hydrateCodex(), _hydratePassphrases(), _hydrateTwofa()]);
+    await Promise.all([_hydrateCodex(), _hydratePassphrases()]);   // 2FA accounts: load2fa() reads them
 
     // Seed storage (Device Options): a flash drive can be set not to keep
     // the seed. The vault still opens; the seed is entered at each start.
@@ -718,6 +719,81 @@ const SafeKeepOS = (() => {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
+  // ---- Vault files: "not there" and "couldn't be read" are different ----
+  // fetch() of a file:// URL fails the same way for a file that doesn't
+  // exist and for one that couldn't be read (a loose flash drive). Taking
+  // the second for the first shows an empty list, and the next save would
+  // replace the whole file with it. safekeep-boot.sh therefore keeps
+  // VAULT_FILES.json, the names of the vault files that exist, in the
+  // signals folder (RAM): a file named there, or an unreadable
+  // VAULT_FILES.json, means the read failed.
+  const VAULT_FILES_URL = 'file:///tmp/safekeep-signals/VAULT_FILES.json';
+  const VAULT_LISTS = {
+    seeds: 'seeds/seed-vault.json',
+    wallets: 'settings/saved-wallets.json',
+    receive: 'settings/receive-index.json',
+    signatures: 'settings/signature-history.json',
+    twofa: 'twofa/2fa-backup.json',
+  };
+  const _vaultUnreadable = new Set();
+
+  /**
+   * Read one of VAULT_LISTS.
+   * @param {string} kind    a key of VAULT_LISTS
+   * @param {Function} clean (parsed JSON) → the list, or null if it's invalid
+   * @returns {Promise<{ok: boolean, value: any, damaged?: boolean}>}
+   *   ok with value null: nothing is stored yet. Not ok: it couldn't be read
+   *   (damaged: it was read, but its content is invalid).
+   */
+  async function _readVaultList(kind, clean) {
+    let damaged = false;
+    for (let i = 0; i < 4; i++) {
+      if (i) await _sleep(150 * i);
+      try {
+        const resp = await fetch(`file://${VAULT_ROOT}/${VAULT_LISTS[kind]}`, { cache: 'no-store' });
+        if (resp.ok) {
+          const value = clean(await resp.json());
+          if (value) { _vaultUnreadable.delete(kind); return { ok: true, value }; }
+          damaged = true;
+          continue;
+        }
+      } catch (e) { if (e instanceof SyntaxError) damaged = true; }
+      try {
+        const resp = await fetch(VAULT_FILES_URL, { cache: 'no-store' });
+        const files = resp.ok ? (await resp.json()).files : null;
+        if (Array.isArray(files) && !files.includes(VAULT_LISTS[kind])) { _vaultUnreadable.delete(kind); return { ok: true, value: null }; }
+      } catch (e) { /* unknown: look again */ }
+    }
+    _vaultUnreadable.add(kind);
+    console.warn(`SafeKeepOS: ${VAULT_LISTS[kind]} couldn't be read${damaged ? ' (damaged)' : ''}`);
+    return { ok: false, value: null, damaged };
+  }
+
+  /** Did the last read of this list ('seeds', 'wallets', 'twofa', …) fail? */
+  function vaultListUnreadable(kind) {
+    return _vaultUnreadable.has(kind);
+  }
+
+  function _unreadableError(what) {
+    return what + ' couldn’t be read from the vault, so nothing was changed. Try again; if it keeps happening, restart SafeKeep.';
+  }
+
+  const SAVE_UNCONFIRMED = 'The vault didn’t confirm the save, so it may not be stored. The vault may be full, or the flash drive may be loose.';
+
+  /** Wait until the vault file at `url` holds exactly `text`. */
+  async function _awaitVaultFile(url, text) {
+    const want = new TextDecoder().decode(new TextEncoder().encode(text));
+    const until = Date.now() + 12000;
+    while (Date.now() < until) {
+      await _sleep(400);
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (resp.ok && (await resp.text()) === want) return true;
+      } catch (e) { /* not there yet */ }
+    }
+    return false;
+  }
+
   // ---- Vault Sentinel ----
   // safekeep-boot.sh writes this file AFTER cryptsetup opens the vault
   // and the LUKS filesystem is verified mounted. It contains the vault's
@@ -852,7 +928,7 @@ const SafeKeepOS = (() => {
     for (let n = 1; ; n++) {
       const slug = n === 1 ? base : base + '-' + n;
       const e = await load(slug);
-      if (!e.found || same(e[key])) return slug;
+      if (!e.readFailed && (!e.found || same(e[key]))) return slug;
     }
   }
 
@@ -867,7 +943,8 @@ const SafeKeepOS = (() => {
       ? [_codexSlug(name), _codexStore, 'title', loadNote]
       : [_passphraseSlug(name), _passphraseStore, 'nickname', loadPassphrase];
     const slug = await _freeSlug(name, base, store, key, load);
-    return (await load(slug)).found ? slug : '';
+    const e = await load(slug);
+    return e.found || e.readFailed ? slug : '';
   }
 
   // ---- Embedded metadata header (Codex single-file format) ----
@@ -931,36 +1008,22 @@ const SafeKeepOS = (() => {
     const body = content || '';
     const updatedAt = new Date().toISOString();
 
-    // Always write to in-memory store — store the raw body without the
-    // embedded header so the editor round-trips cleanly on reload.
-    _codexStore.set(slug, { title: title.trim(), content: body, updatedAt });
-
     if (isBootDrive()) {
       // Single-file write: the metadata is embedded at the top of the
       // .html payload as an HTML comment. This is a ONE-SHOT download —
       // one anchor.click() per user action — so Chromium no longer
       // pops "allow multiple downloads."
-      const combined = _codexEncodeMeta(
-        { title: title.trim(), slug, updatedAt },
-        body
-      );
-      _silentDownload(filename, combined);
-
-      // Verify the file reached codex/ (router should move it within ~2s)
-      await _sleep(2500);
-      try {
-        const resp = await fetch(`${CODEX_URL}/${filename}`, { cache: 'no-store' });
-        if (resp.ok) {
-          return { saved: true, slug };
-        }
-      } catch (e) { /* fall through */ }
-
-      // Could not verify, but download was triggered — optimistic success
-      console.warn('SafeKeepOS/Codex: Write triggered but read-back failed. File may still be writing.');
-      return { saved: true, slug, warning: 'Read-back verification failed — file may still be flushing.' };
+      const combined = _codexEncodeMeta({ title: title.trim(), slug, updatedAt }, body);
+      if (!_silentDownload(filename, combined)) return { saved: false, slug: '', error: 'The vault isn’t ready. Try again.' };
+      // Saved only when this very text is in codex/ (an older version of the
+      // note may be there already; the router moves the file within ~2 s).
+      if (!(await _awaitVaultFile(`${CODEX_URL}/${filename}`, combined))) {
+        return { saved: false, slug: '', error: SAVE_UNCONFIRMED };
+      }
     }
+    // The raw body without the embedded header, so the editor round-trips.
+    _codexStore.set(slug, { title: title.trim(), content: body, updatedAt, loaded: true });
 
-    // Demo mode — in-memory only, always succeeds
     return { saved: true, slug };
   }
 
@@ -990,11 +1053,13 @@ const SafeKeepOS = (() => {
    * Load a single note by slug.
    *
    * @param {string} slug - The filename slug (without .html extension)
-   * @returns {{ found: boolean, title: string, content: string, slug: string }}
+   * @returns {{ found: boolean, title: string, content: string, slug: string, readFailed?: boolean }}
+   *   readFailed: the note is in the vault, but its text couldn't be read.
    */
   async function loadNote(slug) {
-    // Try disk first on boot drive
-    if (isBootDrive()) {
+    // Try disk first on boot drive; again if a note that's listed can't be read
+    for (let i = 0; isBootDrive() && i < (_codexStore.has(slug) ? 3 : 1); i++) {
+      if (i) await _sleep(200 * i);
       try {
         const resp = await fetch(`${CODEX_URL}/${slug}.html`, { cache: 'no-store' });
         if (resp.ok) {
@@ -1020,7 +1085,7 @@ const SafeKeepOS = (() => {
           }
 
           // Update in-memory cache (body only — no embedded header)
-          _codexStore.set(slug, { title, content, updatedAt });
+          _codexStore.set(slug, { title, content, updatedAt, loaded: true });
           return { found: true, title, content, slug };
         }
       } catch (e) { /* fall through to in-memory */ }
@@ -1028,6 +1093,9 @@ const SafeKeepOS = (() => {
 
     // In-memory fallback
     const entry = _codexStore.get(slug);
+    if (entry && entry.loaded === false) {
+      return { found: false, readFailed: true, title: entry.title, content: '', slug };
+    }
     if (entry) {
       return { found: true, title: entry.title, content: entry.content, slug };
     }
@@ -1326,41 +1394,20 @@ const SafeKeepOS = (() => {
     const slug = await _freeSlug(nickname, _passphraseSlug(nickname), _passphraseStore, 'nickname', loadPassphrase);
     const masked = _passphraseMask(passphrase);
 
-    // Always write to in-memory store
-    _passphraseStore.set(slug, {
-      nickname: nickname.trim(),
-      passphrase,
-      masked,
-      updatedAt: new Date().toISOString()
-    });
+    const updatedAt = new Date().toISOString();
 
     if (isBootDrive()) {
       // Single combined JSON file — avoids Chromium's "multiple downloads" warning.
       // Previous approach used separate .txt + .meta.json files with a 700ms stagger,
       // but the second download still fired outside the user gesture window in kiosk mode.
-      const combined = JSON.stringify({
-        nickname: nickname.trim(),
-        slug,
-        passphrase,
-        masked,
-        updatedAt: new Date().toISOString()
-      });
-      _silentDownload(slug + '.json', combined);
-
-      // Verify the file write
-      await _sleep(800);
-      try {
-        const resp = await fetch(`${PASSPHRASE_URL}/${slug}.json`, { cache: 'no-store' });
-        if (resp.ok) {
-          return { saved: true, slug };
-        }
-      } catch (e) { /* fall through */ }
-
-      console.warn('SafeKeepOS/Cipher: Write triggered but read-back failed.');
-      return { saved: true, slug, warning: 'Read-back verification failed.' };
+      const combined = JSON.stringify({ nickname: nickname.trim(), slug, passphrase, masked, updatedAt });
+      if (!_silentDownload(slug + '.json', combined)) return { saved: false, slug: '', error: 'The vault isn’t ready. Try again.' };
+      // Saved only when this very version is in passphrases/.
+      if (!(await _awaitVaultFile(`${PASSPHRASE_URL}/${slug}.json`, combined))) {
+        return { saved: false, slug: '', error: SAVE_UNCONFIRMED };
+      }
     }
-
-    // Demo mode — in-memory only
+    _passphraseStore.set(slug, { nickname: nickname.trim(), passphrase, masked, updatedAt });
     return { saved: true, slug };
   }
 
@@ -2669,7 +2716,6 @@ const SafeKeepOS = (() => {
   // Never use the key "passphrase" in this file: the File Router moves any
   // JSON download with that key into the Passphrase Library.
   const SAVED_WALLETS_FILE = 'SAVED_WALLETS.json';
-  const SAVED_WALLETS_URL  = `file://${VAULT_ROOT}/settings/saved-wallets.json`;
   const SAVED_WALLETS_MAX  = 50;
   let _savedWalletsMem = [];
 
@@ -2691,7 +2737,7 @@ const SafeKeepOS = (() => {
    *          the saved wallets ([] in a temporary session or if none are saved)
    */
   /**
-   * When this stick last made an encrypted backup: { date (ISO, UTC),
+   * When this flash drive last made an encrypted backup: { date (ISO, UTC),
    * filename, items: ['seed', 'codex', …] }, or null if it never has.
    * The backup watcher writes VAULT_ROOT/.last-backup.json after each
    * successful backup (safekeep-boot.sh); it stays when the .7z is moved
@@ -2846,26 +2892,27 @@ const SafeKeepOS = (() => {
   async function loadSavedWallets() {
     if (!isBootDrive()) return _savedWalletsMem.slice();
     if (_ccTemporarySession()) return [];
-    try {
-      const resp = await fetch(SAVED_WALLETS_URL, { cache: 'no-store' });
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      return _cleanWalletList(data && data.wallets) || [];
-    } catch (e) {
-      return [];
-    }
+    return (await _readVaultList('wallets', (d) => _cleanWalletList(d && d.wallets))).value || [];
   }
 
   /**
    * Replace the saved list. Waits until the Wallets Watcher has stored it.
-   * @returns {Promise<{saved: boolean, error?: string}>}
+   * @param {Array} list
+   * @param {Array} [base] the list the change was made to: if the vault holds
+   *   another one (say that list was empty because a read failed), nothing is
+   *   saved and the result has changed: true.
+   * @returns {Promise<{saved: boolean, error?: string, changed?: boolean}>}
    */
-  async function saveSavedWallets(list) {
+  async function saveSavedWallets(list, base) {
     const clean = _cleanWalletList(list);
     if (!clean) return { saved: false, error: 'The wallet list is invalid (at most ' + SAVED_WALLETS_MAX + ' wallets, names up to 64 characters).' };
     if (!isBootDrive()) { _savedWalletsMem = clean; return { saved: true }; }
     if (_ccTemporarySession()) return { saved: false, error: 'Wallets can’t be saved in a Temporary Session: there is no vault to save them in.' };
     if (!(await _isVaultMounted())) return { saved: false, error: 'The encrypted vault is not mounted, so the wallet list can’t be saved.' };
+    const now = await _readVaultList('wallets', (d) => _cleanWalletList(d && d.wallets));
+    if (!now.ok) return { saved: false, error: _unreadableError('Your saved wallets') };
+    const sameWallets = (a, b) => JSON.stringify(a.map(w => [w.name, w.descriptor])) === JSON.stringify(b.map(w => [w.name, w.descriptor]));
+    if (base && !sameWallets(_cleanWalletList(base) || base, now.value || [])) return { saved: false, changed: true, error: 'The list of saved wallets was out of date, so nothing was changed. It has been read again: check it, then try again.' };
     // A wallet named "passphrase" (or containing the 2FA marker) would make
     // the File Router claim this file. The \u escapes keep the same JSON
     // values without the text the router looks for.
@@ -2873,11 +2920,10 @@ const SafeKeepOS = (() => {
       .replace(/"passphrase"/g, '"\\u0070assphrase"')
       .replace(/safekeep-2fa-backup/g, 'safekeep\\u002d2fa-backup');
     if (!_silentDownload(SAVED_WALLETS_FILE, payload)) return { saved: false, error: 'The save was blocked.' };
-    const want = JSON.stringify(clean.map(w => [w.name, w.descriptor]));
     for (let i = 0; i < 16; i++) {
       await _sleep(500);
       const got = await loadSavedWallets();
-      if (JSON.stringify(got.map(w => [w.name, w.descriptor])) === want) return { saved: true };
+      if (!vaultListUnreadable('wallets') && sameWallets(got, clean)) return { saved: true };
     }
     return { saved: false, error: 'The vault didn’t confirm the save. Try again.' };
   }
@@ -2889,7 +2935,6 @@ const SafeKeepOS = (() => {
   // Not in a Temporary Session (no vault), and not on a flash drive set not
   // to keep the seed (the OS refuses and deletes it).
   const SEED_VAULT_FILE = 'SEED_VAULT.json';
-  const SEED_VAULT_URL  = `${MASTER_SEED_URL.replace(MASTER_SEED_FILE, '')}seed-vault.json`;
   const SEED_VAULT_MAX  = 20;
   const SEED_VAULT_WORD_COUNTS = [12, 15, 18, 21, 24];
   let _seedVaultMem = [];
@@ -2923,34 +2968,31 @@ const SafeKeepOS = (() => {
   async function loadSeedVault() {
     if (!seedVaultAvailable()) return [];
     if (!isBootDrive()) return _seedVaultMem.map(e => Object.assign({}, e));
-    try {
-      const resp = await fetch(SEED_VAULT_URL, { cache: 'no-store' });
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      return _cleanSeedVault(data && data.seeds) || [];
-    } catch (e) {
-      return [];
-    }
+    return (await _readVaultList('seeds', (d) => _cleanSeedVault(d && d.seeds))).value || [];
   }
 
   /**
    * Replace the stored list. Waits until the Seed Vault Watcher has stored
-   * it (an empty list removes the file). @returns {Promise<{saved, error?}>}
+   * it (an empty list removes the file). base: as in saveSavedWallets.
+   * @returns {Promise<{saved, error?, changed?}>}
    */
-  async function saveSeedVault(list) {
+  async function saveSeedVault(list, base) {
     const clean = _cleanSeedVault(list);
     if (!clean) return { saved: false, error: 'The seed list is invalid (at most ' + SEED_VAULT_MAX + ' seeds, each with its own name and words).' };
     if (_ccTemporarySession()) return { saved: false, error: 'A Temporary Session has no vault to keep seeds in.' };
     if (_keepSeed === false) return { saved: false, error: 'This flash drive is set not to keep seeds (Device Options → Seed storage).' };
     if (!isBootDrive()) { _seedVaultMem = clean; return { saved: true }; }
     if (!(await _isVaultMounted())) return { saved: false, error: 'The encrypted vault is not mounted, so the seeds can’t be saved.' };
+    const now = await _readVaultList('seeds', (d) => _cleanSeedVault(d && d.seeds));
+    if (!now.ok) return { saved: false, error: _unreadableError('The Seed Vault') };
+    const sameSeeds = (a, b) => JSON.stringify(a.map(e => [e.name, e.mnemonic])) === JSON.stringify(b.map(e => [e.name, e.mnemonic]));
+    if (base && !sameSeeds(_cleanSeedVault(base) || base, now.value || [])) return { saved: false, changed: true, error: 'The Seed Vault list was out of date, so nothing was changed. It has been read again: check it, then try again.' };
     const payload = JSON.stringify({ version: 1, saved_at: new Date().toISOString(), seeds: clean });
     if (!_silentDownload(SEED_VAULT_FILE, payload)) return { saved: false, error: 'The save was blocked.' };
-    const want = JSON.stringify(clean.map(e => [e.name, e.mnemonic]));
     for (let i = 0; i < 16; i++) {
       await _sleep(500);
       const got = await loadSeedVault();
-      if (JSON.stringify(got.map(e => [e.name, e.mnemonic])) === want) return { saved: true };
+      if (!vaultListUnreadable('seeds') && sameSeeds(got, clean)) return { saved: true };
     }
     return { saved: false, error: 'The vault didn’t confirm the save. Try again.' };
   }
@@ -2981,7 +3023,6 @@ const SafeKeepOS = (() => {
 
   // ---- Receive positions: the last address "Show an address" showed, per
   // wallet. Stored by the Receive Watcher in settings/receive-index.json.
-  const RECEIVE_INDEX_URL = `file://${VAULT_ROOT}/settings/receive-index.json`;
   const RECEIVE_ID_RE = /^[A-Za-z0-9:_-]{4,80}$/;
   let _receiveIndexMem = {};
   function _cleanReceiveMap(m) {
@@ -3000,21 +3041,20 @@ const SafeKeepOS = (() => {
   async function loadReceiveIndex() {
     if (!isBootDrive()) return Object.assign({}, _receiveIndexMem);
     if (_ccTemporarySession()) return Object.assign({}, _receiveIndexMem);
-    try {
-      const resp = await fetch(RECEIVE_INDEX_URL, { cache: 'no-store' });
-      if (!resp.ok) return {};
-      const data = await resp.json();
-      return _cleanReceiveMap(data && data.wallets) || {};
-    } catch (e) {
-      return {};
-    }
+    return (await _readVaultList('receive', (d) => _cleanReceiveMap(d && d.wallets))).value || {};
   }
-  /** Store the whole map. A Temporary Session keeps it in memory only. */
+  /** Store the positions, added to those in the vault (a position only goes
+      up). A Temporary Session keeps them in memory only. */
   async function saveReceiveIndex(map) {
-    const clean = _cleanReceiveMap(map);
+    let clean = _cleanReceiveMap(map);
     if (!clean) return { saved: false, error: 'Invalid address positions.' };
     if (!isBootDrive() || _ccTemporarySession()) { _receiveIndexMem = clean; return { saved: true, memoryOnly: true }; }
     if (!(await _isVaultMounted())) { _receiveIndexMem = clean; return { saved: false, error: 'The encrypted vault is not mounted.' }; }
+    const now = await _readVaultList('receive', (d) => _cleanReceiveMap(d && d.wallets));
+    if (!now.ok && !now.damaged) return { saved: false, error: _unreadableError('The address positions') };
+    const merged = Object.assign({}, now.value);
+    for (const k of Object.keys(clean)) merged[k] = Math.max(clean[k], merged[k] === undefined ? 0 : merged[k]);
+    clean = _cleanReceiveMap(merged) || clean;
     if (!_silentDownload('RECEIVE_INDEX.json', JSON.stringify({ version: 1, wallets: clean }))) return { saved: false, error: 'The save was blocked.' };
     const want = JSON.stringify(clean);
     for (let i = 0; i < 10; i++) {
@@ -3029,7 +3069,6 @@ const SafeKeepOS = (() => {
   // Signer has seen, three 16-byte tags (key, nonce, message), so a nonce
   // reused across transactions is caught. Stored by the Signature History
   // Watcher in settings/signature-history.json.
-  const SIG_HISTORY_URL = `file://${VAULT_ROOT}/settings/signature-history.json`;
   const SIG_TAG_RE = /^[0-9a-f]{32}$/;
   const SIG_HISTORY_MAX = 5000;
   let _sigHistoryMem = [];
@@ -3043,22 +3082,19 @@ const SafeKeepOS = (() => {
   /** [[keyTag, nonceTag, msgTag], ...] ([] if none yet). Memory only in a Temporary Session. */
   async function loadSignatureHistory() {
     if (!isBootDrive() || _ccTemporarySession()) return _sigHistoryMem.map((x) => x.slice());
-    try {
-      const resp = await fetch(SIG_HISTORY_URL, { cache: 'no-store' });
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      return _cleanSigHistory(data && data.sigs) || [];
-    } catch (e) {
-      return [];
-    }
+    return (await _readVaultList('signatures', (d) => _cleanSigHistory(d && d.sigs))).value || [];
   }
-  /** Store the whole list (the newest SIG_HISTORY_MAX). */
+  /** Store the list, added to what the vault holds (the newest SIG_HISTORY_MAX). */
   async function saveSignatureHistory(list) {
-    const clean = _cleanSigHistory(list);
+    let clean = _cleanSigHistory(list);
     if (!clean) return { saved: false, error: 'Invalid signature history.' };
     _sigHistoryMem = clean;
     if (!isBootDrive() || _ccTemporarySession()) return { saved: true, memoryOnly: true };
     if (!(await _isVaultMounted())) return { saved: false, error: 'The encrypted vault is not mounted.' };
+    const now = await _readVaultList('signatures', (d) => _cleanSigHistory(d && d.sigs));
+    if (!now.ok && !now.damaged) return { saved: false, error: _unreadableError('The signature history') };
+    const have = new Set(clean.map((x) => x.join()));
+    clean = (now.value || []).filter((x) => !have.has(x.join())).concat(clean).slice(-SIG_HISTORY_MAX);
     if (!_silentDownload('SIG_HISTORY.json', JSON.stringify({ version: 1, sigs: clean }))) return { saved: false, error: 'The save was blocked.' };
     return { saved: true };
   }
@@ -3730,30 +3766,19 @@ const SafeKeepOS = (() => {
       secret:    a.secret || '',
       digits:    a.digits || 6,
       algorithm: a.algorithm || 'SHA1',
+      period:    Number.isInteger(a.period) && a.period > 0 ? a.period : 30,   // seconds per code
       counter:   (a.counter == null) ? null : a.counter
     };
   }
 
-  function _twofaReadDisk(data) {
-    if (data && Array.isArray(data.accounts)) {
-      for (const a of data.accounts) _twofaStore.set(_twofaKey(a), _twofaSanitize(a));
-      return true;
-    }
-    return false;
-  }
-
-  // Boot-time hydration — mirrors _hydrateCodex / _hydratePassphrases.
-  async function _hydrateTwofa() {
-    if (!isBootDrive()) return;
-    try {
-      const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
-      if (resp.ok) {
-        _twofaReadDisk(await resp.json());
-        console.log(`SafeKeepOS: hydrated ${_twofaStore.size} 2FA account(s) from disk`);
-      }
-    } catch (e) {
-      console.warn('SafeKeepOS: 2FA hydration failed (empty vault is normal)', e.message);
-    }
+  // Make the in-memory list what the vault holds. false = it couldn't be read.
+  async function _twofaRefresh() {
+    if (_ccTemporarySession()) return true;   // no vault to read
+    const r = await _readVaultList('twofa', (d) => (d && Array.isArray(d.accounts) ? d.accounts.filter((a) => a && typeof a === 'object') : null));
+    if (!r.ok) return false;
+    _twofaStore.clear();
+    for (const a of r.value || []) _twofaStore.set(_twofaKey(a), _twofaSanitize(a));
+    return true;
   }
 
   /**
@@ -3773,6 +3798,9 @@ const SafeKeepOS = (() => {
       return { saved: false, error: 'LUKS vault is not mounted. Cannot save — data would be lost on reboot.' };
     }
 
+    // The whole file is rewritten, so start from what it holds now.
+    if (isBootDrive() && !(await _twofaRefresh())) return { saved: false, error: _unreadableError('Your 2FA accounts') };
+    const before = Array.from(_twofaStore);
     let added = 0;
     for (const a of accounts) {
       const k = _twofaKey(a);
@@ -3783,7 +3811,9 @@ const SafeKeepOS = (() => {
     const total = _twofaStore.size;
     if (!(await _twofaWrite())) {
       console.warn('SafeKeepOS/2FA: write triggered but on-disk confirmation timed out.');
-      return { saved: true, added, total, warning: 'on-disk confirmation timed out — re-open the tool to verify the accounts persisted' };
+      _twofaStore.clear();
+      for (const [k, v] of before) _twofaStore.set(k, v);
+      return { saved: false, error: 'The vault didn’t confirm the save, so it may not be stored. The vault may be full, or the flash drive may be loose.' };
     }
     return { saved: true, added, total };
   }
@@ -3796,12 +3826,13 @@ const SafeKeepOS = (() => {
   async function _twofaWrite() {
     if (!isBootDrive()) return true;   // demo: in memory only
     const updatedAt = new Date().toISOString();
-    _silentDownload(TWOFA_FILE, JSON.stringify({
+    const sent = _silentDownload(TWOFA_FILE, JSON.stringify({
       type: TWOFA_MARKER,
       version: 1,
       updatedAt,
       accounts: Array.from(_twofaStore.values())
     }));
+    if (!sent) return false;
     const deadline = Date.now() + 12000;
     while (Date.now() < deadline) {
       await _sleep(700);
@@ -3819,9 +3850,10 @@ const SafeKeepOS = (() => {
    */
   async function delete2fa(account) {
     const k = _twofaKey(account || {});
+    if (isBootDrive() && !(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
+    if (isBootDrive() && !(await _twofaRefresh())) return { deleted: false, error: _unreadableError('Your 2FA accounts') };
     const old = _twofaStore.get(k);
     if (!old) return { deleted: false, error: 'That account is not in the vault.' };
-    if (isBootDrive() && !(await _isVaultMounted())) return { deleted: false, error: 'The encrypted vault is not mounted.' };
     _twofaStore.delete(k);
     if (await _twofaWrite()) return { deleted: true };
     _twofaStore.set(k, old);
@@ -3830,19 +3862,12 @@ const SafeKeepOS = (() => {
 
   /**
    * Load all persisted 2FA accounts (disk on boot drive, else in-memory).
-   * @returns {{ accounts: Array<object> }}
+   * @returns {{ accounts: Array<object>, readFailed: boolean }}
+   *   readFailed: the vault couldn't be read; accounts is what was last read.
    */
   async function load2fa() {
-    if (isBootDrive()) {
-      try {
-        const resp = await fetch(`${TWOFA_URL}/${TWOFA_FILE}`, { cache: 'no-store' });
-        if (resp.ok) {
-          _twofaStore.clear();
-          _twofaReadDisk(await resp.json());
-        }
-      } catch (e) { /* fall through to in-memory */ }
-    }
-    return { accounts: Array.from(_twofaStore.values()) };
+    const readFailed = isBootDrive() && !(await _twofaRefresh());
+    return { accounts: Array.from(_twofaStore.values()), readFailed };
   }
 
 
@@ -4016,6 +4041,7 @@ const SafeKeepOS = (() => {
 
     // Saved wallets (Output Descriptor tool → PSBT Signer)
     loadSavedWallets,
+    vaultListUnreadable,
     loadLastBackup,
     loadBackupChanges,
     listUpdateFiles,
