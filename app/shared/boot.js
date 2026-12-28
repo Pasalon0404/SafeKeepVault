@@ -894,7 +894,8 @@ const SafeKeepOS = (() => {
   const _CODEX_META_RE = /^\s*<!--\s*SAFEKEEP_META:(\{[^]*?\})\s*-->\s*\r?\n?/;
 
   function _codexEncodeMeta(meta, htmlBody) {
-    const header = '<!--SAFEKEEP_META:' + JSON.stringify(meta) + '-->\n';
+    // ">" is written as \u003e, so a title that holds "-->" can't end the comment.
+    const header = '<!--SAFEKEEP_META:' + JSON.stringify(meta).replace(/>/g, '\\u003e') + '-->\n';
     return header + (htmlBody || '');
   }
 
@@ -1502,6 +1503,43 @@ const SafeKeepOS = (() => {
     seed:     `${VAULT_ROOT}/seeds`
   };
 
+  // The backup watcher takes one request at a time: a backup or an export.
+  let _reliquaryBusy = false;
+  const _RELIQUARY_BUSY = 'SafeKeep is still working on the last backup or export. Try again when it has finished.';
+
+  const _reliquaryId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  /**
+   * Wait for the result of a backup or restore request. The watcher repeats
+   * the request's id in every result (another id is an earlier request's: not
+   * ours) and answers { working: true } as soon as it starts. Only that first
+   * sign has a short limit: the work itself takes as long as the documents
+   * in the vault need.
+   *
+   * @returns {Promise<{ result: object|null, started: boolean }>}
+   */
+  async function _reliquaryResult(file, id, { delay, every, startWithin }) {
+    const url = `file://${MASTER_SEED_DIR}/${file}`;
+    const finishWithin = 60 * 60 * 1000;
+    const begun = Date.now();
+    let started = false;
+    await _sleep(delay);
+    while (Date.now() - begun < (started ? finishWithin : startWithin)) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        const result = resp.ok ? await resp.json() : null;
+        if (result && result.id === id) {
+          if (!result.working) return { result, started: true };
+          started = true;
+        }
+      } catch (e) {
+        // Not written yet: keep waiting
+      }
+      await _sleep(every);
+    }
+    return { result: null, started };
+  }
+
   /**
    * Create an encrypted Reliquary backup archive.
    *
@@ -1598,8 +1636,12 @@ const SafeKeepOS = (() => {
     // SECURITY: the trigger carries a REQUEST, never a shell command.
     // The watcher validates these fields against a fixed allowlist and
     // runs 7z itself; `cmd` above is only used for demo-mode display.
+    if (_reliquaryBusy) return { created: false, filename: '', command: cmd, error: _RELIQUARY_BUSY };
+    _reliquaryBusy = true;
+    const id = _reliquaryId();
     const triggerPayload = JSON.stringify({
       version: 2,
+      id,
       action: 'create',
       baseName,
       dateStr,
@@ -1612,49 +1654,35 @@ const SafeKeepOS = (() => {
 
     _silentDownload('RELIQUARY_TRIGGER.json', triggerPayload);
 
-    // Poll for the result file (the watcher daemon writes it after 7z completes)
-    const RESULT_URL = `file://${MASTER_SEED_DIR}/RELIQUARY_RESULT.json`;
-    const POLL_INTERVAL = 800;   // ms between checks
-    const MAX_WAIT = 60000;      // 60 seconds max (large backups can take time)
-    let elapsed = 0;
-
-    // Small initial delay — trigger file needs to flush to disk
-    await _sleep(1200);
-
-    while (elapsed < MAX_WAIT) {
-      try {
-        const resp = await fetch(RESULT_URL, { cache: 'no-store' });
-        if (resp.ok) {
-          const result = await resp.json();
-
-          // Delayed ACK — releases the daemon's lock.  The 1500 ms gap
-          // from the trigger separates the two downloads enough to dodge
-          // Chrome's rapid-fire heuristic.  This is the terminal step of
-          // the export workflow so even a Chrome prompt won't block state.
-          setTimeout(function() { _silentDownload('RELIQUARY_ACK.json', '{"ack":true}'); }, 1500);
-
-          if (result.ok) {
-            const actualFilename = result.filename || filename;
-            _reliquaryManifest = { selections: [...selections], filename: actualFilename, dateStr };
-            return { created: true, filename: actualFilename, command: cmd };
-          } else {
-            return { created: false, filename: '', command: cmd, error: result.error || 'Backup creation failed on disk.' };
-          }
-        }
-      } catch (e) {
-        // Result file not ready yet — continue polling
-      }
-      await _sleep(POLL_INTERVAL);
-      elapsed += POLL_INTERVAL;
+    let r;
+    try {
+      r = await _reliquaryResult('RELIQUARY_RESULT.json', id, { delay: 1200, every: 800, startWithin: 60000 });
+    } finally {
+      _reliquaryBusy = false;
+    }
+    if (!r.result) {
+      return { created: false, filename: '', command: cmd, error: r.started
+        ? 'The backup is taking longer than an hour. Check the USB flash drive, restart SafeKeep and try again.'
+        : 'Backup timed out — the .7z backup watcher daemon may not be running. Check safekeep-boot.sh logs.' };
     }
 
-    // Timed out waiting for the watcher
-    return { created: false, filename: '', command: cmd, error: 'Backup timed out — the .7z backup watcher daemon may not be running. Check system logs.' };
+    // Delayed ACK — releases the daemon's lock.  The 1500 ms gap
+    // from the trigger separates the two downloads enough to dodge
+    // Chrome's rapid-fire heuristic.  This is the terminal step of
+    // the export workflow so even a Chrome prompt won't block state.
+    setTimeout(function() { _silentDownload('RELIQUARY_ACK.json', JSON.stringify({ ack: true, id })); }, 1500);
+
+    if (!r.result.ok) {
+      return { created: false, filename: '', command: cmd, error: r.result.error || 'Backup creation failed on disk.' };
+    }
+    const actualFilename = r.result.filename || filename;
+    _reliquaryManifest = { selections: [...selections], filename: actualFilename, dateStr };
+    return { created: true, filename: actualFilename, command: cmd };
   }
 
   // In-memory manifest for the last backup/restore operation
   let _reliquaryManifest = null;
-  let _restoreInspectAckPending = false; // Set by inspectReliquary, consumed by commitReliquary
+  let _restoreInspectAckPending = ''; // The inspect request's id. Set by inspectReliquary, consumed by commitReliquary
 
   /**
    * Translate a raw 7-Zip stderr/stdout dump into a clean, user-facing
@@ -1852,7 +1880,9 @@ const SafeKeepOS = (() => {
     // archive was encrypted with. (escapedPw is shell-single-quote escaping for
     // the legacy `command` string only; feeding it to 7z turns every ' into
     // '\'' and yields "Wrong password?".)
+    const id = _reliquaryId();
     const triggerPayload = JSON.stringify({
+      id,
       action: 'inspect',
       filename,
       password: password,
@@ -1862,54 +1892,34 @@ const SafeKeepOS = (() => {
 
     _silentDownload('RESTORE_INSPECT.json', triggerPayload);
 
-    // Poll for the result file (daemon writes it after 7z + probe completes)
-    const RESULT_URL = `file://${MASTER_SEED_DIR}/RESTORE_INSPECT_RESULT.json`;
-    const POLL_INTERVAL = 800;
-    const MAX_WAIT = 60000;
-    let elapsed = 0;
-
-    await _sleep(1200);
-
-    while (elapsed < MAX_WAIT) {
-      try {
-        const resp = await fetch(RESULT_URL, { cache: 'no-store' });
-        if (resp.ok) {
-          const result = await resp.json();
-
-          // Mark ACK as pending — commitReliquary() will fire it from
-          // the user's click gesture before sending the commit trigger.
-          _restoreInspectAckPending = true;
-
-          if (result.ok) {
-            manifest.codex    = !!result.codex;
-            manifest.settings = !!result.settings;
-            manifest.cipher   = !!result.cipher;
-            manifest.seed     = !!result.seed;
-            manifest.codexCount  = result.codexCount  || 0;
-            manifest.cipherCount = result.cipherCount || 0;
-            manifest.documents = !!result.documents;
-            manifest.documentsCount = result.documentsCount || 0;
-            manifest.twofaCount = result.twofaCount || 0;
-            manifest.seedVaultCount = result.seedVaultCount || 0;
-            return { unlocked: true, manifest, command: extractCmd };
-          } else {
-            // Sanitize the daemon's raw 7z output before surfacing it
-            // to the UI — hides the 7-Zip banner and maps exit-code-2
-            // style failures to a clean, user-facing message.
-            const cleanErr = result.error
-              ? _sanitize7zError(result.error)
-              : 'Failed to extract archive.';
-            return { unlocked: false, manifest: null, command: extractCmd, error: cleanErr };
-          }
-        }
-      } catch (e) {
-        // Result file not ready yet — continue polling
-      }
-      await _sleep(POLL_INTERVAL);
-      elapsed += POLL_INTERVAL;
+    const { result, started } = await _reliquaryResult('RESTORE_INSPECT_RESULT.json', id, { delay: 1200, every: 800, startWithin: 60000 });
+    if (!result) {
+      return { unlocked: false, manifest: null, command: extractCmd, error: started
+        ? 'Opening the backup is taking longer than an hour. Check the USB flash drive, restart SafeKeep and try again.'
+        : 'Inspect timed out — the Restore Watcher daemon may not be running.' };
+    }
+    if (!result.ok) {
+      // Sanitize the daemon's raw 7z output before surfacing it
+      // to the UI — hides the 7-Zip banner and maps exit-code-2
+      // style failures to a clean, user-facing message.
+      return { unlocked: false, manifest: null, command: extractCmd,
+        error: result.error ? _sanitize7zError(result.error) : 'Failed to extract archive.' };
     }
 
-    return { unlocked: false, manifest: null, command: extractCmd, error: 'Inspect timed out — the Restore Watcher daemon may not be running.' };
+    // Mark ACK as pending — commitReliquary() will fire it from
+    // the user's click gesture before sending the commit trigger.
+    _restoreInspectAckPending = id;
+    manifest.codex    = !!result.codex;
+    manifest.settings = !!result.settings;
+    manifest.cipher   = !!result.cipher;
+    manifest.seed     = !!result.seed;
+    manifest.codexCount  = result.codexCount  || 0;
+    manifest.cipherCount = result.cipherCount || 0;
+    manifest.documents = !!result.documents;
+    manifest.documentsCount = result.documentsCount || 0;
+    manifest.twofaCount = result.twofaCount || 0;
+    manifest.seedVaultCount = result.seedVaultCount || 0;
+    return { unlocked: true, manifest, command: extractCmd };
   }
 
   /**
@@ -2043,8 +2053,8 @@ const SafeKeepOS = (() => {
 
     // Step 1: Flush the deferred inspect ACK
     if (_restoreInspectAckPending) {
-      _silentDownload('RESTORE_INSPECT_ACK.json', '{"ack":true}');
-      _restoreInspectAckPending = false;
+      _silentDownload('RESTORE_INSPECT_ACK.json', JSON.stringify({ ack: true, id: _restoreInspectAckPending }));
+      _restoreInspectAckPending = '';
       // Step 2: Give the daemon time to process the ACK and unlock
       await _sleep(500);
     }
@@ -2057,7 +2067,9 @@ const SafeKeepOS = (() => {
     // shell-escaped. (Mirrors inspectReliquary, which also sends raw.)
     const commitFilename = (typeof filename === 'string') ? filename : '';
     const commitPassword = (typeof password === 'string') ? password : '';
+    const id = _reliquaryId();
     const triggerPayload = JSON.stringify({
+      id,
       action: 'commit',
       mode,
       filename: commitFilename,
@@ -2068,47 +2080,22 @@ const SafeKeepOS = (() => {
 
     _silentDownload('RESTORE_COMMIT.json', triggerPayload);
 
-    const RESULT_URL = `file://${MASTER_SEED_DIR}/RESTORE_COMMIT_RESULT.json`;
-    const POLL_INTERVAL = 800;
-    const MAX_WAIT = 30000;
-    let elapsed = 0;
-
-    await _sleep(1000);
-
-    while (elapsed < MAX_WAIT) {
-      try {
-        const resp = await fetch(RESULT_URL, { cache: 'no-store' });
-        if (resp.ok) {
-          const result = await resp.json();
-
-          // Delayed commit ACK — releases the daemon's final lock.
-          // 1500 ms gap from the commit trigger dodges Chrome's
-          // rapid-fire heuristic; terminal step so a prompt is harmless.
-          setTimeout(function() { _silentDownload('RESTORE_COMMIT_ACK.json', '{"ack":true}'); }, 1500);
-
-          _reliquaryManifest = null;
-
-          if (result.ok) {
-            return { committed: true, command: cmd };
-          } else {
-            // Same sanitizer — commit can also hit 7z if a nested
-            // archive ever shows up, and in any case we don't want
-            // raw daemon output bleeding into the UI.
-            const cleanErr = result.error
-              ? _sanitize7zError(result.error)
-              : 'Commit failed on disk.';
-            return { committed: false, command: cmd, error: cleanErr };
-          }
-        }
-      } catch (e) {
-        // Result file not ready yet — continue polling
-      }
-      await _sleep(POLL_INTERVAL);
-      elapsed += POLL_INTERVAL;
+    const { result, started } = await _reliquaryResult('RESTORE_COMMIT_RESULT.json', id, { delay: 1000, every: 800, startWithin: 60000 });
+    _reliquaryManifest = null;
+    if (!result) {
+      return { committed: false, command: cmd, error: started
+        ? 'The restore is taking longer than an hour. Restart SafeKeep and check what is in the vault before you try again.'
+        : 'Commit timed out — the Restore Watcher daemon may not be running.' };
     }
 
-    _reliquaryManifest = null;
-    return { committed: false, command: cmd, error: 'Commit timed out — the Restore Watcher daemon may not be running.' };
+    // Delayed commit ACK — releases the daemon's final lock.
+    // 1500 ms gap from the commit trigger dodges Chrome's
+    // rapid-fire heuristic; terminal step so a prompt is harmless.
+    setTimeout(function() { _silentDownload('RESTORE_COMMIT_ACK.json', JSON.stringify({ ack: true, id })); }, 1500);
+
+    if (result.ok) return { committed: true, command: cmd };
+    // Same sanitizer as the unlock: no raw daemon output in the UI.
+    return { committed: false, command: cmd, error: result.error ? _sanitize7zError(result.error) : 'Commit failed on disk.' };
   }
 
   /**
@@ -2209,8 +2196,12 @@ const SafeKeepOS = (() => {
     // SECURITY: the trigger carries a REQUEST, never a shell command.
     // The watcher validates the filename and decodes content_b64 itself;
     // `cmd` above is only used for demo-mode display.
+    if (_reliquaryBusy) return { exported: false, filename, command: cmd, error: _RELIQUARY_BUSY };
+    _reliquaryBusy = true;
+    const id = _reliquaryId();
     const triggerPayload = JSON.stringify({
       version:     2,
+      id,
       action:      'export-file',
       filename,
       content_b64: b64,
@@ -2219,55 +2210,25 @@ const SafeKeepOS = (() => {
 
     _silentDownload('RELIQUARY_TRIGGER.json', triggerPayload);
 
-    const RESULT_URL    = `file://${MASTER_SEED_DIR}/RELIQUARY_RESULT.json`;
-    const POLL_INTERVAL = 400;   // faster than backup — this is a trivial write
-    const MAX_WAIT      = 15000; // 15 s ceiling — base64 decode + write is near-instant
-    let elapsed = 0;
-
-    // Minimum flush delay — the trigger file has to hit disk before the
-    // watcher's `[ -f ]` check sees it.
-    await _sleep(600);
-
-    while (elapsed < MAX_WAIT) {
-      try {
-        const resp = await fetch(RESULT_URL, { cache: 'no-store' });
-        if (resp.ok) {
-          const result = await resp.json();
-
-          // Delayed ACK releases the daemon's lock. 1500 ms gap from
-          // the trigger download dodges Chrome's rapid-fire heuristic;
-          // terminal step for this workflow so a prompt is harmless.
-          setTimeout(function() { _silentDownload('RELIQUARY_ACK.json', '{"ack":true}'); }, 1500);
-
-          if (result.ok) {
-            return {
-              exported: true,
-              filename: result.filename || filename,
-              size:     result.size || 0,
-              command:  cmd
-            };
-          } else {
-            return {
-              exported: false,
-              filename,
-              command:  cmd,
-              error:    _sanitize7zError(result.error) || 'Export failed on disk.'
-            };
-          }
-        }
-      } catch (e) {
-        // Result not yet written — keep polling.
-      }
-      await _sleep(POLL_INTERVAL);
-      elapsed += POLL_INTERVAL;
+    let r;
+    try {
+      r = await _reliquaryResult('RELIQUARY_RESULT.json', id, { delay: 600, every: 400, startWithin: 15000 });
+    } finally {
+      _reliquaryBusy = false;
+    }
+    if (!r.result) {
+      return { exported: false, filename, command: cmd, error: 'Export timed out — the .7z backup watcher daemon may not be running.' };
     }
 
-    return {
-      exported: false,
-      filename,
-      command:  cmd,
-      error:    'Export timed out — the .7z backup watcher daemon may not be running.'
-    };
+    // Delayed ACK releases the daemon's lock. 1500 ms gap from
+    // the trigger download dodges Chrome's rapid-fire heuristic;
+    // terminal step for this workflow so a prompt is harmless.
+    setTimeout(function() { _silentDownload('RELIQUARY_ACK.json', JSON.stringify({ ack: true, id })); }, 1500);
+
+    if (!r.result.ok) {
+      return { exported: false, filename, command: cmd, error: _sanitize7zError(r.result.error) || 'Export failed on disk.' };
+    }
+    return { exported: true, filename: r.result.filename || filename, size: r.result.size || 0, command: cmd };
   }
 
 

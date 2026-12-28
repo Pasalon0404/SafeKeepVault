@@ -15,6 +15,7 @@ import * as btcSigner from '@scure/btc-signer';
  *    derivation), with cosigners given as [fp/path]xpub, bare xpub, or with a trailing /<0;1>/* or /0/*;
  *  - the same key twice (two cosigners, or a cosigner equal to Key 1) is refused, as is an unusable path
  *    and a key from another BIP-48 script type than the chosen address type;
+ *  - the Fingerprint box follows the key: never the one of the key before it; one that disagrees is refused;
  *  - nothing is reported as a success when an address can't be worked out.
  * Run: node test-multisig-builder.mjs
  */
@@ -73,9 +74,9 @@ function makeEnv(cosigners, extra = {}) {
   vm.runInContext([
     ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_sha256K', '_B58_ALPHABET'].map(extractVar),
     `var desc_state = { mode: 'multi', msM: ${extra.m || 2}, msN: ${cosigners.length + 1}, msAddrType: '84', currentDescriptor: null };`,
-    'var _descLocalKeySeq = 0, _descLocalKey = "", _ppFromLibrary = {};',
+    'var _descCosignerXpubs = {}, _descCosignerScanners = {}, SKScanner = { create: () => ({ start: async (o, cb) => { scanned = cb; }, stop() {} }) }, scanned; window.jsQR = 1; function desc_stopCosignerQR() {} var _descLocalKeySeq = 0, _descLocalKey = "", _ppFromLibrary = {};',
     ...['desc_checksum', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr', '_descNormalizeXpub',
-        'desc_arraysEqual', '_descLocalKeyOrigin', 'desc_updateLocalKeyStatus', 'desc_generateMulti', '_descMsCustody', 'desc_generate',
+        'desc_arraysEqual', '_descLocalKeyOrigin', 'desc_updateLocalKeyStatus', 'desc_generateMulti', '_descKeyFp', 'desc_onCosignerKey', 'desc_saveCosignerXpubs', 'desc_restoreCosignerXpubs', 'desc_scanCosignerQR', '_descMsCustody', 'desc_generate',
         '_descPassphraseConfirmed', 'desc_onPassphraseInput'].map(extract),
   ].join('\n'), ctx);
   return { ctx, el, statuses, last: () => statuses[statuses.length - 1] || '' };
@@ -98,6 +99,36 @@ const expectAddr = (i) => btcSigner.p2wsh(btcSigner.p2ms(2, sortB([r1, r2, r3].m
   ck('Key 1 box follows the passphrase', ppEnv.ctx._descLocalKey.startsWith('[' + fpHex(rpp) + '/') && ppEnv.ctx._descLocalKey.endsWith(rpp.derive('m/' + PATH).publicExtendedKey), ppEnv.ctx._descLocalKey.slice(0, 40));
   await env.ctx.desc_generate();
   ck('the Key 1 string is the key used in the descriptor', env.ctx.desc_state.currentDescriptor.includes(want + '/<0;1>/*'));
+}
+
+// ---- The Fingerprint box follows the key ----
+{
+  const env = makeEnv(['', origin(r3)]), fp = env.el('desc-ms-fp-2'), key = env.el('desc-ms-xpub-2');
+  const bare = r2.derive('m/' + PATH).publicExtendedKey;
+  const scan = async (t) => { await env.ctx.desc_scanCosignerQR(2); env.ctx.scanned(t, null); };
+  const put = (t) => { key.value = t; env.ctx.desc_onCosignerKey(2); };
+  put(origin(r3)); const first = fp.value;
+  await scan(origin(r2));
+  ck('scanning another key replaces the fingerprint of the one before', first === fpHex(r3) && fp.value === fpHex(r2), first + ' ' + fp.value);
+  await env.ctx.desc_generate();
+  ck('… and the descriptor has the scanned key\'s fingerprint', String(env.ctx.desc_state.currentDescriptor).includes('[' + fpHex(r2) + '/'), env.last());
+  put(bare);
+  ck('a bare key: the earlier key\'s fingerprint goes', fp.value === '', fp.value);
+  fp.value = 'deadbeef'; put(bare + '/0/*');
+  ck('… one typed by hand stays', fp.value === 'deadbeef', fp.value);
+  put(origin(r3)); await scan(bare);
+  ck('scanning a bare key over another empties the box', fp.value === '', fp.value);
+
+  put(origin(r2)); fp.value = 'deadbeef'; env.ctx.desc_state.currentDescriptor = null;
+  await env.ctx.desc_generate();
+  ck('a box that disagrees with the key is refused, naming both', env.ctx.desc_state.currentDescriptor === null && env.last().includes(fpHex(r2).toUpperCase()) && env.last().includes('DEADBEEF'), env.last());
+  put(origin(r2).replace(fpHex(r2), '00000000')); fp.value = fpHex(r2);
+  await env.ctx.desc_generate();
+  ck('the box still fills in for the 00000000 placeholder', String(env.ctx.desc_state.currentDescriptor).includes('[' + fpHex(r2) + '/'), env.last());
+
+  env.ctx.desc_saveCosignerXpubs(); key.value = ''; fp.value = '';
+  env.ctx.desc_saveCosignerXpubs(); env.ctx.desc_restoreCosignerXpubs();
+  ck('a key emptied by hand stays empty', key.value === '' && fp.value === '' && env.el('desc-ms-xpub-3').value === origin(r3), key.value);
 }
 
 // ---- A typed passphrase must be typed twice ----
