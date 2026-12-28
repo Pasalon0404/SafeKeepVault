@@ -8,6 +8,7 @@
  *  6. Signer: export names fit the Transfer Drive, however long the name or often it was signed.
  *  7. Passphrase list: a nickname with quotes loads. 8. QR Transfer: text too long for a code shows no code.
  *  9. Dice box: Tab leaves it. 10. A printed note's QR parts never cut an emoji in half.
+ * 11. Power Options mentions pulling out the drive, on the flash drive only.
  * Run: npm run build, then node test-tool-errors.mjs
  */
 import { existsSync } from 'node:fs';
@@ -146,6 +147,14 @@ try {
     return [await put('hello'), await put('x'.repeat(3500)), await put('hello again')];
   });
   ck('text too long for a QR code: no code is shown, and why', r[0][0] !== 'none' && r[1][0] === 'none' && /too long for one QR code \(3500/.test(r[1][1]) && r[2][0] !== 'none' && /11 characters/.test(r[2][1]), r);
+
+  r = await page.evaluate(() => {
+    const line = document.getElementById('power-opts-pull'), out = [];
+    for (const demo of [undefined, 'file']) { window.SKV_DEMO = demo; skui_openPowerOptions(); out.push(line.offsetHeight > 0); skui_closePowerOptions(); }
+    window.SKV_DEMO = undefined;
+    return [...out, line.textContent.trim()];
+  });
+  ck('Power Options says that pulling out the drive turns the computer off, but not in the demo', r[0] && !r[1] && /pull out the SafeKeep USB flash drive\. The computer turns off at once, without saving/.test(r[2]), r);
 
   r = await page.evaluate(() => ['Tab', 'x'].map((key) => { const e = new KeyboardEvent('keydown', { key, cancelable: true }); eob_handleDiceKey(e); return e.defaultPrevented; }));
   ck('Tab leaves the dice box; letters are still refused', r.join() === 'false,true', r);
