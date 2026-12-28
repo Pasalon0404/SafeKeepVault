@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 25, 2026, v1.76).**
+> **Start with the "Current state" section below (updated Dec 28, 2026, v1.77).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,9 +9,36 @@
 
 ---
 
-## Current state (Dec 25, 2026) — v1.76
+## Current state (Dec 28, 2026) — v1.77
 
-### On `main` since v1.76, not yet released
+### v1.77, being prepared (not tagged or released)
+
+`app/VERSION` is 1.77. The draft `release-notes/v1.77.md` still has
+placeholders in capitals (date, build, commit, hashes): fill them in after
+the release build. #173, #175 and #178 to #180 were each tested on a flash
+drive; only the Power Options line (#181) came after that.
+
+- **Pulling out the SafeKeep drive turns the computer off** (#180).
+  `safekeep-drive-watch.py` and its service start before the vault can be
+  unlocked. It finds the disk under `/cdrom`, waits for the kernel's "remove"
+  message (or its folder in `/sys` going away), then calls `reboot(2)` with
+  POWER_OFF. All of it is locked in memory, since nothing can be read by then:
+  don't add anything that opens a file or starts a program after `ready()`.
+  Still on after 8 seconds: it restarts the computer through
+  `/proc/sysrq-trigger`. Tried in QEMU (pull, pull while writing, another
+  drive, power-off blocked) and on a real flash drive.
+  `tests/test-drive-watch.py` never calls the real power-off.
+- **16 bugs from a search of the codebase** (#178, #179), listed in the
+  release notes. Things to know when changing this code:
+  - Backup, unlock, restore and export results carry the request's id, and the
+    watcher answers "working" first (`_rlq_begin`, `_reliquaryResult`).
+  - `_skb_write_indexes` writes the note and passphrase lists, one file at a
+    time, so a damaged file costs only its own entry.
+  - A backup is written as `.Safekeep_backup_….7z.part`, then renamed.
+  - `_psbtNoSeedChange`: change is unverified because no seed is loaded, not
+    because the PSBT leaves something out. Both need the acknowledgment.
+  - `_psbtExportName` names signed files (100 bytes at most).
+  - Tests: `test-tool-errors.mjs`, `test-backup-wait.mjs`.
 
 - **`boot.html` split into 137 files** (`SPLIT_DESIGN.md`; no change for users).
   `app/boot.html` is now an outline of about 420 lines: a line `@@include js/tools/notes-documents.js@@`
