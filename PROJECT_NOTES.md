@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 28, 2026, v1.77).**
+> **Start with the "Current state" section below (updated Dec 28, 2026, v1.78).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,11 +9,20 @@
 
 ---
 
-## Current state (Dec 28, 2026) — v1.77
+## Current state (Dec 28, 2026) — v1.78
 
-### After v1.77, on `main` or a branch (not released)
+### v1.78, being prepared (not tagged or released)
 
-- **16 more bugs from a second search.** Things to know when changing this code:
+`app/VERSION` is 1.78. The draft `release-notes/v1.78.md` covers everything
+since v1.76 and still has placeholders in capitals (date, build, commit,
+hashes): fill them in after the release build.
+
+**v1.77 was skipped.** It was tagged (`c7f2c33`, build 757) and its `boot.html`
+and demo file were published and signed, but no image or update file was, so
+that people wouldn't have to update twice. Its GitHub release is marked as a
+pre-release. Don't reuse the number or move the tag.
+
+- **16 more bugs from a second search** (#183, tested on a flash drive). Things to know when changing this code:
   - A `file://` read fails the same way for a missing file and an unreadable
     one. `_skb_vault_files` in `safekeep-boot.sh` keeps
     `/tmp/safekeep-signals/VAULT_FILES.json`, the list files that exist, and
@@ -35,11 +44,9 @@
   - Tests: `test-safe-saves.mjs`, `test-screen-state.mjs`. The simulated flash
     drive is `flash-drive-sim.mjs`, shared with `test-backup-roundtrip.mjs`.
 
-### v1.77, being prepared (not tagged or released)
+### In v1.78 from v1.77
 
-`app/VERSION` is 1.77. The draft `release-notes/v1.77.md` still has
-placeholders in capitals (date, build, commit, hashes): fill them in after
-the release build. #173, #175 and #178 to #180 were each tested on a flash
+#173, #175 and #178 to #180 were each tested on a flash
 drive; only the Power Options line (#181) came after that.
 
 - **Pulling out the SafeKeep drive turns the computer off** (#180).
