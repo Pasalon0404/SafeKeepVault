@@ -73,6 +73,7 @@ function makeEnv(cosigners, extra = {}) {
   });
   vm.runInContext([
     ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_sha256K', '_B58_ALPHABET'].map(extractVar),
+    'var _descBuildSeq = 0; function desc_inputsChanged() { _descBuildSeq++; }',   // the real one: test-screen-state.mjs
     `var desc_state = { mode: 'multi', msM: ${extra.m || 2}, msN: ${cosigners.length + 1}, msAddrType: '84', currentDescriptor: null };`,
     'var _descCosignerXpubs = {}, _descCosignerScanners = {}, SKScanner = { create: () => ({ start: async (o, cb) => { scanned = cb; }, stop() {} }) }, scanned; window.jsQR = 1; function desc_stopCosignerQR() {} var _descLocalKeySeq = 0, _descLocalKey = "", _ppFromLibrary = {};',
     ...['desc_checksum', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr', '_descNormalizeXpub',

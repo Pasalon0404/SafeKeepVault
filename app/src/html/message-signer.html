@@ -37,7 +37,7 @@
             <div class="skb-card" style="margin-bottom: 1rem;">
                 <label style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; display: block;">Message to Sign</label>
                 <textarea id="auth-message" rows="4" placeholder="Enter the plaintext message to sign..."
-                          spellcheck="false" autocomplete="off" oninput="auth_saveState()"
+                          spellcheck="false" autocomplete="off" oninput="auth_signInputsChanged()"
                           style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.85rem; resize: vertical;"></textarea>
             </div>
 
@@ -72,13 +72,13 @@
 
             <div class="skb-card" style="margin-bottom: 1rem;">
                 <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Address</label>
-                <input type="text" id="auth-verify-address" value="" placeholder="bc1q... or bc1p..." spellcheck="false" autocomplete="off"
+                <input type="text" id="auth-verify-address" oninput="auth_verifyInputsChanged()" value="" placeholder="bc1q... or bc1p..." spellcheck="false" autocomplete="off"
                        style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem;">
                 <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Message</label>
-                <textarea id="auth-verify-message" rows="2" placeholder="The original plaintext message" spellcheck="false"
+                <textarea id="auth-verify-message" oninput="auth_verifyInputsChanged()" rows="2" placeholder="The original plaintext message" spellcheck="false"
                           style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem; resize: vertical;"></textarea>
                 <label style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; display: block;">Signature (Base64)</label>
-                <textarea id="auth-verify-sig" rows="2" placeholder="Paste BIP-322 signature..." spellcheck="false"
+                <textarea id="auth-verify-sig" oninput="auth_verifyInputsChanged()" rows="2" placeholder="Paste BIP-322 signature..." spellcheck="false"
                           style="width: 100%; box-sizing: border-box; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8rem; margin-bottom: 0.5rem; resize: vertical;"></textarea>
                 <button type="button" class="skb-btn" style="width: 100%;" onclick="auth_verify()">Verify Signature</button>
                 <div id="auth-verify-result" style="display: none; margin-top: 0.5rem; text-align: center; font-family: var(--skb-mono); font-size: 0.85rem;"></div>

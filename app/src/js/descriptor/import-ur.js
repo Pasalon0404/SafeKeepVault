@@ -481,5 +481,6 @@ function _bytesToHex(bytes) {
 /**
  * Main verification flow: parse descriptor, derive from seed, compare.
  */
+var _descVerifySeq = 0;     // bumped by each check and each edit, so a late result is dropped
 var _descVerified = null;   // { descriptor, parsed } from the last successful Verify
 

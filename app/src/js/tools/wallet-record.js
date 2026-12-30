@@ -96,7 +96,7 @@ var _WREC_SCRIPTS = {
    Read everything the record needs from an output descriptor.
    Returns { ok, error, warnings[], descriptor (newlines removed),
    isMulti, msM, msN, script, keys[{fingerprint, path, xpub,
-   wildcardSuffix}], firstAddress, addressNote, kind (key of
+   wildcardSuffix}], pathWarning (also in warnings), firstAddress, addressNote, kind (key of
    _WREC_SCRIPTS), sorted (sortedmulti) }. Covers every shape
    the Output Descriptor tool produces plus common wallet exports:
    wpkh, sh(wpkh), pkh, tr (key path only), sp, and multi /
@@ -104,7 +104,7 @@ var _WREC_SCRIPTS = {
    ---------------------------------------------------------------- */
 function _wrecParseDescriptor(raw) {
     var out = { ok: false, error: '', warnings: [], descriptor: '', isMulti: false, msM: 1, msN: 1,
-                script: '', keys: [], firstAddress: '', addressNote: '', kind: '', sorted: false };
+                script: '', keys: [], pathWarning: '', firstAddress: '', addressNote: '', kind: '', sorted: false };
     var d = (raw || '').replace(/[\r\n]+/g, '').trim();
     out.descriptor = d;
     if (!d) return out;
@@ -174,6 +174,9 @@ function _wrecParseDescriptor(raw) {
         }
     });
 
+    out.pathWarning = _wrecPathWarning(kind, out.script, out.keys);
+    if (out.pathWarning) out.warnings.push(out.pathWarning);
+
     // An xpub with nothing after it (no …/<0;1>/*) names one fixed key, not a
     // wallet's address chain — usually an incomplete export. Working out an
     // address from it would give one that doesn't match the wallet, so don't.
@@ -193,6 +196,27 @@ function _wrecParseDescriptor(raw) {
     }
     out.ok = true;
     return out;
+}
+
+/* A key's path says which address type it was made for (m/84' is Native
+   SegWit). When the descriptor uses it for another one, wallet apps restoring
+   from the seed look at other addresses. Returns the warning, or ''. Only
+   paths with a settled meaning are judged. */
+function _wrecPathWarning(kind, script, keys) {
+    var single = { "44'": 'Legacy', "49'": 'Nested SegWit', "84'": 'Native SegWit', "86'": 'Taproot' };
+    var multi = { "1'": 'Nested SegWit', "2'": 'Native SegWit' };
+    var want = { 'pkh': "44'", 'sh/wpkh': "49'", 'wpkh': "84'", 'tr': "86'", 'sh/multi': "0'", 'sh-wsh/multi': "1'", 'wsh/multi': "2'" }[kind];
+    if (!want) return '';
+    var bad = [], isMulti = /multi$/.test(kind);
+    keys.forEach(function(k, i) {
+        var steps = String(k.path || '').replace(/[hH]/g, "'").split('/'), made = '';
+        if (isMulti) { if (steps[0] === "48'" && steps.length === 4 && multi[steps[3]] && steps[3] !== want) made = multi[steps[3]] + ' multisig'; }
+        else if (steps[0] !== want) made = single[steps[0]] || (steps[0] === "48'" ? 'multisig' : '');
+        if (made) bad.push((keys.length > 1 ? 'Key ' + (i + 1) : 'The key') + ' is a ' + made + ' key (m/' + steps.join('/') + ')');
+    });
+    if (!bad.length) return '';
+    return bad.join(', ') + ', but this descriptor makes ' + script + ' addresses. Other wallet apps may look for your money at different addresses. ' +
+        'Export the wallet again from the app that made it, and compare the first receive address before using it.';
 }
 
 /* Public key at index 0 of a descriptor key: follow the key's own suffix

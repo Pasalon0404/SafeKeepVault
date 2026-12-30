@@ -168,7 +168,7 @@
                     <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
                         <div style="flex: 1;">
                             <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Threshold (M)</label>
-                            <select id="desc-ms-m" aria-label="Threshold (M)" onchange="desc_updateMultisigUI()"
+                            <select id="desc-ms-m" aria-label="Threshold (M)" onchange="desc_inputsChanged(); desc_updateMultisigUI()"
                                     style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                                 <option value="1">1</option>
                                 <option value="2" selected>2</option>
@@ -180,7 +180,7 @@
                         <div style="font-size: 1.4rem; color: var(--skb-text-muted); padding-top: 1.2rem;">of</div>
                         <div style="flex: 1;">
                             <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Total Keys (N)</label>
-                            <select id="desc-ms-n" aria-label="Total keys (N)" onchange="desc_updateMultisigUI()"
+                            <select id="desc-ms-n" aria-label="Total keys (N)" onchange="desc_inputsChanged(); desc_updateMultisigUI()"
                                     style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                                 <option value="2">2</option>
                                 <option value="3" selected>3</option>
@@ -193,7 +193,7 @@
                     </div>
                     <div style="margin-bottom: 0.75rem;">
                         <label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Address Type</label>
-                        <select id="desc-ms-addr-type" aria-label="Address type" onchange="desc_updateMsAddrType()"
+                        <select id="desc-ms-addr-type" aria-label="Address type" onchange="desc_inputsChanged(); desc_updateMsAddrType()"
                                 style="width: 100%; padding: 0.5rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.9375rem;">
                             <option value="84" selected>Native SegWit (P2WSH) — bc1q...</option>
                             <option value="49">Nested SegWit (P2SH-P2WSH) — 3...</option>
@@ -268,7 +268,7 @@
                     <p style="font-size: 0.8125rem; color: var(--skb-text-muted); margin: 0 0 0.75rem;">
                         An output descriptor, a multisig setup file (BlueWallet, Coldcard, Sparrow&hellip;), a BSMS record or an extended public key (xpub / ypub / zpub). Exports are converted to a descriptor here, on the vault, and shown before the result. SafeKeep then checks it, shows its addresses and, if a seed is loaded, whether that seed can sign for it. Then use it here as a watch-only wallet.
                     </p>
-                    <textarea id="desc-verify-input" rows="4" onpaste="setTimeout(desc_verify, 0)" placeholder="wsh(sortedmulti(2,[fp/48'/0'/0'/2']xpub.../&lt;0;1&gt;/*,...))#checksum&#10;or a multisig setup file:  Policy: 2 of 3 / Format: P2WSH / 8C466A54: xpub...&#10;or one key:  [fingerprint/84'/0'/0']zpub..."
+                    <textarea id="desc-verify-input" rows="4" oninput="desc_verifyInputChanged()" onpaste="setTimeout(desc_verify, 0)" placeholder="wsh(sortedmulti(2,[fp/48'/0'/0'/2']xpub.../&lt;0;1&gt;/*,...))#checksum&#10;or a multisig setup file:  Policy: 2 of 3 / Format: P2WSH / 8C466A54: xpub...&#10;or one key:  [fingerprint/84'/0'/0']zpub..."
                               spellcheck="false" autocomplete="off"
                               style="width: 100%; box-sizing: border-box; padding: 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); color: var(--skb-text); font-family: var(--skb-mono); font-size: 0.8125rem; resize: vertical; line-height: 1.5;"></textarea>
                     <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
@@ -299,7 +299,7 @@
                             </div>
                         </div>
                         <div id="desc-verify-lib-dropdown" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--skb-bg-card); border: 1px solid var(--skb-primary); border-radius: var(--skb-radius-sm); max-height: 180px; overflow-y: auto;"></div>
-                        <input type="password" id="desc-verify-passphrase" placeholder="Leave blank if none" autocomplete="off" spellcheck="false"
+                        <input type="password" id="desc-verify-passphrase" oninput="desc_verifyInputChanged()" placeholder="Leave blank if none" autocomplete="off" spellcheck="false"
                                style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.875rem; color: var(--skb-text);">
                     </div>
                 </div>
@@ -318,6 +318,9 @@
                 <div id="desc-verify-result" style="display: none;">
                     <!-- Match / Mismatch Banner -->
                     <div id="desc-verify-banner" style="text-align: center; padding: 1.5rem; border-radius: var(--skb-radius-md); margin-bottom: 1rem;"></div>
+
+                    <!-- The keys are for another address type (_wrecPathWarning) -->
+                    <div id="desc-verify-path-warning" role="status" hidden style="margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--skb-warning, #f59e0b); border-radius: var(--skb-radius-sm); color: var(--skb-warning, #f59e0b); font-size: 0.875rem; line-height: 1.5;"></div>
 
                     <!-- Detail Card -->
                     <div class="skb-card" id="desc-verify-details" style="display: none;">

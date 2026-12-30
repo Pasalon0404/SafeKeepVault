@@ -65,11 +65,11 @@ function makeEnv(seedPhrase) {
     showStatus(m, t) { statuses.push(t + ': ' + m); }, SKScanner: null,
   });
   vm.runInContext([
-    ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_WREC_SCRIPTS', '_sha256K', '_B58_ALPHABET', 'DESC_RECV_SEARCH', '_descVerified', '_DESC_IMPORT_KEY_TYPES', '_DESC_IMPORT_FORMATS'].map(extractVar),
+    ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_WREC_SCRIPTS', '_sha256K', '_B58_ALPHABET', 'DESC_RECV_SEARCH', '_descVerified', '_descVerifySeq', '_DESC_IMPORT_KEY_TYPES', '_DESC_IMPORT_FORMATS'].map(extractVar),
     'var desc_state = { currentDescriptor: null, imported: null };',
     'var _descRecv = { parsed: null, nodes: {}, address: "" }; var _descRecvScanner = null;',
     ...['desc_checksum', 'desc_parseKeyOrigin', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr', '_descNormalizeXpub',
-        '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress', '_wrecAddressFromPubkeys', '_wrecEscape',
+        '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecPathWarning', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress', '_wrecAddressFromPubkeys', '_wrecEscape',
         '_descChainNodes', '_descScreenAddresses', '_descRecvWallet', '_descRecvAddressAt', '_descRecvGroups', 'desc_recvReset', 'desc_recvStep', 'desc_recvShow',
         '_descRecvNormalize', '_descRecvResult', 'desc_recvCheck', 'desc_recvStopScan', '_descShowAddrExport', 'desc_arraysEqual',
         '_descImportPrivateCheck', '_descImportKey', '_descImportPath', '_descImportWithChecksum', '_descImportSetup', '_descImportBsms',

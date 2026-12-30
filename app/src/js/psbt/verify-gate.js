@@ -308,7 +308,16 @@ function _psbtUpdateSignGate() {
         var n = (_psbtLastAuditResult && _psbtLastAuditResult.unverifiedChangeOutputs)
             ? _psbtLastAuditResult.unverifiedChangeOutputs.length : 0;
         var noSeed = _psbtNoSeedChange(_psbtLastAuditResult);
-        banner.innerHTML =
+        banner.innerHTML = _psbtUnusualChange(_psbtLastAuditResult)
+            ? '<div style="display: flex; flex-direction: column; gap: 0.65rem; text-align: left;">' +
+              '<div><strong>&#9888; UNUSUAL CHANGE ADDRESS</strong> &mdash; change goes to your own key, but at an address your wallet app may never find. ' +
+                'A tampered wallet app could do this to hide your money. Unless you set this up yourself, <strong>don&rsquo;t sign</strong>: create the transaction again, in another wallet app if you can.</div>' +
+              '<div style="font-size: 0.8125rem; opacity: 0.9;">If you do sign, first write down the path shown with the change output above. You would need it to find the money. Check every other highlighted output too.</div>' +
+              '<button type="button" id="psbt-diet-ack-btn" class="skb-btn" ' +
+                'style="align-self: flex-start; background: var(--skb-warning, #f59e0b); border-color: var(--skb-warning, #f59e0b); color: #000;" ' +
+                'onclick="_psbtAcknowledgeDietPsbt()">I Expected This &mdash; Proceed</button>' +
+            '</div>'
+            :
             '<div style="display: flex; flex-direction: column; gap: 0.65rem; text-align: left;">' +
               '<div><strong>&#9888; UNVERIFIED CHANGE</strong> &mdash; ' +
                 (noSeed ? 'No seed is loaded, so SafeKeep can&rsquo;t verify ' : 'PSBT lacks metadata to auto-verify ') + (n === 1 ? 'the change address' : n + ' change addresses') + '. ' +
@@ -345,7 +354,9 @@ function _psbtUpdateSignGate() {
             banner.style.background = 'rgba(34, 197, 94, 0.06)';
             if (unverifiedChange) {
                 // Reminder after ack that the user took on the risk
-                banner.innerHTML = '&#10003; Change warning acknowledged &mdash; you confirmed the change address was manually verified on your coordinator. Signing is unlocked.';
+                banner.innerHTML = _psbtUnusualChange(_psbtLastAuditResult)
+                    ? '&#10003; Change warning acknowledged &mdash; you confirmed you expected change at an unusual address. Signing is unlocked.'
+                    : '&#10003; Change warning acknowledged &mdash; you confirmed the change address was manually verified on your coordinator. Signing is unlocked.';
             } else {
                 banner.innerHTML = '&#10003; All ' + _psbtVerifyState.total + ' destinations independently verified &mdash; signing is unlocked';
             }

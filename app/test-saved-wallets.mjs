@@ -93,7 +93,7 @@ const ctx = vm.createContext({
   document: { getElementById: el, createElement: () => { let t = ''; return { set textContent(v) { t = v; }, get innerHTML() { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); } }; } },
   console: { log() {}, warn() {}, error() {} }, Uint8Array, Uint32Array, DataView, BigInt, Number, String, Array, Object, Map, Set, Math, Error, ArrayBuffer, parseInt, isNaN, Date,
   showStatus: (m, t) => statuses.push(t + ':' + m), confirm: () => true,
-  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', _psbtLoadedBytes: null, _psbtHwMode: false,
+  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', PSBT_CHANGE_INDEX_LIMIT: 100000, _psbtLoadedBytes: null, _psbtHwMode: false,
   _psbtSnapshotSpOutputs: () => [], _psbtVerifySilentPayments: () => null,
   _descLoadWatchOnly: (d, p, msg, note) => statuses.push('open:' + msg + d + (note || '')),
 });
@@ -101,14 +101,14 @@ vm.runInContext([
   ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_WREC_SCRIPTS', '_sha256K', '_B58_ALPHABET'].map(extractVar),
   'var _savedWallets = [], _savedWalletsLoading = null; var desc_state = { currentDescriptor: "" };',
   ...['_psbtAuditOutputs', '_psbtPrevOut', '_psbtNonWitnessTxidOk', '_psbtPrevTxMismatches', '_psbtExpectedScript', '_psbtScriptsEqual', '_psbtGetDerivEntries', '_psbtNormalizeFp', '_psbtPurposeToType', '_psbtFormatPath',
-      '_psbtDetectMultisig', '_psbtVerifyMultisigChange', '_psbtMultisigWalletBinding', '_psbtSavedWalletCheck', '_psbtSavedWalletList', '_psbtAuditWithSavedWallets',
+      '_psbtDetectMultisig', '_psbtVerifyMultisigChange', '_psbtMultisigWalletBinding', '_psbtChangeStepsProblem', '_psbtChangePathProblem', '_psbtSavedWalletCheck', '_psbtSavedWalletList', '_psbtAuditWithSavedWallets',
       '_psbtSavedWalletBannerHtml', '_psbtEscape',
       'desc_checksum', 'desc_parseKeyOrigin', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr',
-      '_descNormalizeXpub', '_wrecEscape', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecIndexZeroPubkey', '_wrecCompareBytes',
+      '_descNormalizeXpub', '_wrecEscape', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecPathWarning', '_wrecIndexZeroPubkey', '_wrecCompareBytes',
       '_wrecFirstAddress', '_wrecAddressFromPubkeys', '_descChainNodes', '_descImportPrivateCheck',
       '_savedWalletBody', '_savedWalletParse', '_savedWalletSummary', 'savedWallets_load', '_savedWalletsStore', '_descRenderSavedWallets', '_descSaveResult',
       'desc_saveWallet', '_descSaveAs', 'desc_saveImported', 'desc_openSavedWallet', 'desc_removeSavedWallet', '_savedWalletNameError', 'desc_renameSavedWallet', '_descFillMultisigForm', '_descSetSingleForm', '_descClearCosigners', '_descKeyFp', 'desc_onCosignerKey', 'desc_arraysEqual'].map((n) => extract(n)),
-  'var _descCosignerXpubs = {};',
+  'var _descCosignerXpubs = {}; function desc_inputsChanged() {}',   // the real one: test-screen-state.mjs
 ].join('\n'), ctx);
 const cs = (body) => body + '#' + ctx.desc_checksum(body);
 

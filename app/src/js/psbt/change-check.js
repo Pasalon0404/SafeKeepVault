@@ -153,6 +153,57 @@ function _psbtDetectMultisig(allEntries, outputObj) {
     return { isMultisig: true, m, n, entries: allEntries };
 }
 
+/*
+ * Change is shown as verified only where the wallet's own app will look for
+ * it. A key of ours at address number 2,000,000,000, or in an account the
+ * wallet doesn't use, is still ours, but the money would seem to be gone, and
+ * a tampered wallet app could ask for a ransom to say where it went.
+ */
+const PSBT_CHANGE_INDEX_LIMIT = 100000;
+
+/* '' when a path's last two steps are an ordinary change address (…/1/index), else what is unusual. */
+function _psbtChangeStepsProblem(path) {
+    const branch = path[path.length - 2] >>> 0, index = path[path.length - 1] >>> 0;
+    if (path.length < 2 || branch !== 1 || index >= 0x80000000) return 'its path doesn’t end the way change paths do (…/1/number)';
+    if (index >= PSBT_CHANGE_INDEX_LIMIT) return 'it is address number ' + index.toLocaleString('en-US') + ', far beyond where wallet apps look';
+    return '';
+}
+
+/*
+ * What is unusual about a single-sig change path, or '' for ordinary change
+ * in the account being spent from.
+ * The account is taken only from inputs whose coins our key at the stated
+ * path really holds, so extra or false paths in the PSBT don't count.
+ */
+function _psbtChangePathProblem(btcLib, tx, masterKey, myFingerprint, path) {
+    const steps = _psbtChangeStepsProblem(path);
+    if (steps) return steps;
+    const account = (p) => p.slice(0, -2).map(c => c >>> 0).join('/');
+    const spent = new Map();
+    for (const inp of (tx.inputs || [])) {
+        const prev = _psbtPrevOut(inp);
+        if (!prev || !prev.script) continue;
+        const entries = _psbtGetDerivEntries(inp.bip32Derivation).concat(_psbtGetDerivEntries(inp.tapBip32Derivation));
+        for (const e of entries) {
+            const fp = _psbtNormalizeFp(e.fingerprint);
+            if (!e.path || e.path.length < 2 || (fp !== myFingerprint && fp !== PSBT_WILDCARD_FP)) continue;
+            if (spent.has(account(e.path))) continue;
+            try {
+                let key = masterKey;
+                for (const c of e.path) key = key.deriveChild(c >>> 0);
+                if (['wpkh', 'tr', 'sh-wpkh', 'pkh'].some(t => _psbtScriptsEqual(_psbtExpectedScript(btcLib, key.publicKey, t), prev.script))) {
+                    spent.set(account(e.path), _psbtFormatPath(e.path.slice(0, -2)));
+                }
+            } catch (err) { /* not a usable path: it proves nothing */ }
+        }
+    }
+    if (spent.has(account(path))) return '';
+    const where = _psbtFormatPath(path.slice(0, -2));
+    return spent.size
+        ? 'it is in account ' + where + ', but the coins being spent are in ' + Array.from(spent.values()).join(', ')
+        : 'it is in account ' + where + ', and SafeKeep can’t tell which account the coins being spent are in';
+}
+
 /**
  * Prove that a multisig change output returns to the SAME wallet the
  * transaction's inputs are spent from.
@@ -179,7 +230,8 @@ function _psbtDetectMultisig(allEntries, outputObj) {
  *      computationally infeasible.
  *   4. Every change cosigner pubkey derives from that SAME proven xpub set.
  *
- * Returns { status: 'proven' | 'contradicted' | 'unprovable', detail }.
+ * Returns { status: 'proven' | 'contradicted' | 'unprovable', detail,
+ *           problem (proven only: what is unusual about the path, or '') }.
  *   proven       → change provably returns to the spending wallet
  *   contradicted → provably NOT the spending wallet (hijack — block signing)
  *   unprovable   → metadata insufficient (e.g. no global xpubs) — never shown
@@ -258,8 +310,9 @@ function _psbtMultisigWalletBinding(btcLib, tx, outputObj, changeEntries, actual
     }
     if (!xpubs.length) return unprovable('The PSBT’s global xpubs could not be parsed.');
 
-    // Map a pubkey to the id of the global xpub it provably derives from,
-    // using that pubkey's own derivation entry (fingerprint + full path).
+    // Map a pubkey to the global xpub it provably derives from, using that
+    // pubkey's own derivation entry (fingerprint + full path): the xpub's id
+    // and the steps from it to the key.
     function resolve(pub, entries) {
         const e = entries.find(x => x.pubKey && eq(x.pubKey, pub));
         if (!e || !e.path) return null;
@@ -276,19 +329,22 @@ function _psbtMultisigWalletBinding(btcLib, tx, outputObj, changeEntries, actual
             try {
                 let c = x.hd;
                 for (const r of rel) c = c.deriveChild(r >>> 0);
-                if (eq(c.publicKey, pub)) return x.id;
+                if (eq(c.publicKey, pub)) return { id: x.id, rel };
             } catch (_) { /* derivation failed — try next xpub */ }
         }
         return null;
     }
 
     let walletSet = null;
+    const usedBranches = new Set();   // xpub + the steps before …/change/index, as the inputs use them
+    const branchOf = (r) => r.id + '/' + r.rel.slice(0, -2).join('/');
     for (const inp of inputs) {
-        const ids = inp.q.pubkeys.map(p => resolve(p, inp.entries));
-        if (ids.some(id => !id)) {
+        const found = inp.q.pubkeys.map(p => resolve(p, inp.entries));
+        if (found.some(r => !r)) {
             return unprovable('Not every input cosigner key could be derived from the PSBT’s global xpubs.');
         }
-        const set = new Set(ids);
+        const set = new Set(found.map(r => r.id));
+        found.forEach(r => usedBranches.add(branchOf(r)));
         if (set.size !== inN) return unprovable('An input’s cosigner keys do not map to ' + inN + ' distinct xpubs.');
         if (!walletSet) walletSet = set;
         else if (set.size !== walletSet.size || ![...set].every(id => walletSet.has(id))) {
@@ -296,19 +352,23 @@ function _psbtMultisigWalletBinding(btcLib, tx, outputObj, changeEntries, actual
         }
     }
 
-    const changeIds = chg.pubkeys.map(p => resolve(p, changeEntries));
-    if (changeIds.some(id => !id)) {
+    const changeFound = chg.pubkeys.map(p => resolve(p, changeEntries));
+    if (changeFound.some(r => !r)) {
         const hasAllEntries = chg.pubkeys.every(p => changeEntries.some(e => e.pubKey && eq(e.pubKey, p)));
         return hasAllEntries
             ? contradicted('One or more change cosigner keys do not derive from your wallet’s xpubs. This change output does not return to your wallet.')
             : unprovable('The change output omits derivation data for some cosigner keys.');
     }
-    const changeSet = new Set(changeIds);
+    const changeSet = new Set(changeFound.map(r => r.id));
     if (changeSet.size !== walletSet.size || ![...changeSet].every(id => walletSet.has(id))) {
         return contradicted('The change cosigner keys come from a different set of xpubs than the coins being spent. This change output does not return to your wallet.');
     }
+    let problem = '';
+    changeFound.forEach(r => { problem = problem || _psbtChangeStepsProblem(r.rel); });
+    if (!problem && new Set(changeFound.map(r => r.rel[r.rel.length - 1] >>> 0)).size > 1) problem = 'its keys are at different address numbers';
+    if (!problem && !changeFound.every(r => usedBranches.has(branchOf(r)))) problem = 'its keys are on a path the coins being spent don’t use';
     return {
-        status: 'proven',
+        status: 'proven', problem,
         detail: 'Bound to the spending wallet: same ' + inM + '-of-' + inN + ' quorum, every cosigner key derived from the PSBT’s global xpubs.'
     };
 }

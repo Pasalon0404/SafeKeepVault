@@ -75,6 +75,7 @@ function _descPassphraseConfirmed(inputId) {
 /* Show the Confirm box while a typed passphrase is unconfirmed, and say whether it matches. */
 function desc_onPassphraseInput(inputId) {
     if (inputId === 'bip85-passphrase') bip85_inputChanged();
+    if (inputId === 'desc-passphrase' || inputId === 'desc-ms-passphrase') desc_inputsChanged();
     var input = document.getElementById(inputId);
     var row = document.getElementById(inputId + '-confirm-row');
     var confirmEl = document.getElementById(inputId + '-confirm');
@@ -171,7 +172,7 @@ function desc_renderCosignerInputs(n) {
             '</div>' +
             '<div style="margin-bottom: 0.5rem;">' +
                 '<label style="font-size: 0.8125rem; color: var(--skb-text-muted); display: block; margin-bottom: 0.35rem;">Master Fingerprint</label>' +
-                '<input type="text" id="desc-ms-fp-' + i + '" maxlength="8" placeholder="Optional" ' +
+                '<input type="text" id="desc-ms-fp-' + i + '" maxlength="8" placeholder="Optional" oninput="desc_inputsChanged()" ' +
                     'autocomplete="off" spellcheck="false" ' +
                     'style="width: 120px; box-sizing: border-box; padding: 0.4rem 0.6rem; background: var(--skb-bg-input); border: 1px solid var(--skb-border); border-radius: var(--skb-radius-sm); font-family: var(--skb-mono); font-size: 0.8125rem; color: var(--skb-text); text-transform: lowercase;">' +
             '</div>' +
@@ -243,6 +244,7 @@ function _descKeyFp(key) {
    shows that key's fingerprint. For a key without one, a fingerprint that came
    from the key before it is removed; one typed by hand stays. */
 function desc_onCosignerKey(idx) {
+    desc_inputsChanged();
     var xpubEl = document.getElementById('desc-ms-xpub-' + idx);
     var fpEl = document.getElementById('desc-ms-fp-' + idx);
     if (!xpubEl || !fpEl) return;
@@ -253,6 +255,7 @@ function desc_onCosignerKey(idx) {
 }
 
 function desc_clearCosignerXpubs() {
+    desc_inputsChanged();
     _descCosignerXpubs = {};
     for (var i = 2; i <= 7; i++) {
         var xpubEl = document.getElementById('desc-ms-xpub-' + i);

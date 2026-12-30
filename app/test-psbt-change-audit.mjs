@@ -44,9 +44,9 @@ function extract(name) {
 }
 function lineOf(name) { const i = SRC.search(new RegExp('function\\s+' + name + '\\s*\\(')); return SRC.slice(0, i).split('\n').length; }
 
-const FNS = ['_psbtAuditOutputs', '_psbtPrevOut', '_psbtNonWitnessTxidOk', '_psbtPrevTxMismatches','_psbtExpectedScript','_psbtScriptsEqual','_psbtGetDerivEntries','_psbtNormalizeFp','_psbtPurposeToType','_psbtFormatPath','_psbtDetectMultisig','_psbtVerifyMultisigChange','_psbtMultisigWalletBinding'];
+const FNS = ['_psbtAuditOutputs', '_psbtPrevOut', '_psbtNonWitnessTxidOk', '_psbtPrevTxMismatches','_psbtExpectedScript','_psbtScriptsEqual','_psbtGetDerivEntries','_psbtNormalizeFp','_psbtPurposeToType','_psbtFormatPath','_psbtDetectMultisig','_psbtVerifyMultisigChange','_psbtMultisigWalletBinding', '_psbtChangeStepsProblem', '_psbtChangePathProblem'];
 const ctx = vm.createContext({ window: { BtcMath: { btcSigner: btc, HDKey } }, console: { log(){}, warn(){}, error(){} }, Uint8Array, BigInt, Number, String, Array, Object, Map, Set, Math, Error, ArrayBuffer,
-  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', _psbtLoadedBytes: null, _psbtSnapshotSpOutputs: () => [], _psbtVerifySilentPayments: () => null });
+  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', PSBT_CHANGE_INDEX_LIMIT: 100000, _psbtLoadedBytes: null, _psbtSnapshotSpOutputs: () => [], _psbtVerifySilentPayments: () => null });
 vm.runInContext(FNS.map(extract).join('\n'), ctx);
 const b58c = createBase58check(sha256);
 const H = 0x80000000;
@@ -100,6 +100,40 @@ expect('ATTACK 1-of-2 {me,X}', ms(msOut([me, X], 1, 1, 0, 89_000_000n), W), 1, '
 expect('ATTACK 1-of-2 {me,X} + attacker strips xpubs', ms(msOut([me, X], 1, 1, 0, 89_000_000n), null), 1, 'hijack');
 expect('ATTACK 1-of-3 {me,B,C} (weakened threshold)', ms(msOut(W, 1, 1, 0, 89_000_000n), W), 1, 'hijack');
 expect('ATTACK {me,X,Y} relabeled with B,C fingerprints', ms(msOut([me, X, Y], 2, 1, 0, 89_000_000n, [me.fingerprint, B.fingerprint, C.fingerprint]), W), 1, 'hijack');
+
+// ---------------- Our own keys, but where a wallet app won't look ----------------
+console.log('\nChange to our own key at an unusual path:');
+const walk = (path) => path.reduce((k, c) => k.deriveChild(c), me);
+const own = (path, wrap = btc.p2wpkh, more = []) => { const k = walk(path); return { script: wrap(wrap === btc.p2tr ? k.publicKey.slice(1) : k.publicKey).script, amount: 89_000_000n, bip32Derivation: [[k.publicKey, { fingerprint: FP, path }], ...more] }; };
+const why = (name, r, re) => { expect(name, r, 1, 'unverified-change'); const o = r.outputs[1]; const ok = re.test(o.unusualPath || '') && r.unverifiedChangeDetected; ok ? pass++ : fail++; if (!ok) console.log('  FAIL   reason: ' + o.unusualPath); };
+why('address number 2,000,000,000', ss(own(P(84, 1, 2000000000))), /2,000,000,000/);
+expect('address number 99,999 is ordinary', ss(own(P(84, 1, 99999))), 1, 'verified-change');
+why('address number 100,000', ss(own(P(84, 1, 100000))), /100,000/);
+why('hardened address number', ss(own(P(84, 1, 5 + H))), /doesn’t end/);
+why("another account (1999999999')", ss(own([84 + H, H, 1999999999 + H, 1, 0])), /1999999999.*coins being spent are in m\/84'\/0'\/0'/);
+why("another coin (5')", ss(own([84 + H, 5 + H, H, 1, 0])), /account/);
+why('extra steps after the account', ss(own(P(84, 7, 1, 0))), /account/);
+why('extra steps after the change branch', ss(own(P(84, 1, 0, 1, 3))), /account/);
+why('Taproot change from Native SegWit coins', ss(own(P(86, 1, 0), btc.p2tr)), /86'/);
+{ // A false entry on an input doesn't make its account "spent from".
+  const t = new btc.Transaction(), odd = [84 + H, H, 777 + H, 0, 0];
+  t.addInput({ txid: randomBytes(32), index: 0, witnessUtxo: { script: btc.p2wpkh(inKey.publicKey).script, amount: 100_000_000n },
+    bip32Derivation: [[inKey.publicKey, { fingerprint: FP, path: P(84, 0, 0) }], [walk(odd).publicKey, { fingerprint: FP, path: odd }]] });
+  t.addOutput(merchant); t.addOutput(own([84 + H, H, 777 + H, 1, 0]));
+  why('a false path added to an input proves nothing', audit(t), /777/);
+}
+why('multisig: address number 2,000,000,000', ms(msOut(W, 2, 1, 2000000000, 89_000_000n), W), /2,000,000,000/);
+{ // Every key two steps deeper than the wallet's: derivable from its xpubs, but not one of its addresses.
+  const deep = (k) => leaf(k, 3, 4).deriveChild(1).deriveChild(0), msx = btc.p2ms(2, sortPk(W.map(k => deep(k).publicKey)));
+  const wx = btc.p2wsh(msx);
+  why('multisig: extra steps under the xpubs', ms({ script: wx.script, amount: 89_000_000n, witnessScript: msx.script,
+    bip32Derivation: W.map(k => [deep(k).publicKey, { fingerprint: k.fingerprint, path: [...acct, 3, 4, 1, 0] }]) }, W), /don’t use/);
+}
+{ // One cosigner's key taken from another address number.
+  const ks = W.map((k, j) => [leaf(k, 1, j === 2 ? 8 : 7), j === 2 ? 8 : 7]), msx = btc.p2ms(2, sortPk(ks.map(([k]) => k.publicKey))), wx = btc.p2wsh(msx);
+  why('multisig: keys at different address numbers', ms({ script: wx.script, amount: 89_000_000n, witnessScript: msx.script,
+    bip32Derivation: ks.map(([k, i], j) => [k.publicKey, { fingerprint: W[j].fingerprint, path: [...acct, 1, i] }]) }, W), /different address numbers/);
+}
 
 console.log(`\nPSBT CHANGE AUDIT: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
