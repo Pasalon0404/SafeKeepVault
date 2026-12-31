@@ -21,8 +21,8 @@ ZBook (Chromium pinned 155.0.8059.84-1). Release notes in
 - Checked after upload: all three signatures verify, every file in the
   update matches its signed manifest, and the zip's image hashes to the
   ZBook's `safekeep.img`.
-- Still open: installing the published update file on a flash drive, and the
-  website, which shows v1.78.
+- The published update file was installed on a flash drive and worked.
+- Still open: the website, which shows v1.78.
 
 **Four fixes from reading EntropyLab's security advisories** (#186, tested on
 a flash drive).
