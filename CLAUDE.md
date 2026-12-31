@@ -18,3 +18,4 @@
 ## Releases
 - Merge features and small changes to `main` without bumping `app/VERSION`. Builds from `main` are for the owner's own use only.
 - Bump the version, write release notes, push a tag or prepare website changes only when the owner says it's time for a release.
+- With every release, include a section in the website handoff called "What is no longer true." List every behavior, limit, button name, menu path, supported device or security claim that changed or was removed, with the old and new wording. Also list any screens that look different, so their website screenshots can be retaken. Say what was tested on real hardware and what wasn't.

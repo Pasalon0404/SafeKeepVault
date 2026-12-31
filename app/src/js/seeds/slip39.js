@@ -10,7 +10,7 @@
 //
 // Shares hold the seed's BIP-39 entropy as the SLIP-39 master secret
 // (shamir-mnemonic-ts via window.SLIP39; one group, M of N). Recovering
-// is on the welcome screen (Recover Shamir Backup, s39r_*).
+// is on the welcome screen (I already have a backup → Shamir shares, s39r_*).
 // ======================================================================
 
 var s39_state = {
@@ -217,7 +217,7 @@ function s39_printShareUsb(index) {
             S.qr(mnemonic, { size: 50, caption: 'Share ' + (index + 1) + ' of ' + n + ' QR payload' });
             S.section('Recovery', function () {
                 S.text('This is one piece of a Shamir secret-sharing split. Any ' + m + ' of the ' + n + ' total shares reconstruct your BIP-39 master seed. The fingerprint identifies which master these shares belong to.', { pt: 7.5 });
-                S.text('How to recover: use SafeKeepVault\'s Shamir Recovery tool, which rebuilds your original seed words. Do NOT restore these shares directly on a Trezor or other SLIP-39 wallet - that opens a different, empty wallet (your funds are not lost).', { pt: 7.5, bold: true });
+                S.text('How to recover: on SafeKeepVault\'s welcome screen, choose "I already have a backup", then "Shamir shares (SLIP-39)". This rebuilds your original seed words. Do NOT restore these shares directly on a Trezor or other SLIP-39 wallet - that opens a different, empty wallet (your funds are not lost).', { pt: 7.5, bold: true });
                 S.text('Without SafeKeepVault: any SLIP-39 tool that outputs the raw "master secret" will work - that secret IS your BIP-39 entropy; convert it to words with any offline BIP-39 tool and confirm the fingerprint above.', { pt: 7.5 });
             });
             return S.build();
@@ -323,7 +323,7 @@ async function s39_printShare(index) {
         '  <div class="box">' +
         '    <div class="box-label">Recovery</div>' +
         '    <div class="note">This is one piece of a Shamir secret-sharing split. Any ' + m + ' of the ' + n + ' total shares reconstruct your BIP-39 master seed. The fingerprint identifies which master these shares belong to.<br><br>' +
-        '<strong>How to recover:</strong> use SafeKeepVault&rsquo;s Shamir Recovery tool, which rebuilds your original seed words. ' +
+        '<strong>How to recover:</strong> on SafeKeepVault&rsquo;s welcome screen, choose &ldquo;I already have a backup&rdquo;, then &ldquo;Shamir shares (SLIP-39)&rdquo;. This rebuilds your original seed words. ' +
         '<strong>Do NOT restore these shares directly on a Trezor or other SLIP-39 wallet</strong> &mdash; that opens a different, empty wallet (your funds are not lost). ' +
         'Without SafeKeepVault: any SLIP-39 tool that outputs the raw &ldquo;master secret&rdquo; will work &mdash; that secret IS your BIP-39 entropy; convert it to words with any offline BIP-39 tool and confirm the fingerprint above.</div>' +
         '  </div>' +
@@ -507,7 +507,7 @@ function _s39StartFlow() {
         'Keep each share in a different safe place. Anyone who gets ' + m + ' of them can rebuild your seed.',
         'Any ' + m + ' of the ' + n + ' shares recover it. ' + (spare ? 'You can lose ' + spare + (spare === 1 ? ' share' : ' shares') + ' and still recover.' : 'Losing any share loses the seed.'),
         'Each share is labelled with your seed’s fingerprint, ' + s39_state.fingerprint + ', if you printed it. Write the fingerprint on handwritten shares too.',
-        'To recover: on the welcome screen, choose Recover Shamir Backup and enter any ' + m + ' shares.'
+        'To recover: on the welcome screen, choose I already have a backup → Shamir shares (SLIP-39) and enter any ' + m + ' shares.'
     ];
     if (s39_state.hasPassphrase) doneLines.splice(2, 0, 'You also need the share passphrase to recover. Without it the shares are useless.');
     var walletPassphrase = window.SeedSession && window.SeedSession.getPassphrase ? window.SeedSession.getPassphrase() : '';
