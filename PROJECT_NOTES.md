@@ -11,11 +11,18 @@
 
 ## Current state (Dec 31, 2026) — v1.79
 
-### v1.79, being prepared (not tagged or released)
+### v1.79 (Dec 31, 2026)
 
-`app/VERSION` is 1.79. The draft `release-notes/v1.79.md` still has
-placeholders in capitals (date, build, commit, hashes): fill them in after
-the release build. Only the app changed since v1.78.
+**v1.79** (`v1.79 · build 770 · c0b9be6`, #186 and #187). Image
+`9cdc4318…7cecac9f`, app `6033ecbe…0a353b96`, demo file `9a1ec05b…13d2e463`.
+Full `build.sh --release 1.79` and `make-update.sh --release 1.79` on the
+ZBook (Chromium pinned 155.0.8059.84-1). Release notes in
+`release-notes/v1.79.md`. Only the app changed since v1.78.
+- Checked after upload: all three signatures verify, every file in the
+  update matches its signed manifest, and the zip's image hashes to the
+  ZBook's `safekeep.img`.
+- Still open: installing the published update file on a flash drive, and the
+  website, which shows v1.78.
 
 **Four fixes from reading EntropyLab's security advisories** (#186, tested on
 a flash drive).
