@@ -1,6 +1,6 @@
 # SafeKeep Vault — Project Notes
 
-> **Start with the "Current state" section below (updated Dec 28, 2026, v1.78).**
+> **Start with the "Current state" section below (updated Dec 31, 2026, v1.79).**
 > Everything after the line marked *"Historical notes (May 2026)"* is the
 > original pickup guide. It is still useful for architecture and gotchas,
 > but parts of it are out of date. Where the two disagree, trust the
@@ -9,12 +9,16 @@
 
 ---
 
-## Current state (Dec 28, 2026) — v1.78
+## Current state (Dec 31, 2026) — v1.79
 
-### On the work branch, after v1.78
+### v1.79, being prepared (not tagged or released)
 
-**Four fixes from reading EntropyLab's security advisories** (Dec 30, 2026).
-Not yet tested on a flash drive.
+`app/VERSION` is 1.79. The draft `release-notes/v1.79.md` still has
+placeholders in capitals (date, build, commit, hashes): fill them in after
+the release build. Only the app changed since v1.78.
+
+**Four fixes from reading EntropyLab's security advisories** (#186, tested on
+a flash drive).
 - PSBT change to our own key is "verified" only where a wallet app looks:
   under the account of an input we can prove is ours, on `…/1/index`, with the
   index below `PSBT_CHANGE_INDEX_LIMIT`. Anything else is `unverified-change`
