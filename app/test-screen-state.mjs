@@ -141,6 +141,69 @@ await Promise.all([
     ck('…scanning one saved as 30 corrects it and asks for a save', JSON.stringify(r.again) === '[1,60,false,true]', r.again);
     ck('…a missing or impossible period is 30', r.periods.join() === '30,30,30,30,45', r.periods);
   }),
+  open('Output Descriptor', async (p) => {
+    const r = await p.evaluate(async (w) => {
+      const Z = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong', L = 'letter advice cage absurd amount doctor acoustic avoid letter advice cage above', A = 'abandon '.repeat(11) + 'about';
+      const type = (id, v) => { el(id).value = v; el(id).dispatchEvent(new Event(el(id).tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
+      const gone = () => !desc_state.currentDescriptor && el('desc-output').style.display === 'none' && !el('desc-descriptor-text').textContent;
+      showState('state-descriptor'); desc_setMode('single'); desc_showSeedGrid(w, 'x'); desc_setScript('84');
+      const out = {}, after = async (name, act) => { await desc_generate(); const had = !gone(); act(); out[name] = had && gone(); };
+      await after('address type', () => el('desc-st-86').click());
+      await after('passphrase', () => type('desc-passphrase', 'x')); type('desc-passphrase', '');
+      await after('seed', () => desc_showSeedGrid(Z, 'x')); desc_showSeedGrid(w, 'x');
+      await desc_generate(); el('desc-st-86').click(); desc_showSeedGrid(w, 'x'); await desc_generate(); desc_showSeedGrid(w, 'x'); out['same seed again keeps it'] = !gone();
+      const late = desc_generate(); el('desc-st-84').click(); await late; out['edited while building'] = gone();
+      const key = async (m) => (await _descLocalKeyOrigin(m, '', '84')).origin, k2 = await key(Z), k3 = await key(L), k4 = await key(A);
+      desc_setMode('multi'); type('desc-ms-xpub-2', k2); type('desc-ms-xpub-3', k3);
+      await after('co-signer key', () => type('desc-ms-xpub-3', k4));
+      await after('co-signer fingerprint', () => type('desc-ms-fp-3', '12345678')); type('desc-ms-xpub-3', k4);
+      await after('Key 1 passphrase', () => type('desc-ms-passphrase', 'x')); type('desc-ms-passphrase', '');
+      await after('threshold', () => type('desc-ms-m', '3')); type('desc-ms-m', '2');
+      await after('multisig address type', () => type('desc-ms-addr-type', '49')); type('desc-ms-addr-type', '84');
+      await desc_generate(); const multi = desc_state.currentDescriptor;
+      // Import
+      desc_setMode('verify');
+      const shown = () => el('desc-verify-result').style.display === 'block', check = async (d) => { type('desc-verify-input', d); await desc_verify(); };
+      await check(multi); const ok = shown() && !!_descVerified && el('desc-verify-path-warning').hidden; type('desc-verify-input', multi + ' ');
+      out['import text'] = ok && !shown() && !_descVerified;
+      await check(multi); type('desc-verify-passphrase', 'x'); out['import passphrase'] = !shown() && !_descVerified; type('desc-verify-passphrase', '');
+      type('desc-verify-input', multi); const slow = desc_verify(); type('desc-verify-input', 'x'); await slow;
+      out['import edited while checking'] = !shown() && !_descVerified && !el('desc-verify-btn').disabled && el('desc-verify-btn').textContent === 'Check Descriptor';
+      // Keys made for another address type
+      const root = BtcMath.HDKey.fromMasterSeed(BtcMath.bip39.mnemonicToSeedSync(w));
+      const k = (path) => '[' + root.fingerprint.toString(16).padStart(8, '0') + '/' + path + ']' + root.derive('m/' + path.replace(/h/g, "'")).publicExtendedKey + '/<0;1>/*';
+      const sum = (d) => d + '#' + desc_checksum(d), warn = async (d) => { await check(sum(d)); return el('desc-verify-path-warning').hidden ? '' : el('desc-verify-path-warning').textContent; };
+      out.wrong = [await warn('wpkh(' + k('49h/0h/0h') + ')'), await warn('tr(' + k("84'/0'/0'") + ')'), await warn('pkh(' + k("48'/0'/0'/2'") + ')'), await warn(multi.replace(/#.*/, '').replace(/2'\]/g, "1']"))];
+      out.right = [await warn('wpkh(' + k('84h/0h/0h') + ')'), await warn('sh(wpkh(' + k("49'/0'/0'") + '))'), await warn('tr(' + k("86'/0'/0'") + ')'), await warn('pkh(' + k("44'/0'/0'") + ')'), await warn('wpkh(' + k("0'") + ')'), await warn(multi.replace(/#.*/, ''))];
+      return out;
+    }, W12);
+    const { wrong, right, ...edits } = r;
+    for (const [name, ok] of Object.entries(edits)) ck('Output Descriptor, edited: ' + name, ok === true, ok);
+    ck('Import warns about a key made for another address type', /Nested SegWit key \(m\/49/.test(wrong[0]) && /Native SegWit key/.test(wrong[1]) && /multisig key/.test(wrong[2]) && /Key 1 is a Nested SegWit multisig key.*Key 3/.test(wrong[3]), wrong);
+    ck('…and says nothing about ordinary ones', right.join('') === '', right);
+  }),
+  open('Message Signer', async (p) => {
+    const r = await p.evaluate(async () => {
+      const type = (id, v) => { el(id).value = v; el(id).dispatchEvent(new Event(el(id).tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
+      const ready = async () => { for (let i = 0; i < 100 && !_authDerivedKey; i++) await new Promise((f) => setTimeout(f, 50)); };
+      const signed = () => el('auth-result').style.display === 'block' && !!_authLastSignature;
+      showState('state-auth'); auth_init(); await ready();
+      const out = {}, after = async (name, act) => { await ready(); type('auth-message', 'pay 1'); await auth_sign(); const had = signed(); await act(); out[name] = had && !signed(); };
+      await after('message', () => type('auth-message', 'pay 2'));
+      await after('address type', () => type('auth-path-preset', '86')); type('auth-path-preset', '84');
+      await after('path', () => type('auth-path-custom', "m/84'/0'/0'/0/1"));
+      out['the old key can’t sign for a new path'] = !_authDerivedKey; await auth_sign(); out['…so nothing is signed'] = !signed();
+      await ready(); type('auth-message', 'a'); const late = auth_sign(); type('auth-message', 'b'); await late; out['edited while signing'] = !signed();
+      type('auth-message', 'pay 1'); await auth_sign();
+      const a = el('auth-result-address').textContent, s = _authLastSignature, res = el('auth-verify-result');
+      for (const [id, name] of [['auth-verify-address', 'verify address'], ['auth-verify-message', 'verify message'], ['auth-verify-sig', 'verify signature']]) {
+        type('auth-verify-address', a); type('auth-verify-message', 'pay 1'); type('auth-verify-sig', s); await auth_verify();
+        const had = res.style.display === 'block' && /Valid/.test(res.textContent); type(id, 'x'); out[name] = had && res.style.display === 'none' && !res.textContent;
+      }
+      return out;
+    });
+    for (const [name, ok] of Object.entries(r)) ck('Message Signer: ' + name, ok === true, ok);
+  }),
   open('Flash drive list and names', async (p) => {
     const r = await p.evaluate(() => {
       const box = el('psbt-flash-in'), draw = (o) => { _psbtFlash = Object.assign({ present: true, label: 'USB', files: [{ name: 'a.psbt', size: 900, mtime: 1760000000 }], others: 0 }, o); _psbtRenderFlashIn(); return box.querySelector('button'); };

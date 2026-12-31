@@ -16,6 +16,7 @@
 var _authDerivedKey = null;
 var _authDerivedAddress = '';
 var _authLastSignature = '';
+var _authSignSeq = 0, _authVerifySeq = 0;   // bumped by each run and each edit, so a late result is dropped
 
 var AUTH_PATH_PRESETS = {
     '84': "m/84'/0'/0'/0/0",
@@ -180,7 +181,25 @@ async function auth_computeFingerprint(mnemonic, fpEl) {
     }
 }
 
+/* The message or path was edited: the signature on screen is for what was there before. */
+function auth_signInputsChanged() {
+    _authSignSeq++;
+    _authLastSignature = '';
+    document.getElementById('auth-result').style.display = 'none';
+    document.getElementById('auth-qr-area').style.display = 'none';
+    auth_saveState();
+}
+
+/* A field of Verify a Signature was edited: the last answer no longer applies. */
+function auth_verifyInputsChanged() {
+    _authVerifySeq++;
+    var el = document.getElementById('auth-verify-result');
+    el.style.display = 'none';
+    el.textContent = '';
+}
+
 function auth_onPresetChange() {
+    auth_signInputsChanged();
     var preset = document.getElementById('auth-path-preset').value;
     var customInput = document.getElementById('auth-path-custom');
     if (preset !== 'custom') {
@@ -197,6 +216,11 @@ var _authDeriveTimer = null;
 var _authDeriveSeq = 0;
 
 function auth_onPathChange() {
+    auth_signInputsChanged();
+    // The old path's key must not sign while the new one is worked out.
+    _authDeriveSeq++;
+    _authDerivedKey = null;
+    _authDerivedAddress = '';
     // If user edits the path manually, switch preset to "custom"
     var customInput = document.getElementById('auth-path-custom');
     var preset = document.getElementById('auth-path-preset');
@@ -259,6 +283,7 @@ function auth_parsePath(pathStr) {
 /** Derive a key from the master seed at the given path and compute the address */
 function auth_deriveKey() {
     var addrEl = document.getElementById('auth-derived-address');
+    var seq = ++_authDeriveSeq;   // an older derivation still running is dropped, whatever the new path
     _authDerivedKey = null;
     _authDerivedAddress = '';
 
@@ -284,8 +309,6 @@ function auth_deriveKey() {
     addrEl.textContent = 'Deriving...';
     addrEl.style.color = 'var(--skb-text-muted)';
 
-    // Sequence counter prevents stale async results from overwriting newer ones
-    var seq = ++_authDeriveSeq;
     auth_deriveKeyAsync(pathStr, session.mnemonic, seq);
 }
 
@@ -473,6 +496,7 @@ async function auth_buildBip322PrevHash(addressScript, messageHash, btc) {
 async function auth_sign() {
     var resultEl = document.getElementById('auth-result');
     resultEl.style.display = 'none';
+    var seq = ++_authSignSeq;
 
     try {
         var session = window.SeedSession?.get();
@@ -480,7 +504,7 @@ async function auth_sign() {
             throw new Error('No master seed loaded. Return to Dashboard and unlock your vault first.');
         }
         if (!_authDerivedKey || !_authDerivedKey.privateKey) {
-            throw new Error('No derived key available. Check your derivation path.');
+            throw new Error('The address for this path isn’t ready. Check the derivation path, then try again.');
         }
 
         var message = document.getElementById('auth-message').value;
@@ -629,6 +653,7 @@ async function auth_sign() {
         // prefix is present; Sparrow 2.4.x+ follows the finalized spec.)
         signature = 'smp' + signature;
 
+        if (seq !== _authSignSeq) return;   // edited while it was being signed
         // Show result
         _authLastSignature = signature;
         document.getElementById('auth-result-address').textContent = _authDerivedAddress;
@@ -641,6 +666,7 @@ async function auth_sign() {
         showStatus('Message signed successfully.', 'success');
 
     } catch (e) {
+        if (seq !== _authSignSeq) return;
         showStatus('Signing failed: ' + e.message, 'error');
     }
 }
@@ -780,7 +806,8 @@ function auth_showQR() {
  *  ECDSA check will fail. */
 async function auth_verify() {
     var resultEl = document.getElementById('auth-verify-result');
-    resultEl.style.display = 'block';
+    var seq = ++_authVerifySeq;
+    resultEl.style.display = 'none';
 
     try {
         var address = document.getElementById('auth-verify-address').value.trim();
@@ -985,6 +1012,8 @@ async function auth_verify() {
                 throw new Error('Signature does not match the supplied message and address.');
             }
 
+            if (seq !== _authVerifySeq) return;   // edited meanwhile
+            resultEl.style.display = 'block';
             resultEl.style.color = 'var(--skb-primary)';
             resultEl.textContent = '✓ Valid BIP-322 signature — message is cryptographically bound to ' + address.slice(0, 12) + '…';
 
@@ -1008,6 +1037,8 @@ async function auth_verify() {
         }
 
     } catch (e) {
+        if (seq !== _authVerifySeq) return;
+        resultEl.style.display = 'block';
         resultEl.style.color = 'var(--skb-danger)';
         resultEl.textContent = '✗ Verification failed: ' + e.message;
     }

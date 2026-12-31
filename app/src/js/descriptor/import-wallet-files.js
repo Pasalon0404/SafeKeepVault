@@ -422,6 +422,7 @@ async function desc_verify() {
     var bannerDiv = document.getElementById('desc-verify-banner');
     var detailsDiv = document.getElementById('desc-verify-details');
     var useBtn = document.getElementById('desc-verify-use-btn');
+    var seq = ++_descVerifySeq;
     _descVerified = null;
     if (useBtn) useBtn.style.display = 'none';
     _descShowConverted(null);
@@ -433,6 +434,7 @@ async function desc_verify() {
         // Wallet exports (multisig setup files, BSMS, single keys …) are
         // converted to a descriptor first; a descriptor passes through as is.
         var conv = _descImportConvert(await _descImportUnwrap(document.getElementById('desc-verify-input').value));
+        if (seq !== _descVerifySeq) return;   // edited, or checked again, meanwhile
         if (!conv.ok) throw new Error(conv.error);
         if (conv.converted) _descShowConverted(conv);
         var rawDesc = conv.descriptor;
@@ -445,7 +447,7 @@ async function desc_verify() {
             throw new Error('The first address in the file (' + conv.expectFirstAddress + ') doesn’t match the one worked out from its descriptor (' +
                             (parsed.firstAddress || 'none') + '). Don’t use this wallet record.');
         }
-        (parsed.warnings || []).forEach(function(w) { showStatus(_wrecEscape(w), 'warning'); });
+        (parsed.warnings || []).forEach(function(w) { if (w !== parsed.pathWarning) showStatus(_wrecEscape(w), 'warning'); });
 
         var bip39 = window.BtcMath.bip39;
         var HDKey = window.BtcMath.HDKey;
@@ -458,7 +460,9 @@ async function desc_verify() {
         if (haveSeed) {
             // Exact passphrase — no trim (see desc-passphrase note above).
             var passphrase = document.getElementById('desc-verify-passphrase').value || '';
-            var rootNode = HDKey.fromMasterSeed(await bip39.mnemonicToSeed(seed.mnemonic, passphrase), { public: 0x0488b21e, private: 0x0488ade4 });
+            var seedBytes = await bip39.mnemonicToSeed(seed.mnemonic, passphrase);
+            if (seq !== _descVerifySeq) return;
+            var rootNode = HDKey.fromMasterSeed(seedBytes, { public: 0x0488b21e, private: 0x0488ade4 });
             myFingerprint = rootNode.fingerprint.toString(16).padStart(8, '0').toLowerCase();
             var descNodes = parsed.keys.map(function(k) {
                 try { return HDKey.fromExtendedKey(_descNormalizeXpub(k.xpub)); } catch (e) { return null; }
@@ -518,6 +522,8 @@ async function desc_verify() {
                 '<div style="font-size: 0.85rem; color: var(--skb-text);">This seed <strong>cannot sign</strong> for this descriptor. The wallet is watch-only with this seed.</div>';
         }
 
+        var pathWarn = document.getElementById('desc-verify-path-warning');
+        if (pathWarn) { pathWarn.textContent = parsed.pathWarning ? '\u26a0 ' + parsed.pathWarning : ''; pathWarn.hidden = !parsed.pathWarning; }
         document.getElementById('desc-verify-type').textContent = descType;
         document.getElementById('desc-verify-fp').textContent = descFps;
         document.getElementById('desc-verify-my-fp').textContent = haveSeed ? myFingerprint.toUpperCase() : '— (no seed loaded)';
@@ -535,10 +541,11 @@ async function desc_verify() {
         resultDiv.style.display = 'block';
 
     } catch (e) {
+        if (seq !== _descVerifySeq) return;
         // Messages can quote the pasted / scanned text: never insert it as HTML.
         showStatus('Descriptor check failed: ' + _wrecEscape(e.message), 'error');
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Check Descriptor'; }
+        if (btn && seq === _descVerifySeq) { btn.disabled = false; btn.textContent = 'Check Descriptor'; }
     }
 }
 
@@ -623,12 +630,35 @@ function _descRenderComposition(descriptor) {
 }
 var _descCompFpCache = { key: '', fp: '' };
 
+/*
+ * Something the descriptor is built from was edited: the one on screen, which
+ * could still be copied, printed or saved, belongs to what was entered before.
+ * Also drops a build that is still being worked out (_descBuildSeq).
+ */
+function desc_inputsChanged() {
+    _descBuildSeq++;
+    if (desc_state.currentDescriptor) desc_closeOutput();
+}
+
+/* The text (or passphrase) on the Import tab was edited: the last check no longer applies. */
+function desc_verifyInputChanged() {
+    _descVerifySeq++;
+    _descVerified = null;
+    _descShowConverted(null);
+    document.getElementById('desc-verify-result').style.display = 'none';
+    var btn = document.getElementById('desc-verify-btn');
+    btn.disabled = false;
+    btn.textContent = 'Check Descriptor';
+    desc_inputsChanged();
+}
+
 /* Close the wallet's card (opened, imported or generated). */
 function desc_closeOutput() {
     document.getElementById('desc-output').style.display = 'none';
     var box = document.getElementById('desc-composition');
     if (box) { box.textContent = ''; box.hidden = true; }
     desc_state.currentDescriptor = '';
+    document.getElementById('desc-descriptor-text').textContent = '';   // the Wallet Record reads it from here too
     if (typeof desc_recvReset === 'function') desc_recvReset();
 }
 

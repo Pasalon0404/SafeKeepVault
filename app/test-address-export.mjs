@@ -72,7 +72,7 @@ function makeEnv() {
     ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_WREC_SCRIPTS', '_sha256K', '_B58_ALPHABET', 'DESC_ADDR_EXPORT_MAX'].map(extractVar),
     'var desc_state = { currentDescriptor: null };',
     ...['desc_checksum', 'desc_parseKeyOrigin', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr',
-        '_descNormalizeXpub', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress',
+        '_descNormalizeXpub', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecPathWarning', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress',
         '_wrecAddressFromPubkeys', '_descShowAddrExport', '_descChainNodes', '_descChainAddresses', '_descScreenAddresses', 'desc_exportAddresses'].map(extract),
   ].join('\n'), ctx);
   return { ctx, el, saved, statuses, last: () => statuses[statuses.length - 1] || '' };

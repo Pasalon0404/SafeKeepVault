@@ -113,7 +113,7 @@ ck('Dashboard tile and sidebar card open the screen', (HTML.match(/onclick="rcv_
   vm.runInContext([
     ...['DESC_BIP32_PUBLIC_MAINNET', 'DESC_BIP32_PUBLIC_TESTNET', '_DESC_MAINNET_VERS', '_DESC_TESTNET_VERS', '_WREC_SCRIPTS', '_sha256K', '_B58_ALPHABET'].map(extractVar),
     ...['desc_checksum', 'desc_parseKeyOrigin', '_base58decode', '_base58checkDecode', '_base58check', '_base58encode', '_sha256sync', '_sha256impl', '_rr',
-        '_descNormalizeXpub', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress', '_wrecAddressFromPubkeys',
+        '_descNormalizeXpub', '_wrecSplitArgs', '_wrecCall', '_wrecParseDescriptor', '_wrecPathWarning', '_wrecIndexZeroPubkey', '_wrecCompareBytes', '_wrecFirstAddress', '_wrecAddressFromPubkeys',
         '_descChainNodes', '_descImportPrivateCheck', '_descSingleSig', 'rcv_addressAt'].map(extract),
     'this.A = { single: _descSingleSig, parse: _wrecParseDescriptor, at: rcv_addressAt };'].join('\n'), actx);
   const seed = await bip39.mnemonicToSeed('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about', '');

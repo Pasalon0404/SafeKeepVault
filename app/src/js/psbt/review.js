@@ -402,13 +402,17 @@ function _psbtBuildReviewHtml(tx, auditResult) {
         outputsHtml += `
             <div class="psbt-change-card unverified">
                 <div class="psbt-change-card__label" style="color: #ffc107;">
-                    CHANGE &mdash; UNVERIFIED${out.noSeed ? '' : ' (DIET PSBT)'}
+                    CHANGE &mdash; ${out.unusualPath ? 'UNUSUAL ADDRESS' : 'UNVERIFIED' + (out.noSeed ? '' : ' (DIET PSBT)')}
                     <span class="tag">&#9888; MANUAL CHECK</span>
                 </div>
                 <div style="font-family: var(--skb-mono); font-size: 0.8125rem; word-break: break-all; color: var(--skb-text); font-weight: 700;">${addr}</div>
                 <div style="font-family: var(--skb-mono); font-size: 0.8125rem; font-weight: 700; color: var(--skb-text); margin-top: 0.25rem;">${sats} sats (${btcAmt} BTC)</div>
                 <div style="font-size: 0.6875rem; color: var(--skb-text-dim); font-family: var(--skb-mono); margin-top: 0.2rem;">${_psbtEscape(out.derivPath || '')}</div>
-                <div class="psbt-diet-warning">
+                ${out.unusualPath ? `<div class="psbt-diet-warning">
+                    <strong>&#9888; Your wallet app may never find this</strong>
+                    It goes to your own keys, but ${_psbtEscape(out.unusualPath)}.
+                    Unless you set this up yourself, don&rsquo;t sign.
+                </div>` : `<div class="psbt-diet-warning">
                     <strong>&#9888; Manual Verification Required</strong>
                     ${out.noSeed ? 'No seed is loaded, so SafeKeep can&rsquo;t verify the change address itself.'
                         : `This PSBT lacks the metadata needed to auto-verify the change address
@@ -417,7 +421,7 @@ function _psbtBuildReviewHtml(tx, auditResult) {
                     and confirm that the address shown above matches the next change address
                     of your wallet before signing.
                     <div style="margin-top: 0.3rem; font-weight: 400; color: var(--skb-text-muted); font-size: 0.6875rem;">${detail}</div>
-                </div>
+                </div>`}
             </div>`;
     });
 

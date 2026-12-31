@@ -110,6 +110,11 @@ function _psbtNoSeedChange(audit) {
     return !!audit && audit.outputs.some(o => o.category === 'unverified-change' && o.noSeed);
 }
 
+/** Does any change go to our own key at a path wallet apps don't look at? */
+function _psbtUnusualChange(audit) {
+    return !!audit && audit.outputs.some(o => o.category === 'unverified-change' && o.unusualPath);
+}
+
 // Monotonic ingest generation counter. Incremented at the TOP of every
 // _psbtIngestComplete call. Any async work spawned by an ingest captures
 // its generation in a local and aborts at the await boundary if a newer
@@ -318,11 +323,13 @@ async function _psbtIngestComplete(psbtBytes, filename, via) {
                 'error'
             );
         } else if (auditResult.unverifiedChangeDetected) {
-            // Diet-PSBT soft warning. Signing is NOT blocked outright —
+            // Soft warning. Signing is NOT blocked outright —
             // the user must verify the change address on their coordinator
             // and click Acknowledge & Proceed to clear the gate.
-            psbtShowStatus(
-                '<strong>&#9888; UNVERIFIED CHANGE:</strong> ' + (_psbtNoSeedChange(auditResult)
+            psbtShowStatus(_psbtUnusualChange(auditResult)
+                ? '<strong>&#9888; UNUSUAL CHANGE ADDRESS:</strong> Change goes to your own key, but at an address your wallet app may never find. ' +
+                  'Unless you set this up yourself, don&rsquo;t sign. The reason is with the change output below.'
+                : '<strong>&#9888; UNVERIFIED CHANGE:</strong> ' + (_psbtNoSeedChange(auditResult)
                     ? 'No seed is loaded, so SafeKeep cannot verify the change address itself. '
                     : 'This PSBT lacks the metadata needed to auto-verify the change address ' +
                       '(e.g. a BlueWallet BBQR "diet" export without cosigner pubkeys or witnessScript). ') +

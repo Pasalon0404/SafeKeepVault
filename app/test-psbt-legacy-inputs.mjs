@@ -53,12 +53,12 @@ const ck = (n, c, x) => { c ? pass++ : fail++; if (!c || process.env.V) console.
 const ctx = vm.createContext({
   window: { BtcMath: { btcSigner: btc, HDKey } }, console: { log() {}, warn() {}, error() {} },
   Uint8Array, BigInt, Number, String, Array, Object, Map, Set, Math, Error, Date, ArrayBuffer,
-  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', _psbtLoadedBytes: null, _psbtHwMode: false,
+  PSBT_NETWORK: btc.NETWORK, PSBT_WILDCARD_FP: '00000000', PSBT_CHANGE_INDEX_LIMIT: 100000, _psbtLoadedBytes: null, _psbtHwMode: false,
   _psbtSnapshotSpOutputs: () => [], _psbtVerifySilentPayments: () => null,
 });
 vm.runInContext(['_psbtNonWitnessTxidOk', '_psbtPrevOut', '_psbtPrevTxMismatches', '_psbtEstimateVsize', '_psbtAuditOutputs', '_psbtExpectedScript',
   '_psbtScriptsEqual', '_psbtGetDerivEntries', '_psbtNormalizeFp', '_psbtPurposeToType', '_psbtFormatPath', '_psbtDetectMultisig',
-  '_psbtVerifyMultisigChange', '_psbtMultisigWalletBinding', '_psbtTxSummary', '_psbtBtc', '_psbtSummaryHtml', '_psbtDuration', '_psbtLockRowsHtml',
+  '_psbtVerifyMultisigChange', '_psbtMultisigWalletBinding', '_psbtChangeStepsProblem', '_psbtChangePathProblem', '_psbtTxSummary', '_psbtBtc', '_psbtSummaryHtml', '_psbtDuration', '_psbtLockRowsHtml',
   '_psbtSavedWalletBannerHtml', '_psbtBuildReviewHtml', '_psbtEscape', '_psbtAddressChecksum'].map(extract).join('\n'), ctx);
 
 const H = 0x80000000;

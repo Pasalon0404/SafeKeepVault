@@ -95,7 +95,7 @@ ck('BIP86 account xpub', xpub86 === 'xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx
 // Multisig addresses: test-multisig-builder.mjs.
 {
   const { document } = makeDom({ 'desc-passphrase': '' });
-  Object.assign(ctx, { document, window: { BtcMath: { bip39, wordlist, HDKey, btcSigner } }, desc_state: { loadedSeed: M }, showStatus() {}, _descShowAddrExport() {}, desc_recvReset() {} });
+  Object.assign(ctx, { document, window: { BtcMath: { bip39, wordlist, HDKey, btcSigner } }, desc_state: { loadedSeed: M }, _descBuildSeq: 0, showStatus() {}, _descShowAddrExport() {}, desc_recvReset() {} });
   const first = { '84': ['wpkh(', 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'], '86': ['tr(', 'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr'],
     '49': ['sh(wpkh(', '37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf'], '44': ['pkh(', '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA'] };
   for (const [type, [open, addr]] of Object.entries(first)) {

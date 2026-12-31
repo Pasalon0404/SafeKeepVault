@@ -138,6 +138,7 @@ function _psbtEstimateVsize(tx) {
  *     category: 'destination' | 'verified-change' | 'unverified-change' | 'hijack',
  *     derivPath: string|null,        // human-readable path
  *     auditDetail: string|null       // explanation
+ *     unusualPath: string            // our own key, but where a wallet app won't look: why (unverified-change)
  *   }],
  *   totalIn (BigInt), totalOut (BigInt), fee (BigInt|null),
  *   feeRate (string|null), canCalcFee (bool),
@@ -500,7 +501,17 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
                         const binding = _psbtMultisigWalletBinding(
                             btcLib, tx, out, allEntries, actualScript
                         );
-                        if (binding.status === 'proven') {
+                        if (binding.status === 'proven' && binding.problem) {
+                            // Our wallet's keys, but not where its app looks.
+                            metadataMissingOutputs.push(i);
+                            results.push({
+                                index: i, amount: amt, address: addr,
+                                category: 'unverified-change',
+                                unusualPath: binding.problem,
+                                derivPath: pathStr,
+                                auditDetail: ''
+                            });
+                        } else if (binding.status === 'proven') {
                             results.push({
                                 index: i, amount: amt, address: addr,
                                 category: 'verified-change',
@@ -661,7 +672,20 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
 
                 // THE COMPARISON: byte-for-byte match of locking scripts
                 if (_psbtScriptsEqual(expectedScript, actualScript)) {
-                    // VERIFIED: the output truly belongs to our key
+                    // The output truly belongs to our key. It is shown as
+                    // verified only where the wallet app will find it.
+                    const problem = _psbtChangePathProblem(btcLib, tx, masterKey, myFingerprint, entryToVerify.path);
+                    if (problem) {
+                        metadataMissingOutputs.push(i);
+                        results.push({
+                            index: i, amount: amt, address: addr,
+                            category: 'unverified-change',
+                            unusualPath: problem,
+                            derivPath: pathStr,
+                            auditDetail: ''
+                        });
+                        return;
+                    }
                     results.push({
                         index: i, amount: amt, address: addr,
                         category: 'verified-change',
@@ -746,7 +770,8 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
         // Soft-fail signal: at least one change output couldn't be
         // trustlessly verified, because the PSBT omits multisig metadata
         // (witnessScript, cosigner pubkeys, or BIP-48 derivation data) or
-        // because no seed is loaded (its output then has noSeed).
+        // because no seed is loaded (its output then has noSeed), or because it
+        // is ours at a path wallet apps don't look at (unusualPath).
         // The caller shows a warning banner and gates signing on an
         // explicit user acknowledgment, but does NOT hard-block.
         unverifiedChangeDetected: metadataMissingOutputs.length > 0,
@@ -769,6 +794,8 @@ function _psbtAuditOutputs(tx, masterKey, myFingerprint) {
  * it with the actual script. A saved descriptor is the user's record of
  * their own wallet, so an 'unverified-change' output (e.g. a "diet" PSBT
  * without witnessScript) that matches one becomes 'verified-change'.
+ * An output at a huge address number matches nothing: the wallet's app
+ * wouldn't find it either (see PSBT_CHANGE_INDEX_LIMIT).
  * Nothing else changes category: a hijack stays blocked, and a payment to
  * one of your own saved wallets still needs its destination checkbox.
  *
@@ -832,10 +859,11 @@ function _psbtSavedWalletCheck(tx, audit, wallets) {
         const out = tx.outputs[o.index];
         if (o.silentPayment || !out) return;
         const m = match(out.script, entriesOf(out));
-        if (!m) return;
+        if (!m || m.child >= PSBT_CHANGE_INDEX_LIMIT) return;
         o.savedWallet = m;
         if (o.category === 'unverified-change') {
             o.category = 'verified-change';
+            delete o.unusualPath;
             o.auditDetail = 'Verified against your saved wallet “' + m.name + '”: this is its ' +
                 (m.chain === 1 ? 'change' : 'receive') + ' address #' + m.child + '.';
         }

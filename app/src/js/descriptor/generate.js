@@ -81,6 +81,7 @@ function _descSingleSig(seedBytes, scriptType) {
 }
 
 async function desc_generateSingle(bip39, wordlist, HDKey, btcSigner) {
+    var seq = ++_descBuildSeq;
     if (!desc_state.loadedSeed) {
         throw new Error('No seed loaded. Load a seed from session or enter one manually.');
     }
@@ -102,6 +103,7 @@ async function desc_generateSingle(bip39, wordlist, HDKey, btcSigner) {
         var SP = window.SilentPayments;
         if (!SP) throw new Error('Silent Payments module not loaded.');
         var spSeedBytes = await bip39.mnemonicToSeed(desc_state.loadedSeed, passphrase);
+        if (seq !== _descBuildSeq) return;   // edited meanwhile: this belongs to what was entered before
         var spRoot = HDKey.fromMasterSeed(spSeedBytes, { public: 0x0488b21e, private: 0x0488ade4 });
         var spFp = spRoot.fingerprint.toString(16).padStart(8, '0');
         var scanNode = spRoot.derive("m/352'/0'/0'/1'/0");   // scan key (private)
@@ -135,6 +137,7 @@ async function desc_generateSingle(bip39, wordlist, HDKey, btcSigner) {
     }
 
     var seedBytes = await bip39.mnemonicToSeed(desc_state.loadedSeed, passphrase);
+    if (seq !== _descBuildSeq) return;   // edited meanwhile: this belongs to what was entered before
     var single = _descSingleSig(seedBytes, scriptType);
     var fingerprint = single.fingerprint;
     var accountNode = single.accountNode;
@@ -180,6 +183,7 @@ async function desc_generateSingle(bip39, wordlist, HDKey, btcSigner) {
 // Supports: Native SegWit (P2WSH), Nested (P2SH-P2WSH), Legacy (P2SH)
 // =============================================
 async function desc_generateMulti(bip39, wordlist, HDKey, btcSigner) {
+    var seq = ++_descBuildSeq;
     var m = desc_state.msM;
     var n = desc_state.msN;
     var addrType = desc_state.msAddrType || '84';
@@ -201,6 +205,7 @@ async function desc_generateMulti(bip39, wordlist, HDKey, btcSigner) {
 
     var passphrase = document.getElementById('desc-ms-passphrase')?.value || ''; // exact — never trim a BIP-39 passphrase
     var seedBytes = await bip39.mnemonicToSeed(sessionSeed, passphrase);
+    if (seq !== _descBuildSeq) return;   // edited meanwhile: this belongs to what was entered before
     var rootNode = HDKey.fromMasterSeed(seedBytes, { public: 0x0488b21e, private: 0x0488ade4 });
     var fingerprint = rootNode.fingerprint.toString(16).padStart(8, '0');
 

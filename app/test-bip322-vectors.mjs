@@ -52,7 +52,7 @@ const hex = u => Buffer.from(u).toString('hex');
 const FNS = ['auth_taggedHash','auth_sha256d','auth_reverseBytes','auth_buildBip322PrevHash','auth_sign','auth_encodeWitness','auth_compactSizeLen','auth_writeCompactSize','auth_base64Encode','auth_base64Decode','auth_parsePath','auth_validatePath','auth_verify'];
 function mkctx(vals, extra = {}) { const { document, els } = makeDom(vals); let status = '';
   const ctx = vm.createContext({ window: { BtcMath: { btcSigner: btc, secp256k1, schnorr }, SeedSession: { get: () => ({ mnemonic: 'session-present' }) } }, document, crypto: globalThis.crypto, TextEncoder, Uint8Array, BigInt, Number, String, Array, Math, Error,
-    atob, btoa, console, showStatus: (m, t) => { status = t + ': ' + m; }, auth_saveState(){}, _authDerivedKey: null, _authDerivedAddress: '', _authLastSignature: '', ...extra });
+    atob, btoa, console, showStatus: (m, t) => { status = t + ': ' + m; }, auth_saveState(){}, _authDerivedKey: null, _authDerivedAddress: '', _authLastSignature: '', _authSignSeq: 0, _authVerifySeq: 0, ...extra });
   vm.runInContext(FNS.map(extract).join('\n'), ctx); return { ctx, els, status: () => status }; }
 const wifKey = (w) => btc.WIF().decode(w);
 async function sign(wif, message, path) { const priv = wifKey(wif); const pub = secp256k1.getPublicKey(priv, true);

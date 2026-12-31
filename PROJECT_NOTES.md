@@ -11,6 +11,24 @@
 
 ## Current state (Dec 28, 2026) — v1.78
 
+### On the work branch, after v1.78
+
+**Four fixes from reading EntropyLab's security advisories** (Dec 30, 2026).
+Not yet tested on a flash drive.
+- PSBT change to our own key is "verified" only where a wallet app looks:
+  under the account of an input we can prove is ours, on `…/1/index`, with the
+  index below `PSBT_CHANGE_INDEX_LIMIT`. Anything else is `unverified-change`
+  with `unusualPath` (the reason) and needs the acknowledgment
+  (`_psbtChangePathProblem`; multisig in `_psbtMultisigWalletBinding`). A
+  saved wallet can vouch for another account, never for a huge index.
+- Output Descriptor: every input calls `desc_inputsChanged`, which closes the
+  old result and drops a build in progress. A new input must call it too. On
+  the Import tab it is `desc_verifyInputChanged`; in Message Signer,
+  `auth_signInputsChanged` and `auth_verifyInputsChanged`.
+- Import warns when a key's path is for another address type
+  (`_wrecPathWarning`).
+- Tests: `test-psbt-change-audit.mjs`, `test-screen-state.mjs`.
+
 ### v1.78 (Dec 28, 2026)
 
 **v1.78** (`v1.78 · build 761 · 5353998`, #173 to #184). Image
@@ -22,8 +40,8 @@ or the OS changed after it.
 - Checked after upload: all three signatures verify, every file in the
   update matches its signed manifest, and the zip's image hashes to the
   ZBook's `safekeep.img`.
-- Still open: installing the published update file on a flash drive, and the
-  website.
+- The published update file was installed on a flash drive and worked.
+- The website shows v1.78.
 
 **v1.77 was skipped.** It was tagged (`c7f2c33`, build 757) and its `boot.html`
 and demo file were published and signed, but no image or update file was, so

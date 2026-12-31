@@ -10,6 +10,7 @@ var desc_state = {
     msN: 3,              // multisig total keys
     msAddrType: '84'     // multisig address type: '84' (Native), '49' (Nested), '44' (Legacy)
 };
+var _descBuildSeq = 0;            // bumped by each build and each edit, so a late result is dropped
 var _descSeedQrScanner = null;
 var _descSelectedAC = -1;         // Currently highlighted autocomplete index
 var _descCosignerScanners = {};   // keyed by cosigner index
@@ -23,6 +24,7 @@ function desc_setMode(mode, keepOutput) {
     if (desc_state.mode === 'multi' && mode !== 'multi') {
         desc_saveCosignerXpubs();
     }
+    _descBuildSeq++;
     desc_state.mode = mode;
     document.getElementById('desc-mode-single').className = 'tool-tab-btn' + (mode === 'single' ? ' active' : '');
     document.getElementById('desc-mode-multi').className = 'tool-tab-btn' + (mode === 'multi' ? ' active' : '');
@@ -48,6 +50,7 @@ function desc_setMode(mode, keepOutput) {
 // Script type selector (single-sig only)
 // =============================================
 function desc_setScript(bip) {
+    if (bip !== desc_state.scriptType) desc_inputsChanged();
     desc_state.scriptType = bip;
     ['84', '86', '49', '44', '352'].forEach(function(b) {
         var el = document.getElementById('desc-st-' + b);
@@ -67,6 +70,7 @@ function desc_setScript(bip) {
 // Read-only seed grid (same CSS as BIP-85 / XOR)
 // =============================================
 function desc_showSeedGrid(mnemonic, source) {
+    if (mnemonic !== desc_state.loadedSeed) desc_inputsChanged();
     desc_state.loadedSeed = mnemonic;
     var words = mnemonic.trim().split(/\s+/);
     var grid = document.getElementById('desc-seed-grid');
@@ -89,6 +93,7 @@ function desc_showSeedGrid(mnemonic, source) {
 }
 
 function desc_clearSeed() {
+    desc_inputsChanged();
     desc_state.loadedSeed = null;
     document.getElementById('desc-seed-display').style.display = 'none';
     document.getElementById('desc-seed-empty').style.display = 'none';
