@@ -118,7 +118,7 @@ ck('recovery xrr_combine(): Coldcard 12-word A^B^C', (await recover([C12.A, C12.
     (sh.every(m => m.split(' ').length === 18) && (await merge(sh)).seed === seed && (await recover(sh)).seed === seed) ? ok++ : bad++;
   }
   ck(`18-word split->merge->recover round trips (${ok})`, bad === 0, bad + ' failures'); }
-// ---- The tool has no Merge tab any more: recovery is Restore via Seed XOR ----
+// ---- The tool has no Merge tab any more: recovery is on the welcome screen ----
 ck('no Merge tab or merge function in the tool', !/xor_handleMerge|xor-tab-btn-merge|Merge Shares/.test(SRC));
 // ---- Duplicate shares and all-zero results are rejected ----
 { const r = await merge([CC.A, CC.A, CC.B]); ck('merge rejects duplicate share (A,A,B)', !r.seed && /identical/.test(r.status), JSON.stringify(r)); }

@@ -457,8 +457,8 @@ case "${UNLOCK_CHOICE:-passphrase}" in
     either) NEXT_UNLOCK="Next, unlock it with your Master Passphrase or your\nsecurity key." ;;
 esac
 
-NEXT_STEP=$(zenity --list --title="SafeKeepVault — Vault Created" --width=520 --height=470 \
-    --text="Your ${VAULT_DESC} is created and locked.\n\n${NEXT_UNLOCK}\n\nRestoring from a .7z backup? Choose \"Continue now\", then\n\"Unlock .7z Backup\" and \"Receive a Backup with the Courier\":\nsend it from the Courier Tool on a phone or another computer.\n\nNo camera on this computer? Choose \"Shut down\", copy the backup\nonto the flash drive's TRANSFER drive from another computer, then\nput the flash drive back and power on." \
+NEXT_STEP=$(zenity --list --title="SafeKeepVault — Vault Created" --width=520 --height=495 \
+    --text="Your ${VAULT_DESC} is created and locked.\n\n${NEXT_UNLOCK}\n\nRestoring from a .7z backup? Choose \"Continue now\" and unlock\nthe vault. Choose \"I already have a backup\", then\n\"Encrypted backup (.7z)\", then\n\"Receive a Backup with the Courier\". Send it from the\nCourier Tool on a phone or another computer.\n\nNo camera on this computer? Choose \"Shut down\", copy the backup\nonto the flash drive's TRANSFER drive from another computer, then\nput the flash drive back and power on." \
     --column="Next step" --hide-header \
     "Continue now" \
     "Shut down to copy a backup onto the flash drive") || true

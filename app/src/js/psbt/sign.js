@@ -443,7 +443,7 @@ async function psbtDoSign() {
                 } else {
                     hint = ' This seed\'s signature is already present on the transaction. ' +
                         'No further action needed — this single-sig PSBT is fully signed by you. ' +
-                        'Use "Export Signed PSBT" or "Broadcast Raw Tx" below to send it.';
+                        'Open it in your wallet app and broadcast it from there.';
                 }
             } else if (hasMultisigInput && forceSign) {
                 // -------- BRANCH 2: MULTISIG QUORUM MISMATCH (force) --------

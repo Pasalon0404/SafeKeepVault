@@ -4,7 +4,7 @@
 // (window.ShareFlow, shared/share-flow-ui.js), which shows each share,
 // checks the user's copy word by word and finally calls _xorVerifyTyped to
 // rebuild the seed from what was typed. Recovering a seed from shares is on
-// the welcome screen (Restore via Seed XOR, xrr_*), not in this tool.
+// the welcome screen (I already have a backup → Seed XOR shares, xrr_*), not in this tool.
 
 let xor_state = {
     shares: 3,
@@ -168,7 +168,7 @@ function _xorStartFlow() {
             'Keep each share in a different safe place. Anyone who gets ' + all + ' can rebuild your seed.',
             (n === 2 ? 'Both shares are needed to recover it. Losing either one' : 'All ' + n + ' shares are needed to recover it. Losing any one') + ' loses the seed.',
             'Each share is labelled with your seed’s fingerprint, ' + xor_state.targetBip32FP + ', if you printed it. Write the fingerprint on handwritten shares too.',
-            'To recover: on the welcome screen, choose Restore via Seed XOR and enter ' + all + ' shares.',
+            'To recover: on the welcome screen, choose I already have a backup → Seed XOR shares and enter ' + all + ' shares.',
         ],
         onFinish: () => { xor_clearAll(); showState('state-dashboard'); },
         onCancel: xor_cancel,

@@ -195,7 +195,7 @@ console.log(`  Trezor restore fingerprint     : ${trezorFp}   ${walletFp === tre
   ck('the old share cards, Copy and Dry Run are gone', !/s39_copyShare|s39v_testRecovery|s39-shares-container|Backup Verification — Dry Run/.test(SRC));
 }
 
-// ---- Welcome screen: Recover Shamir Backup (word boxes, add-time checks, exactly-M) ----
+// ---- Welcome screen: Recover from Shamir Shares (word boxes, add-time checks, exactly-M) ----
 {
   const vm = await import('node:vm');
   const btcSigner = await import('@scure/btc-signer');

@@ -11,6 +11,15 @@
 
 ## Current state (Dec 31, 2026) — v1.79
 
+### On the work branch, after v1.79
+
+**Old button names in directions.** The Seed XOR and Shamir screens, printed
+Shamir shares, the "Vault Created" setup dialog, the Specter button and one
+signing message named buttons that had been renamed or removed. Not yet
+looked at on a flash drive. `test-menu-names.mjs` checks that directions to
+the welcome screen name options that exist: add renamed buttons to its list
+of old names. For the next website handoff ("What is no longer true").
+
 ### v1.79 (Dec 31, 2026)
 
 **v1.79** (`v1.79 · build 770 · c0b9be6`, #186 and #187). Image
@@ -21,8 +30,8 @@ ZBook (Chromium pinned 155.0.8059.84-1). Release notes in
 - Checked after upload: all three signatures verify, every file in the
   update matches its signed manifest, and the zip's image hashes to the
   ZBook's `safekeep.img`.
-- Still open: installing the published update file on a flash drive, and the
-  website, which shows v1.78.
+- The published update file was installed on a flash drive and worked.
+- The website shows v1.79.
 
 **Four fixes from reading EntropyLab's security advisories** (#186, tested on
 a flash drive).
